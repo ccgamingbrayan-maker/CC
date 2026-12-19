@@ -6,6 +6,7 @@ import {
   Minus,
   Moon,
   Plus,
+  ShoppingBag,
   ShoppingCart,
   Sun,
   Trash2,
@@ -108,6 +109,14 @@ export default function Navbar() {
                 <span>Admin</span>
               </Link>
               <Link
+                to="/admin/pedidos"
+                className={`nav-pill nav-pill-clientes ${location.pathname.startsWith("/admin/pedidos") ? "active" : ""}`}
+                title="Pedidos de la tienda"
+              >
+                <ShoppingBag size={15} />
+                <span>Pedidos</span>
+              </Link>
+              <Link
                 to="/admin/clientes"
                 className={`nav-pill nav-pill-clientes ${location.pathname.startsWith("/admin/clientes") || location.pathname === "/clientes" ? "active" : ""}`}
                 title="Clientes"
@@ -180,6 +189,10 @@ export default function Navbar() {
                           <Link to="/admin/agregar" onClick={() => setMenuAbierto(false)}>
                             <ShieldCheck size={15} />
                             <span>Panel Admin</span>
+                          </Link>
+                          <Link to="/admin/pedidos" onClick={() => setMenuAbierto(false)}>
+                            <ShoppingBag size={15} />
+                            <span>Pedidos de la Tienda</span>
                           </Link>
                           <Link to="/admin/torneos" onClick={() => setMenuAbierto(false)}>
                             <Trophy size={15} />
