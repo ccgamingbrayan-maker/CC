@@ -1,7 +1,7 @@
 {
   "name": "cc-backend",
   "version": "1.0.0",
-  "description": "Backend de CapsuleCorp: conexion con ePayco y Supabase",
+  "description": "Backend de CapsuleCorp: torneos, notificaciones y Supabase",
   "main": "src/index.js",
   "scripts": {
     "dev": "node --watch src/index.js",
