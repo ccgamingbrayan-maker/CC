@@ -2,14 +2,19 @@ import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   Users, Search, Trophy, Package, Layers, Phone, Mail, Copy, Check, Calendar,
-  MessageCircle, Tag, X, Camera, MapPin, Award, Sparkles,
+  MessageCircle, Tag, X, Camera, MapPin, Award, Sparkles, Pencil,
 } from "lucide-react";
 import {
   listarClientesCompletos,
   actualizarEstadoPagoCliente,
   actualizarClienteAdmin,
 } from "../lib/clientes.js";
-import { cargarFotosJugadores, fotoDeCliente, subirFotoCliente } from "../lib/fotosClientes.js";
+import {
+  cargarFotosJugadores,
+  fotoDeCliente,
+  subirFotoCliente,
+  guardarDatosJugador,
+} from "../lib/fotosClientes.js";
 import "./Clientes.css";
 
 function iniciales(c) {
@@ -20,6 +25,14 @@ function iniciales(c) {
     .join("")
     .toUpperCase();
 }
+
+const CAMPOS_EDITABLES = [
+  ["nombre", "Nombre"],
+  ["email", "Correo"],
+  ["telefono", "Teléfono"],
+  ["bandaiId", "Bandai ID"],
+  ["ciudad", "Ciudad"],
+];
 
 export default function Clientes() {
   const [clientes, setClientes] = useState([]);
@@ -32,6 +45,8 @@ export default function Clientes() {
   const [copiado, setCopiado] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [subiendo, setSubiendo] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [form, setForm] = useState({});
   const inputFoto = useRef(null);
 
   useEffect(() => {
@@ -64,6 +79,7 @@ export default function Clientes() {
     if (!activo) return undefined;
     setNotas(activo.notasAdmin || "");
     setTab("torneos");
+    setEditando(false);
     const onKey = (e) => e.key === "Escape" && setSeleccionadoId(null);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -81,6 +97,53 @@ export default function Clientes() {
     setTimeout(() => setCopiado(false), 2000);
   }
 
+  function datosBase(extra) {
+    return {
+      id: activo.id,
+      nombre: activo.nombre,
+      nickname: activo.nickname,
+      bandaiId: activo.bandaiId,
+      email: activo.email,
+      telefono: activo.telefono,
+      rol: activo.rol,
+      ciudad: activo.ciudad,
+      notasAdmin: activo.notasAdmin,
+      fechaRegistro: activo.fechaRegistro,
+      ...extra,
+    };
+  }
+
+  function empezarEdicion() {
+    setForm({
+      nombre: activo.nombre || "",
+      email: activo.email || "",
+      telefono: activo.telefono || "",
+      bandaiId: activo.bandaiId || "",
+      ciudad: activo.ciudad || "",
+    });
+    setEditando(true);
+  }
+
+  async function guardarDatos() {
+    if (!activo) return;
+    const limpio = {
+      nombre: (form.nombre || "").trim(),
+      email: (form.email || "").trim(),
+      telefono: (form.telefono || "").trim(),
+      bandaiId: (form.bandaiId || "").trim(),
+      ciudad: (form.ciudad || "").trim(),
+    };
+    if (!limpio.nombre) {
+      aviso("El nombre no puede quedar vacío");
+      return;
+    }
+    await actualizarClienteAdmin(activo.id, datosBase(limpio));
+    await guardarDatosJugador(activo, limpio);
+    setEditando(false);
+    await cargar();
+    aviso("Datos del cliente guardados");
+  }
+
   async function cambiarPago(torneoId, participanteId, estado) {
     await actualizarEstadoPagoCliente(torneoId, participanteId, estado);
     await cargar();
@@ -89,7 +152,7 @@ export default function Clientes() {
 
   async function guardarNotas() {
     if (!activo) return;
-    await actualizarClienteAdmin(activo.id, { ...activo, notasAdmin: notas.trim() });
+    await actualizarClienteAdmin(activo.id, datosBase({ notasAdmin: notas.trim() }));
     await cargar();
     aviso("Notas guardadas");
   }
@@ -139,7 +202,7 @@ export default function Clientes() {
 
       {mensaje && <div className="cg-toast">{mensaje}</div>}
 
-      {cargando ? (
+      {cargando && clientes.length === 0 ? (
         <p className="cg-vacio">Cargando clientes...</p>
       ) : filtrados.length === 0 ? (
         <p className="cg-vacio">No se encontraron clientes.</p>
@@ -185,36 +248,64 @@ export default function Clientes() {
                 </button>
                 <input ref={inputFoto} type="file" accept="image/*" hidden onChange={onFoto} />
               </div>
+
               <div className="cg-identity">
-                <h2>{activo.nombre}</h2>
-                <div className="cg-chips">
-                  {activo.nickname && <span className="cg-chip"><Sparkles size={12} />@{activo.nickname}</span>}
-                  {activo.bandaiId && (
-                    <button type="button" className="cg-chip" onClick={() => copiar(activo.bandaiId)}>
-                      <Tag size={12} />Bandai ID: {activo.bandaiId}
-                      {copiado ? <Check size={12} /> : <Copy size={12} />}
+                {editando ? (
+                  <div className="cg-edit">
+                    {CAMPOS_EDITABLES.map(([k, etiqueta]) => (
+                      <label key={k}>
+                        {etiqueta}
+                        <input
+                          type={k === "email" ? "email" : "text"}
+                          value={form[k] ?? ""}
+                          onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                        />
+                      </label>
+                    ))}
+                    <p className="cg-muted">
+                      El nickname no se edita porque enlaza al cliente con sus torneos.
+                    </p>
+                    <div className="cg-edit-actions">
+                      <button type="button" onClick={guardarDatos}>Guardar</button>
+                      <button type="button" className="sec" onClick={() => setEditando(false)}>Cancelar</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <h2>{activo.nombre}</h2>
+                    <div className="cg-chips">
+                      {activo.nickname && <span className="cg-chip"><Sparkles size={12} />@{activo.nickname}</span>}
+                      {activo.bandaiId && (
+                        <button type="button" className="cg-chip" onClick={() => copiar(activo.bandaiId)}>
+                          <Tag size={12} />Bandai ID: {activo.bandaiId}
+                          {copiado ? <Check size={12} /> : <Copy size={12} />}
+                        </button>
+                      )}
+                      <span className="cg-chip"><MapPin size={12} />{activo.ciudad || "Cali, Colombia"}</span>
+                    </div>
+                    <div className="cg-chips">
+                      {activo.email && <a className="cg-chip" href={`mailto:${activo.email}`}><Mail size={12} />{activo.email}</a>}
+                      {activo.telefono && (
+                        <>
+                          <a className="cg-chip" href={`tel:${activo.telefono}`}><Phone size={12} />{activo.telefono}</a>
+                          <a
+                            className="cg-chip wa"
+                            target="_blank"
+                            rel="noreferrer"
+                            href={`https://wa.me/57${activo.telefono.replace(/\D/g, "")}?text=${encodeURIComponent(
+                              `¡Hola ${activo.nombre}! Te escribimos desde Capsule Corp Gaming Cali.`
+                            )}`}
+                          >
+                            <MessageCircle size={12} />WhatsApp
+                          </a>
+                        </>
+                      )}
+                    </div>
+                    <button type="button" className="cg-edit-btn" onClick={empezarEdicion}>
+                      <Pencil size={12} />Editar datos
                     </button>
-                  )}
-                  <span className="cg-chip"><MapPin size={12} />{activo.ciudad || "Cali, Colombia"}</span>
-                </div>
-                <div className="cg-chips">
-                  {activo.email && <a className="cg-chip" href={`mailto:${activo.email}`}><Mail size={12} />{activo.email}</a>}
-                  {activo.telefono && (
-                    <>
-                      <a className="cg-chip" href={`tel:${activo.telefono}`}><Phone size={12} />{activo.telefono}</a>
-                      <a
-                        className="cg-chip wa"
-                        target="_blank"
-                        rel="noreferrer"
-                        href={`https://wa.me/57${activo.telefono.replace(/\D/g, "")}?text=${encodeURIComponent(
-                          `¡Hola ${activo.nombre}! Te escribimos desde Capsule Corp Gaming Cali.`
-                        )}`}
-                      >
-                        <MessageCircle size={12} />WhatsApp
-                      </a>
-                    </>
-                  )}
-                </div>
+                  </>
+                )}
               </div>
             </div>
 

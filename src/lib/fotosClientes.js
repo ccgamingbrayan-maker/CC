@@ -69,3 +69,29 @@ export async function subirFotoCliente(cliente, file) {
   }
   return url;
 }
+
+export async function guardarDatosJugador(cliente, datos) {
+  if (!supabase) return false;
+  try {
+    let consulta = supabase.from("jugadores").select("id").limit(1);
+    if (cliente.nickname) consulta = consulta.eq("nickname", cliente.nickname);
+    else if (cliente.bandaiId) consulta = consulta.eq("bandai_id", cliente.bandaiId);
+    else consulta = consulta.eq("nombre", cliente.nombre);
+    const { data: existente } = await consulta;
+    const cambios = {
+      nombre: datos.nombre,
+      email: datos.email || null,
+      telefono: datos.telefono || null,
+      bandai_id: datos.bandaiId || null,
+    };
+    if (existente && existente.length > 0) {
+      const { error } = await supabase.from("jugadores").update(cambios).eq("id", existente[0].id);
+      return !error;
+    }
+    const { error } = await supabase.from("jugadores").insert({ ...cambios, nickname: cliente.nickname || null });
+    return !error;
+  } catch (e) {
+    console.warn("No se pudo sincronizar jugadores:", e);
+    return false;
+  }
+}
