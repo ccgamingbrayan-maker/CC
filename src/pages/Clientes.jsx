@@ -9,12 +9,7 @@ import {
   actualizarEstadoPagoCliente,
   actualizarClienteAdmin,
 } from "../lib/clientes.js";
-import {
-  cargarFotosJugadores,
-  fotoDeCliente,
-  subirFotoCliente,
-  guardarDatosJugador,
-} from "../lib/fotosClientes.js";
+import { subirFotoCliente } from "../lib/fotosClientes.js";
 import "./Clientes.css";
 
 function iniciales(c) {
@@ -36,7 +31,6 @@ const CAMPOS_EDITABLES = [
 
 export default function Clientes() {
   const [clientes, setClientes] = useState([]);
-  const [fotos, setFotos] = useState({});
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [seleccionadoId, setSeleccionadoId] = useState(null);
@@ -55,9 +49,8 @@ export default function Clientes() {
 
   async function cargar() {
     setCargando(true);
-    const [data, mapaFotos] = await Promise.all([listarClientesCompletos(), cargarFotosJugadores()]);
+    const data = await listarClientesCompletos();
     setClientes(data);
-    setFotos(mapaFotos);
     setCargando(false);
   }
 
@@ -97,22 +90,6 @@ export default function Clientes() {
     setTimeout(() => setCopiado(false), 2000);
   }
 
-  function datosBase(extra) {
-    return {
-      id: activo.id,
-      nombre: activo.nombre,
-      nickname: activo.nickname,
-      bandaiId: activo.bandaiId,
-      email: activo.email,
-      telefono: activo.telefono,
-      rol: activo.rol,
-      ciudad: activo.ciudad,
-      notasAdmin: activo.notasAdmin,
-      fechaRegistro: activo.fechaRegistro,
-      ...extra,
-    };
-  }
-
   function empezarEdicion() {
     setForm({
       nombre: activo.nombre || "",
@@ -126,33 +103,44 @@ export default function Clientes() {
 
   async function guardarDatos() {
     if (!activo) return;
-    const limpio = {
-      nombre: (form.nombre || "").trim(),
-      email: (form.email || "").trim(),
-      telefono: (form.telefono || "").trim(),
-      bandaiId: (form.bandaiId || "").trim(),
-      ciudad: (form.ciudad || "").trim(),
-    };
-    if (!limpio.nombre) {
+    const nombre = (form.nombre || "").trim();
+    if (!nombre) {
       aviso("El nombre no puede quedar vacío");
       return;
     }
-    await actualizarClienteAdmin(activo.id, datosBase(limpio));
-    await guardarDatosJugador(activo, limpio);
+    const ok = await actualizarClienteAdmin(activo.id, {
+      nombre,
+      email: form.email,
+      telefono: form.telefono,
+      bandaiId: form.bandaiId,
+      ciudad: form.ciudad,
+    });
+    if (!ok) {
+      aviso("No se pudo guardar. Revisa que el Bandai ID no esté repetido y que tengas sesión de admin.");
+      return;
+    }
     setEditando(false);
     await cargar();
     aviso("Datos del cliente guardados");
   }
 
   async function cambiarPago(torneoId, participanteId, estado) {
-    await actualizarEstadoPagoCliente(torneoId, participanteId, estado);
+    const ok = await actualizarEstadoPagoCliente(torneoId, participanteId, estado);
+    if (!ok) {
+      aviso("No se pudo actualizar el pago");
+      return;
+    }
     await cargar();
     aviso("Estado de pago actualizado");
   }
 
   async function guardarNotas() {
     if (!activo) return;
-    await actualizarClienteAdmin(activo.id, datosBase({ notasAdmin: notas.trim() }));
+    const ok = await actualizarClienteAdmin(activo.id, { notasAdmin: notas.trim() });
+    if (!ok) {
+      aviso("No se pudieron guardar las notas");
+      return;
+    }
     await cargar();
     aviso("Notas guardadas");
   }
@@ -208,18 +196,15 @@ export default function Clientes() {
         <p className="cg-vacio">No se encontraron clientes.</p>
       ) : (
         <div className="cg-grid">
-          {filtrados.map((c) => {
-            const foto = fotoDeCliente(fotos, c);
-            return (
-              <button type="button" key={c.id} className="cg-card" onClick={() => setSeleccionadoId(c.id)}>
-                <span className="cg-avatar">
-                  {foto ? <img src={foto} alt={c.nombre} /> : <span>{iniciales(c)}</span>}
-                </span>
-                <strong className="cg-name">{c.nombre}</strong>
-                {c.nickname && <span className="cg-nick">@{c.nickname}</span>}
-              </button>
-            );
-          })}
+          {filtrados.map((c) => (
+            <button type="button" key={c.id} className="cg-card" onClick={() => setSeleccionadoId(c.id)}>
+              <span className="cg-avatar">
+                {c.avatarUrl ? <img src={c.avatarUrl} alt={c.nombre} /> : <span>{iniciales(c)}</span>}
+              </span>
+              <strong className="cg-name">{c.nombre}</strong>
+              {c.nickname && <span className="cg-nick">@{c.nickname}</span>}
+            </button>
+          ))}
         </div>
       )}
 
@@ -232,8 +217,8 @@ export default function Clientes() {
 
             <div className="cg-profile-head">
               <div className="cg-avatar big">
-                {fotoDeCliente(fotos, activo) ? (
-                  <img src={fotoDeCliente(fotos, activo)} alt={activo.nombre} />
+                {activo.avatarUrl ? (
+                  <img src={activo.avatarUrl} alt={activo.nombre} />
                 ) : (
                   <span>{iniciales(activo)}</span>
                 )}
@@ -281,7 +266,7 @@ export default function Clientes() {
                           {copiado ? <Check size={12} /> : <Copy size={12} />}
                         </button>
                       )}
-                      <span className="cg-chip"><MapPin size={12} />{activo.ciudad || "Cali, Colombia"}</span>
+                      <span className="cg-chip"><MapPin size={12} />{activo.ciudad || "Cali"}</span>
                     </div>
                     <div className="cg-chips">
                       {activo.email && <a className="cg-chip" href={`mailto:${activo.email}`}><Mail size={12} />{activo.email}</a>}
@@ -388,7 +373,7 @@ export default function Clientes() {
                         </div>
                         <strong>${Number(p.total || 0).toLocaleString("es-CO")} COP</strong>
                       </div>
-                      {(p.items || []).map((it, k) => (
+                      {(Array.isArray(p.items) ? p.items : []).map((it, k) => (
                         <p key={k} className="cg-item">{it.cantidad}× {it.nombre}</p>
                       ))}
                     </div>
