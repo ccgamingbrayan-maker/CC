@@ -34,12 +34,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const user = session?.user ?? null;
-  const esAdmin =
-    !!user &&
-    (ADMIN_EMAILS.includes(user.email?.toLowerCase()) ||
-      user.app_metadata?.role === "admin" ||
-      user.user_metadata?.es_admin === true ||
-      user.user_metadata?.rol === "admin");
+  // Solo el correo autorizado cuenta como admin (user_metadata es editable por el usuario).
+  const esAdmin = !!user && ADMIN_EMAILS.includes(user.email?.toLowerCase());
 
   const value = {
     session,

@@ -38,12 +38,8 @@ export default function DetalleCarta({ onAgregar }) {
       // Cuántas personas tienen esta carta guardada en su carrito
       if (data) {
         supabase
-          .from("carrito_conteo")
-          .select("total")
-          .eq("tipo", "carta")
-          .eq("item_id", data.id)
-          .maybeSingle()
-          .then(({ data: c }) => setEnCarritos(c?.total ?? 0));
+          .rpc("conteo_en_carritos", { p_tipo: "carta", p_item_id: data.id })
+          .then(({ data: total }) => setEnCarritos(Number(total) || 0));
       }
 
       if (data) {
