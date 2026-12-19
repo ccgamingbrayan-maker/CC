@@ -59,14 +59,14 @@ export default function Footer() {
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "13.5px", color: "var(--texto-suave)" }}>
               <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
                 <MapPin size={16} style={{ color: "var(--acento, #a855f7)", marginTop: "2px", flexShrink: 0 }} />
-                <span>Cra 34 # 4-50, Cali, Valle del Cauca, Colombia</span>
+                <span>Cra 76b # 2c 65, Cali, Valle del Cauca, Colombia</span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Phone size={16} style={{ color: "var(--acento, #a855f7)", flexShrink: 0 }} />
-                <span>+57 312 345 6789</span>
+                <span>+57 323 679 6356</span>
               </div>
               <a
-                href="https://wa.me/573123456789?text=Hola%20Capsule%20Corp%20Gaming%2C%20tengo%20una%20consulta"
+                href="https://wa.me/573236796356?text=Hola%20Capsule%20Corp%20Gaming%2C%20tengo%20una%20consulta"
                 target="_blank"
                 rel="noreferrer"
                 style={{
