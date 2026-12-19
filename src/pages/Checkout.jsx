@@ -22,7 +22,7 @@ import Cargando from '../components/Cargando.jsx';
 const WHATSAPP_TIENDA = '573236796356';
 const LLAVE_BREB = '1192799729';
 const TITULAR_BREB = 'Brayan Arenas';
-const SEDE = 'Cra 34 # 4-50, Cali';
+const SEDE = 'Cra 76b # 2c 65, Cali';
 const NL = String.fromCharCode(10);
 
 const cop = (n) => `$${Number(n || 0).toLocaleString('es-CO')} COP`;
