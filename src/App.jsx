@@ -15,6 +15,7 @@ import Perfil from './pages/Perfil.jsx';
 import Torneos from './pages/Torneos.jsx';
 import Clientes from './pages/Clientes.jsx';
 import PedidosAdmin from './pages/PedidosAdmin.jsx';
+import Cobros from './pages/Cobros.jsx';
 import RutaAdmin from './components/RutaAdmin.jsx';
 import Cargando from './components/Cargando.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -79,6 +80,14 @@ export default function App() {
           element={
             <RutaAdmin>
               <PedidosAdmin />
+            </RutaAdmin>
+          }
+        />
+        <Route
+          path='/admin/cobros'
+          element={
+            <RutaAdmin>
+              <Cobros />
             </RutaAdmin>
           }
         />
