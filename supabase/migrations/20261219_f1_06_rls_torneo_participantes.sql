@@ -4,7 +4,25 @@ create policy participantes_admin_todo on public.torneo_participantes for all to
   using ((select public.es_admin())) with check ((select public.es_admin()));
 create policy participantes_ver_propio on public.torneo_participantes for select to authenticated
   using (user_id = (select auth.uid()));
--- El cliente puede inscribirse solo a si mismo, sin puntos, wins, coins ni pago marcado
-create policy participantes_inscribirse on public.torneo_participantes for insert to authenticated
-  with check (user_id = (select auth.uid()) and coalesce(puntos,0)=0 and coalesce(wins,0)=0
-              and coalesce(cc_coins,0)=0 and coalesce(monto_pagado,0)=0 and estado_pago = 'pendiente');
+
+-- Historial de torneos del jugador conectado: solo sus propias inscripciones + datos publicos del torneo.
+-- Nunca devuelve datos de otros jugadores.
+create or replace function public.mis_torneos()
+returns table (
+  torneo_id text, nombre text, juego text, fecha timestamptz, lugar text, estado text,
+  costo_inscripcion numeric, premios text,
+  participante_id text, deck text, puesto text, premio_ganado text, productos_premios jsonb,
+  monto_pagado numeric, estado_pago text, notas text, puntos integer, wins integer, cc_coins integer)
+language sql stable security definer
+set search_path = public, pg_temp
+as $$
+  select t.id, t.nombre, t.juego, t.fecha, t.lugar, t.estado, t.costo_inscripcion, t.premios,
+         p.id, p.deck, p.puesto, p.premio_ganado, p.productos_premios,
+         p.monto_pagado, p.estado_pago, p.notas, p.puntos, p.wins, p.cc_coins
+  from public.torneo_participantes p
+  join public.torneos t on t.id = p.torneo_id
+  where p.user_id = auth.uid()
+  order by t.fecha desc
+$$;
+revoke execute on function public.mis_torneos() from public, anon;
+grant  execute on function public.mis_torneos() to authenticated;

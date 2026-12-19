@@ -1875,64 +1875,38 @@ export async function cargarKitsMensualesBandai() {
  */
 export async function obtenerTorneosUsuario(user) {
   if (!user) return [];
-  const todosTorneos = await listarTorneos();
 
-  const userEmail = (user.email || "").toLowerCase().trim();
-  const userNombre = (user.user_metadata?.nombre || "").toLowerCase().trim();
-  const userNickname = (user.user_metadata?.nickname || "").toLowerCase().trim();
-  const userTelefono = (user.user_metadata?.telefono || "").replace(/\D/g, "");
-
-  const historial = [];
-
-  for (const t of todosTorneos) {
-    const participantes = t.participantes || [];
-    for (const p of participantes) {
-      const pEmail = (p.email || "").toLowerCase().trim();
-      const pNombre = (p.nombre || "").toLowerCase().trim();
-      const pNickname = (p.nickname || "").toLowerCase().trim();
-      const pTelefono = (p.telefono || "").replace(/\D/g, "");
-
-      const coincideEmail = userEmail && pEmail && userEmail === pEmail;
-      const coincideTelefono = userTelefono && pTelefono && userTelefono === pTelefono;
-      const coincideNombre = userNombre && pNombre && (userNombre === pNombre || pNombre.includes(userNombre));
-      const coincideNickname = userNickname && (
-        (pNickname && pNickname === userNickname) ||
-        pNombre === userNickname ||
-        pNombre.includes(userNickname) ||
-        userNickname.includes(pNombre)
-      );
-
-      if (coincideEmail || coincideTelefono || coincideNombre || coincideNickname) {
-        const costo = Number(t.costoInscripcion || 0);
-        const pagado = Number(p.montoPagado || 0);
-        const deuda = Math.max(0, costo - pagado);
-
-        historial.push({
-          torneoId: t.id,
-          nombreTorneo: t.nombre,
-          juego: t.juego,
-          fecha: t.fecha,
-          lugar: t.lugar,
-          estadoTorneo: t.estado,
-          costoInscripcion: costo,
-          premiosTorneo: t.premios,
-          participanteId: p.id,
-          deck: p.deck,
-          puesto: p.puesto || "Participante",
-          premioGanado: p.premioGanado || null,
-          productosPremios: p.productosPremios || [],
-          montoPagado: pagado,
-          estadoPago: p.estadoPago || "pagado",
-          deuda,
-          notas: p.notas,
-        });
-      }
-    }
+  // La base devuelve solo las inscripciones del propio usuario (mis_torneos usa auth.uid()).
+  // Asi un jugador nunca ve correos ni telefonos de otros participantes.
+  const { data, error } = await supabase.rpc("mis_torneos");
+  if (error || !Array.isArray(data)) {
+    if (error) console.error("Error cargando mis torneos:", error);
+    return [];
   }
 
-  // Ordenar por fecha descendente
-  historial.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
-  return historial;
+  return data.map((r) => {
+    const costo = Number(r.costo_inscripcion || 0);
+    const pagado = Number(r.monto_pagado || 0);
+    return {
+      torneoId: r.torneo_id,
+      nombreTorneo: r.nombre,
+      juego: r.juego,
+      fecha: r.fecha,
+      lugar: r.lugar,
+      estadoTorneo: r.estado,
+      costoInscripcion: costo,
+      premiosTorneo: r.premios,
+      participanteId: r.participante_id,
+      deck: r.deck,
+      puesto: r.puesto || "Participante",
+      premioGanado: r.premio_ganado || null,
+      productosPremios: r.productos_premios || [],
+      montoPagado: pagado,
+      estadoPago: r.estado_pago || "pagado",
+      deuda: Math.max(0, costo - pagado),
+      notas: r.notas,
+    };
+  });
 }
 
 /**
