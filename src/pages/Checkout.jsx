@@ -17,6 +17,8 @@ import { useAuth } from "../lib/AuthContext.jsx";
 import { supabase } from "../lib/supabase.js";
 import Cargando from "../components/Cargando.jsx";
 
+const WHATSAPP_TIENDA = "573236796356";
+
 export default function Checkout() {
   const { items, total, subtotal, vaciar, cargando: cargandoCarrito } = useCart();
   const { user, cargando: cargandoAuth } = useAuth();
@@ -106,7 +108,7 @@ ${items.map((i) => `• ${i.cantidad}x ${i.nombre} ($${(i.precio * i.cantidad).t
 
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             <a
-              href={`https://wa.me/573123456789?text=${encodeURIComponent(mensajeWa)}`}
+              href={`https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(mensajeWa)}`}
               target="_blank"
               rel="noreferrer"
               className="auth-boton"
