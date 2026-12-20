@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { enviarCorreoMensaje } from "../lib/mailer.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -33,23 +33,34 @@ function guardarNotificaciones(data) {
   }
 }
 
-// GET /api/notificaciones (Lista de notificaciones públicas o para el usuario)
-router.get("/", async (req, res) => {
+// Solo devuelve lo que le corresponde al usuario autenticado
+function visiblesParaUsuario(lista, userId, email) {
+  const correo = String(email || "").toLowerCase();
+  return (lista || []).filter(
+    (n) =>
+      n.es_global ||
+      (n.user_id && n.user_id === userId) ||
+      (n.email && String(n.email).toLowerCase() === correo)
+  );
+}
+
+// GET /api/notificaciones (requiere sesión; solo notificaciones del usuario o globales)
+router.get("/", requireAuth, async (req, res) => {
   try {
     if (supabaseAdmin) {
       const { data, error } = await supabaseAdmin
         .from("notificaciones")
         .select("*")
         .order("creado_en", { ascending: false })
-        .limit(50);
+        .limit(200);
       if (!error && Array.isArray(data) && data.length > 0) {
-        return res.json(data);
+        return res.json(visiblesParaUsuario(data, req.userId, req.user?.email).slice(0, 50));
       }
     }
   } catch (e) {}
 
   const listado = leerNotificaciones();
-  res.json(listado);
+  res.json(visiblesParaUsuario(listado, req.userId, req.user?.email).slice(0, 50));
 });
 
 // GET /api/notificaciones/enviadas (Historial de mensajes enviados por el admin)
@@ -225,4 +236,3 @@ router.delete("/:id", requireAdmin, async (req, res) => {
 });
 
 export default router;
-
