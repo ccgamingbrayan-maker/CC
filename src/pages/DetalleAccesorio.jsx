@@ -1,14 +1,13 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { supabase } from "../lib/supabase.js";
-import Cargando from "../components/Cargando.jsx";
+import { useAuth } from "../lib/AuthContext.jsx";
 
 export default function DetalleAccesorio({ onAgregar }) {
   const { accesorioId } = useParams();
+  const { esAdmin } = useAuth();
   const [accesorio, setAccesorio] = useState(null);
   const [cargando, setCargando] = useState(true);
-
-  // Edición de detalles (admin)
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -17,11 +16,7 @@ export default function DetalleAccesorio({ onAgregar }) {
   useEffect(() => {
     async function cargar() {
       setCargando(true);
-      const { data } = await supabase
-        .from("accesorios")
-        .select("*")
-        .eq("id", Number(accesorioId))
-        .single();
+      const { data } = await supabase.from("accesorios").select("*").eq("id", Number(accesorioId)).single();
       setAccesorio(data);
       setCargando(false);
     }
@@ -30,6 +25,8 @@ export default function DetalleAccesorio({ onAgregar }) {
 
   function abrirEdicion() {
     setForm({
+      nombre: accesorio.nombre ?? "",
+      imagen: accesorio.imagen ?? "",
       precio: accesorio.precio ?? "",
       stock: accesorio.stock ?? "",
       estado: accesorio.estado ?? "activo",
@@ -41,128 +38,136 @@ export default function DetalleAccesorio({ onAgregar }) {
   }
 
   async function guardarDetalles() {
+    if (!form.nombre.trim()) return setMensaje("El nombre es obligatorio.");
     setGuardando(true);
     const cambios = {
+      nombre: form.nombre.trim(),
+      imagen: form.imagen.trim() || null,
       precio: form.precio === "" ? null : Number(form.precio),
       stock: form.stock === "" ? null : Number(form.stock),
       estado: form.estado,
       color: form.color || null,
       descripcion: form.descripcion || null,
     };
-    const { data, error } = await supabase
-      .from("accesorios")
-      .update(cambios)
-      .eq("id", accesorio.id)
-      .select()
-      .single();
+    const { data, error } = await supabase.from("accesorios").update(cambios).eq("id", accesorio.id).select().single();
     setGuardando(false);
-
-    if (error) {
-      setMensaje("Error al guardar: " + error.message);
-    } else {
+    if (error) setMensaje("Error al guardar: " + error.message);
+    else {
       setAccesorio(data);
       setEditando(false);
     }
   }
 
-  if (cargando) return <Cargando texto="Cargando accesorio…" />;
+  if (cargando) {
+    return (
+      <section className="juegos pro-detalle">
+        <div className="contenedor"><div className="pro-skel" /></div>
+      </section>
+    );
+  }
   if (!accesorio) return <p className="contenedor">Accesorio no encontrado.</p>;
 
+  const stock = Number(accesorio.stock ?? 0);
+  const agotado = accesorio.estado === "agotado" || stock <= 0;
+  const nivel = agotado ? "bad" : stock <= 3 ? "warn" : "ok";
+  const textoStock = agotado ? "Agotado" : stock <= 3 ? `Últimas ${stock} unidades` : "Disponible";
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
   return (
-    <section className="juegos">
-      <div className="contenedor detalle-carta">
-        {accesorio.imagen
-          ? <img src={accesorio.imagen} alt={accesorio.nombre} />
-          : <div className="preview-placeholder" style={{ width: 320, maxWidth: "100%" }}>Sin imagen</div>}
+    <section className="juegos pro-detalle">
+      <div className="contenedor">
+        <nav className="pro-crumbs">
+          <Link to="/">Inicio</Link> <span>/</span>
+          <Link to="/accesorios">Accesorios</Link> <span>/</span>
+          <span>{accesorio.nombre}</span>
+        </nav>
 
-        <div className="detalle-info">
-          <h2>{accesorio.nombre}</h2>
-          <p className="detalle-precio">
-            ${Number(accesorio.precio ?? 0).toLocaleString("es-CO")} COP
-          </p>
+        <article className="pro-hero">
+          <div className="pro-media">
+            {accesorio.imagen
+              ? <img src={accesorio.imagen} alt={accesorio.nombre} />
+              : <div className="preview-placeholder" style={{ width: 320, maxWidth: "100%" }}>Sin imagen</div>}
+          </div>
 
-          <ul className="detalle-specs">
-            {accesorio.fabricante && <li><span>Fabricante</span><strong>{accesorio.fabricante}</strong></li>}
-            {accesorio.color && <li><span>Color</span><strong>{accesorio.color}</strong></li>}
-            {accesorio.sku && <li><span>SKU</span><strong>{accesorio.sku}</strong></li>}
-            <li><span>Stock</span><strong>{accesorio.stock ?? 0}</strong></li>
-            <li><span>Estado</span><strong>{accesorio.estado ?? "—"}</strong></li>
-          </ul>
+          <div className="pro-info">
+            {esAdmin && (
+              <div className="pro-admin-bar">
+                <span>Modo administrador</span>
+                <button type="button" className="pro-btn accent" onClick={abrirEdicion}>Editar accesorio</button>
+              </div>
+            )}
 
-          {accesorio.descripcion && (
-            <p className="detalle-desc">{accesorio.descripcion}</p>
-          )}
+            <div className="pro-badges">
+              <span className={`pro-badge ${nivel}`}>{textoStock}</span>
+              {accesorio.fabricante && <span className="pro-badge">{accesorio.fabricante}</span>}
+              {accesorio.color && <span className="pro-badge">{accesorio.color}</span>}
+            </div>
 
-          <button
-            onClick={() => onAgregar({ tipo: "accesorio", id: accesorio.id })}
-            disabled={accesorio.estado === "agotado" || (accesorio.stock ?? 0) <= 0}
-          >
-            {accesorio.estado === "agotado" || (accesorio.stock ?? 0) <= 0
-              ? "Agotado"
-              : "Agregar al carrito"}
-          </button>
+            <h1>{accesorio.nombre}</h1>
 
-          {accesorio.url && (
-            <a href={accesorio.url} target="_blank" rel="noreferrer" className="detalle-link">
-              Ver en TCGplayer ↗
-            </a>
-          )}
+            <div className="pro-price">
+              <strong>${Number(accesorio.precio ?? 0).toLocaleString("es-CO")}</strong>
+              <span>COP</span>
+            </div>
 
-          <button className="btn-ghost" onClick={abrirEdicion} style={{ width: "fit-content" }}>
-            Editar detalles (admin)
-          </button>
-        </div>
+            <ul className="pro-specs">
+              <li><span>Stock</span><strong>{stock}</strong></li>
+              {accesorio.sku && <li><span>SKU</span><strong>{accesorio.sku}</strong></li>}
+              {accesorio.fabricante && <li><span>Fabricante</span><strong>{accesorio.fabricante}</strong></li>}
+              {accesorio.color && <li><span>Color</span><strong>{accesorio.color}</strong></li>}
+            </ul>
+
+            {accesorio.descripcion && <p className="pro-note" style={{ fontSize: 15, lineHeight: 1.6 }}>{accesorio.descripcion}</p>}
+
+            <div className="pro-actions">
+              <button type="button" className="pro-btn" disabled={agotado} onClick={() => onAgregar({ tipo: "accesorio", id: accesorio.id })}>
+                {agotado ? "Agotado" : "Agregar al carrito"}
+              </button>
+              {accesorio.url && (
+                <a href={accesorio.url} target="_blank" rel="noreferrer" className="pro-btn ghost" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+                  Ver en TCGplayer ↗
+                </a>
+              )}
+            </div>
+          </div>
+        </article>
       </div>
 
-      {editando && (
-        <div className="contenedor">
-          <div className="agregar-accesorio" style={{ marginTop: 24 }}>
-            <h3 style={{ margin: 0 }}>Editar detalles</h3>
-            <div className="accesorio-row">
-              <label>
-                Precio (COP)
-                <input type="number" value={form.precio}
-                  onChange={(e) => setForm({ ...form, precio: e.target.value })} />
-              </label>
-              <label>
-                Stock
-                <input type="number" value={form.stock}
-                  onChange={(e) => setForm({ ...form, stock: e.target.value })} />
-              </label>
+      {editando && esAdmin && form && (
+        <>
+          <div className="pro-overlay" onClick={() => setEditando(false)} />
+          <aside className="pro-drawer" role="dialog" aria-label="Editar accesorio">
+            <header>
+              <h3>Editar accesorio</h3>
+              <button type="button" onClick={() => setEditando(false)} aria-label="Cerrar">×</button>
+            </header>
+            <div className="pro-body">
+              <label className="pro-field">Nombre<input value={form.nombre} onChange={set("nombre")} /></label>
+              <label className="pro-field">URL de imagen<input value={form.imagen} onChange={set("imagen")} /></label>
+              <div className="pro-row">
+                <label className="pro-field">Precio (COP)<input type="number" min="0" value={form.precio} onChange={set("precio")} /></label>
+                <label className="pro-field">Stock<input type="number" min="0" value={form.stock} onChange={set("stock")} /></label>
+              </div>
+              <div className="pro-row">
+                <label className="pro-field">Color<input value={form.color} onChange={set("color")} /></label>
+                <label className="pro-field">Estado
+                  <select value={form.estado} onChange={set("estado")}>
+                    <option value="activo">Activo</option>
+                    <option value="inactivo">Inactivo</option>
+                    <option value="agotado">Agotado</option>
+                  </select>
+                </label>
+              </div>
+              <label className="pro-field">Descripción<textarea rows={4} value={form.descripcion} onChange={set("descripcion")} /></label>
+              {mensaje && <div className="pro-msg">{mensaje}</div>}
             </div>
-            <div className="accesorio-row">
-              <label>
-                Color
-                <input value={form.color}
-                  onChange={(e) => setForm({ ...form, color: e.target.value })} />
-              </label>
-              <label>
-                Estado
-                <select value={form.estado}
-                  onChange={(e) => setForm({ ...form, estado: e.target.value })}>
-                  <option value="activo">Activo</option>
-                  <option value="inactivo">Inactivo</option>
-                  <option value="agotado">Agotado</option>
-                </select>
-              </label>
-            </div>
-            <label>
-              Descripción
-              <textarea rows={4} value={form.descripcion}
-                onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
-            </label>
-            <div className="accesorio-actions">
-              <button onClick={guardarDetalles} disabled={guardando}>
-                {guardando ? "Guardando…" : "Guardar cambios"}
-              </button>
-              <button className="btn-ghost" onClick={() => setEditando(false)}>Cancelar</button>
-            </div>
-            {mensaje && <p className="agregar-mensaje">{mensaje}</p>}
-          </div>
-        </div>
+            <footer>
+              <button type="button" className="pro-btn ghost" onClick={() => setEditando(false)} style={{ marginLeft: "auto" }}>Cancelar</button>
+              <button type="button" className="pro-btn accent" onClick={guardarDetalles} disabled={guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
+            </footer>
+          </aside>
+        </>
       )}
     </section>
   );
 }
-
-
