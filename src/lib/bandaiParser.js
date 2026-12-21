@@ -33,15 +33,6 @@ function crearParticipante({ puesto, bandaiId, username, puntos, omw }) {
 }
 
 /**
- * El reconocimiento de capturas (OCR) se eliminó de la aplicación.
- * Se conserva esta función solo para que la pantalla actual de Torneos siga compilando;
- * muestra el mensaje de error que ya maneja la pantalla.
- */
-export async function ocrImagenBandai() {
-  throw new Error("El reconocimiento de imágenes fue desactivado. Pega el texto de la tabla de Bandai TCG+.");
-}
-
-/**
  * Convierte el texto copiado de Bandai TCG+ en una lista de participantes.
  * Acepta columnas separadas por tabulaciones o por espacios.
  */
