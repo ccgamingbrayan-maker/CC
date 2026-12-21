@@ -10446,42 +10446,6 @@ img {
   border-bottom: 1px solid var(--borde);
 }
 
-.import-method-tabs {
-  display: inline-flex;
-  gap: 4px;
-  background: rgba(0, 0, 0, 0.3);
-  padding: 3px;
-  border-radius: 8px;
-  border: 1px solid var(--borde);
-}
-
-.btn-import-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: var(--texto-suave);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-import-tab:hover {
-  color: var(--texto);
-  background: var(--t06);
-}
-
-.btn-import-tab.active {
-  background: var(--btn-fondo);
-  color: var(--btn-texto);
-  font-weight: 700;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-}
-
 .btn-import-sample {
   display: inline-flex;
   align-items: center;
@@ -10538,76 +10502,6 @@ img {
 .import-textarea:focus {
   outline: none;
   border-color: var(--acento);
-}
-
-.import-image-dropzone {
-  border: 2px dashed var(--borde);
-  background: var(--t04);
-  border-radius: 12px;
-  padding: 24px 16px;
-  text-align: center;
-  transition: all 0.2s ease;
-  margin-bottom: 18px;
-}
-
-.import-image-dropzone:hover {
-  border-color: var(--acento);
-  background: var(--t08);
-}
-
-.dropzone-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.dropzone-icon {
-  color: var(--texto-suave);
-}
-
-.dropzone-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--texto);
-}
-
-.dropzone-subtitle {
-  font-size: 12px;
-  color: var(--texto-suave);
-}
-
-.dropzone-input {
-  display: none;
-}
-
-.ocr-progress-box {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 6px 14px;
-  border-radius: 7px;
-  background: var(--t08);
-  border: 1px solid var(--borde);
-  color: var(--texto);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.ocr-status-result {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 14px;
-  padding: 6px 14px;
-  border-radius: 7px;
-  background: var(--t08);
-  border: 1px solid var(--borde);
-  color: var(--texto);
-  font-size: 12.5px;
-  font-weight: 600;
 }
 
 .spin {

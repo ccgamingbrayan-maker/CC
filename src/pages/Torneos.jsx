@@ -31,8 +31,6 @@ import {
   Percent,
   Mail,
   UserCheck,
-  Upload,
-  FileText,
   Camera,
   Download,
   RefreshCw,
@@ -71,7 +69,6 @@ import {
 } from "../lib/torneos.js";
 import {
   parsearTextoBandai,
-  ocrImagenBandai,
   EJEMPLO_BANDAI_TEXTO,
 } from "../lib/bandaiParser.js";
 import { useAuth } from "../lib/AuthContext.jsx";
@@ -212,9 +209,6 @@ export default function Torneos() {
   const [importLugar, setImportLugar] = useState("Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)");
   const [importCosto, setImportCosto] = useState("26000");
   const [participantesParseados, setParticipantesParseados] = useState([]);
-  const [procesandoOcr, setProcesandoOcr] = useState(false);
-  const [estadoOcr, setEstadoOcr] = useState("");
-  const [modoEntrada, setModoEntrada] = useState("texto"); // "texto" | "imagen"
   const [torneoDestinoImportacion, setTorneoDestinoImportacion] = useState(null);
 
   useEffect(() => {
@@ -243,8 +237,6 @@ export default function Torneos() {
     }
     setImportTexto("");
     setParticipantesParseados([]);
-    setEstadoOcr("");
-    setModoEntrada("texto");
     setModalImportarAbierto(true);
   }
 
@@ -255,31 +247,10 @@ export default function Torneos() {
     setImportCosto("26000");
   }
 
-  async function handleSubirImagenBandai(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setProcesandoOcr(true);
-    setEstadoOcr("Leyendo captura de Bandai TCG+ con OCR...");
-    try {
-      const texto = await ocrImagenBandai(file, (msg) => setEstadoOcr(msg));
-      setImportTexto(texto);
-      const parsed = parsearTextoBandai(texto);
-      if (parsed.length > 0) {
-        setEstadoOcr(`¡Se detectaron ${parsed.length} participantes automáticamente!`);
-      } else {
-        setEstadoOcr("OCR completado. Revisa o ajusta el texto si hay caracteres confusos.");
-      }
-    } catch {
-      setEstadoOcr("Error al procesar la imagen con OCR. Puedes copiar y pegar el texto de la tabla.");
-    } finally {
-      setProcesandoOcr(false);
-    }
-  }
-
   async function handleConfirmarImportacion(e) {
     e.preventDefault();
     if (participantesParseados.length === 0) {
-      alert("Por favor pega o sube la tabla de Bandai TCG+ para detectar los participantes.");
+      alert("Por favor pega la tabla de Bandai TCG+ para detectar los participantes.");
       return;
     }
 
@@ -1349,7 +1320,7 @@ export default function Torneos() {
                   type="button"
                   className="btn-tm-action secondary"
                   onClick={() => abrirModalImportar(torneoDetalle)}
-                  title="Importar resultados oficiales desde Bandai TCG+ o captura"
+                  title="Importar resultados oficiales desde la tabla de Bandai TCG+"
                 >
                   <Sparkles size={14} />
                   <span>Importar Bandai</span>
@@ -2002,22 +1973,22 @@ export default function Torneos() {
                           <div className="tpb-grid">
                             <div className="tpb-col tpb-gold">
                               <span className="tpb-pos">🏆 1° Lugar (Campeón)</span>
-                              <strong>{Math.max(4, Math.floor(calculoPremios.sobresTop * 0.45))} Sobres Tienda</strong>
+                              <strong>{calculoPremios.sobresPorPuesto[1] ?? 0} Sobres Tienda</strong>
                               <p>+ 1 Winner Pack Oficial + 1 Tournament Pack + 1 CC Coin por victoria</p>
                             </div>
                             <div className="tpb-col tpb-silver">
                               <span className="tpb-pos">🥈 2° Lugar (Subcampeón)</span>
-                              <strong>{Math.max(3, Math.floor(calculoPremios.sobresTop * 0.28))} Sobres Tienda</strong>
+                              <strong>{calculoPremios.sobresPorPuesto[2] ?? 0} Sobres Tienda</strong>
                               <p>+ 1 Tournament Pack Oficial + 1 CC Coin por victoria</p>
                             </div>
                             <div className="tpb-col tpb-bronze">
                               <span className="tpb-pos">🥉 3° Lugar</span>
-                              <strong>{Math.max(2, Math.floor(calculoPremios.sobresTop * 0.15))} Sobres Tienda</strong>
+                              <strong>{calculoPremios.sobresPorPuesto[3] ?? 0} Sobres Tienda</strong>
                               <p>+ 1 Tournament Pack Oficial + 1 CC Coin por victoria</p>
                             </div>
                             <div className="tpb-col tpb-star">
                               <span className="tpb-pos">⭐ 4° Lugar</span>
-                              <strong>{Math.max(2, calculoPremios.sobresTop - (Math.max(4, Math.floor(calculoPremios.sobresTop * 0.45)) + Math.max(3, Math.floor(calculoPremios.sobresTop * 0.28)) + Math.max(2, Math.floor(calculoPremios.sobresTop * 0.15))))} Sobres Tienda</strong>
+                              <strong>{calculoPremios.sobresPorPuesto[4] ?? 0} Sobres Tienda</strong>
                               <p>+ 1 Tournament Pack Oficial + 1 CC Coin por victoria</p>
                             </div>
                           </div>
@@ -2668,8 +2639,8 @@ export default function Torneos() {
                     : "Crear Torneo desde Tabla Bandai TCG+ / Riftbound"}
                 </h2>
                 <p className="modal-subtitle">
-                  Pega el texto copiado de la tabla de Bandai TCG+ o sube la captura de pantalla de los resultados.
-                  Detectaremos automáticamente los Nicknames, IDs de Bandai, puestos y asignaremos los premios.
+                  Pega el texto copiado de la tabla de Bandai TCG+. Detectaremos automáticamente los Nicknames,
+                  IDs de Bandai, puestos y asignaremos los premios.
                 </p>
               </div>
               <button
@@ -2682,86 +2653,34 @@ export default function Torneos() {
             </div>
 
             <form onSubmit={handleConfirmarImportacion} className="torneo-modal-body form-body">
-              {/* Opciones de captura / ejemplo */}
+              {/* Ejemplo y tabla de resultados */}
               <div className="import-source-toolbar">
-                <div className="import-method-tabs">
-                  <button
-                    type="button"
-                    className={`btn-import-tab ${modoEntrada === "texto" ? "active" : ""}`}
-                    onClick={() => setModoEntrada("texto")}
-                  >
-                    <FileText size={15} />
-                    <span>Pegar Tabla / Texto</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-import-tab ${modoEntrada === "imagen" ? "active" : ""}`}
-                    onClick={() => setModoEntrada("imagen")}
-                  >
-                    <Camera size={15} />
-                    <span>Subir Captura (OCR Inteligente)</span>
-                  </button>
-                </div>
-
                 <button
                   type="button"
                   className="btn-import-sample"
                   onClick={cargarEjemploBandai}
-                  title="Cargar los 12 jugadores del torneo de ejemplo de Bandai"
+                  title="Cargar la tabla de ejemplo de Bandai"
                 >
                   <Sparkles size={14} />
-                  <span>Cargar Ejemplo de tu Captura (12 Jugadores)</span>
+                  <span>Cargar Ejemplo</span>
                 </button>
               </div>
 
-              {/* Modo Texto */}
-              {modoEntrada === "texto" && (
-                <div className="import-text-box">
-                  <label className="form-field full-width">
-                    <span className="import-label-flex">
-                      <span>Pega aquí la tabla de posiciones copiada de Bandai TCG+ o texto</span>
-                      <small>Formato: Posición | Membership Number | Nickname | Puntos | OMW %</small>
-                    </span>
-                    <textarea
-                      rows={6}
-                      className="import-textarea"
-                      placeholder={`Posición\tMembership Number\tUsuarioname\tPuntos de victoria\tOMW %\n1\t0000205267\t[BC] JackPoe\t12\t52%\n2\t0000780406\tdanieldlora\t9\t64.5%\n3\t0000014931\tNiñojackie\t9\t52%`}
-                      value={importTexto}
-                      onChange={(e) => setImportTexto(e.target.value)}
-                    />
-                  </label>
-                </div>
-              )}
-
-              {/* Modo Imagen con OCR */}
-              {modoEntrada === "imagen" && (
-                <div className="import-image-dropzone">
-                  <label className="dropzone-label">
-                    <Upload size={28} className="dropzone-icon" />
-                    <span className="dropzone-title">Arrastra o selecciona la captura de Bandai TCG+</span>
-                    <span className="dropzone-subtitle">Formatos PNG, JPG, WebP. Tesseract.js extraerá el texto automáticamente.</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleSubirImagenBandai}
-                      className="dropzone-input"
-                      disabled={procesandoOcr}
-                    />
-                  </label>
-                  {procesandoOcr && (
-                    <div className="ocr-progress-box">
-                      <RefreshCw size={16} className="spin" />
-                      <span>{estadoOcr || "Procesando imagen con OCR..."}</span>
-                    </div>
-                  )}
-                  {!procesandoOcr && estadoOcr && (
-                    <div className="ocr-status-result">
-                      <CheckCircle2 size={16} className="text-green" />
-                      <span>{estadoOcr}</span>
-                    </div>
-                  )}
-                </div>
-              )}
+              <div className="import-text-box">
+                <label className="form-field full-width">
+                  <span className="import-label-flex">
+                    <span>Pega aquí la tabla de posiciones copiada de Bandai TCG+</span>
+                    <small>Formato: Posición | Membership Number | Nickname | Puntos | OMW %</small>
+                  </span>
+                  <textarea
+                    rows={6}
+                    className="import-textarea"
+                    placeholder={`Posición\tMembership Number\tUsuarioname\tPuntos de victoria\tOMW %\n1\t0000205267\t[BC] JackPoe\t12\t52%\n2\t0000780406\tdanieldlora\t9\t64.5%\n3\t0000014931\tNiñojackie\t9\t52%`}
+                    value={importTexto}
+                    onChange={(e) => setImportTexto(e.target.value)}
+                  />
+                </label>
+              </div>
 
               {/* Datos Generales del Torneo */}
               {!torneoDestinoImportacion && (
@@ -2831,7 +2750,7 @@ export default function Torneos() {
                 {participantesParseados.length === 0 ? (
                   <div className="parsed-empty-state">
                     <AlertCircle size={20} className="text-amber" />
-                    <p>Aún no se han detectado jugadores. Haz clic en "Cargar Ejemplo de tu Captura" o pega el texto arriba.</p>
+                    <p>Aún no se han detectado jugadores. Haz clic en "Cargar Ejemplo" o pega el texto arriba.</p>
                   </div>
                 ) : (
                   <div className="parsed-table-wrap">

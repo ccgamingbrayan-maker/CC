@@ -1,955 +1,530 @@
-import { supabase } from "./supabase.js";
+import { supabase } from './supabase.js';
 
-const LOCAL_STORAGE_KEY = "cc_torneos_db_v3";
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+// ---------------------------------------------------------------------------
+// Constantes
+// ---------------------------------------------------------------------------
+export const LUGAR_DEFECTO = 'Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)';
+export const VALOR_COIN_COP = 2000;
+export const PRECIO_SOBRE_DEFECTO = 22000;
+export const COSTO_INSCRIPCION_DEFECTO = 26000;
+export const JUEGOS_TORNEO = ['One Piece TCG', 'Riftbound TCG'];
+export const ESTADOS_TORNEO = ['proximo', 'en_curso', 'finalizado', 'cancelado'];
+// El Prize Wall ahora vive en la base de datos; esta lista queda vacia para el estado inicial de la pantalla.
+export const PRIZE_WALL_ITEMS_INICIALES = [];
 
-const TORNEOS_INICIALES = [
+const KITS_MENSUALES = [
   {
-    id: "torneo-1",
-    nombre: "Torneo Store Championship OP-09 (Bandai TCG+)",
-    juego: "One Piece TCG",
-    juegoId: 1,
-    formato: "Estándar Suizo (4 Rondas)",
-    fecha: "2026-10-24T15:00",
-    lugar: "Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)",
-    costoInscripcion: 26000,
-    cupoMaximo: 24,
-    premios: "100% de la inscripción en premios ($26.000 COP por jugador): Cada victoria otorga 1 CC Coin ($2.000 COP descontados para el Prize Wall) + Pool restante en Sobres Oficiales OP-09 (11 al Top 4 y 1 a la Rifa) + 1 Winner Pack al 1° y Tournament Packs a todos.",
-    pozoPremios: 0,
-    esquemaPremios: "top4_standard",
-    gastosEvento: 50000,
-    estado: "finalizado",
-    notas: "Torneo oficial reportado en Bandai TCG+. Registro y emparejamientos automáticos.",
-    ganadorRifa: {
-      id: "p-7",
-      nombre: "[BC] Reikuniga",
-      nickname: "[BC] Reikuniga",
-      puesto: "7",
-    },
-    participantes: [
-      {
-        id: "p-1",
-        nombre: "[BC] JackPoe",
-        nickname: "[BC] JackPoe",
-        bandaiId: "0000205267",
-        puntos: 12,
-        wins: 4,
-        ccCoins: 4,
-        omw: "52%",
-        deck: "Luffy Red-Purple",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "1",
-        premioGanado: "🪙 4 CC Coins (4 Wins) + 1x Sobre Winner Oficial + 5x Sobres Oficiales OP-09 + 1x Tournament Pack",
-        notas: "Campeón del torneo"
-      },
-      {
-        id: "p-2",
-        nombre: "danieldlora",
-        nickname: "danieldlora",
-        bandaiId: "0000780406",
-        puntos: 9,
-        wins: 3,
-        ccCoins: 3,
-        omw: "64.5%",
-        deck: "Doflamingo Blue",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "2",
-        premioGanado: "🪙 3 CC Coins (3 Wins) + 3x Sobres Oficiales OP-09 + 1x Tournament Pack",
-        notas: "Subcampeón"
-      },
-      {
-        id: "p-3",
-        nombre: "Niñojackie",
-        nickname: "Niñojackie",
-        bandaiId: "0000014931",
-        puntos: 9,
-        wins: 3,
-        ccCoins: 3,
-        omw: "52%",
-        deck: "Rob Lucci Black",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "3",
-        premioGanado: "🪙 3 CC Coins (3 Wins) + 2x Sobres Oficiales OP-09 + 1x Tournament Pack",
-        notas: "Top 4"
-      },
-      {
-        id: "p-4",
-        nombre: "Lythrick",
-        nickname: "Lythrick",
-        bandaiId: "0000934049",
-        puntos: 6,
-        wins: 2,
-        ccCoins: 2,
-        omw: "64.5%",
-        deck: "Zoro Green",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "4",
-        premioGanado: "🪙 2 CC Coins (2 Wins) + 1x Sobres Oficiales OP-09 + 1x Tournament Pack",
-        notas: "Top 4"
-      },
-      {
-        id: "p-5",
-        nombre: "SirCrocodile",
-        nickname: "SirCrocodile",
-        bandaiId: "0000138670",
-        puntos: 6,
-        wins: 2,
-        ccCoins: 2,
-        omw: "62.5%",
-        deck: "Crocodile Yellow",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "5",
-        premioGanado: "🪙 2 CC Coins (2 Wins) + 1x Tournament Pack",
-        notas: "Top 8"
-      },
-      {
-        id: "p-6",
-        nombre: "S3ph1",
-        nickname: "S3ph1",
-        bandaiId: "0000029497",
-        puntos: 6,
-        wins: 2,
-        ccCoins: 2,
-        omw: "52%",
-        deck: "Enel Yellow",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "6",
-        premioGanado: "🪙 2 CC Coins (2 Wins) + 1x Tournament Pack",
-        notas: "Top 8"
-      },
-      {
-        id: "p-7",
-        nombre: "[BC] Reikuniga",
-        nickname: "[BC] Reikuniga",
-        bandaiId: "0000569050",
-        puntos: 6,
-        wins: 2,
-        ccCoins: 2,
-        omw: "47.8%",
-        deck: "Law Red-Green",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "7",
-        premioGanado: "🪙 2 CC Coins (2 Wins) + 1x Tournament Pack + 1x Sobres Oficiales OP-09 (Ganador Rifa)",
-        notas: "Top 8 - Ganador de la Rifa de Sobre"
-      },
-      {
-        id: "p-8",
-        nombre: "Spicynuggets73",
-        nickname: "Spicynuggets73",
-        bandaiId: "0000148790",
-        puntos: 6,
-        wins: 2,
-        ccCoins: 2,
-        omw: "45.8%",
-        deck: "Katakuri Yellow",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "8",
-        premioGanado: "🪙 2 CC Coins (2 Wins) + 1x Tournament Pack",
-        notas: "Top 8"
-      },
-      {
-        id: "p-9",
-        nombre: "[BC] Glauser",
-        nickname: "[BC] Glauser",
-        bandaiId: "0000419822",
-        puntos: 6,
-        wins: 2,
-        ccCoins: 2,
-        omw: "41.5%",
-        deck: "Yamato Green-Yellow",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "9",
-        premioGanado: "🪙 2 CC Coins (2 Wins) + 1x Tournament Pack",
-        notas: ""
-      },
-      {
-        id: "p-10",
-        nombre: "Nicko22",
-        nickname: "Nicko22",
-        bandaiId: "0001003598",
-        puntos: 3,
-        wins: 1,
-        ccCoins: 1,
-        omw: "62.5%",
-        deck: "Nami Blue",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "10",
-        premioGanado: "🪙 1 CC Coin (1 Win) + 1x Tournament Pack",
-        notas: ""
-      },
-      {
-        id: "p-11",
-        nombre: "Lavendertownboy",
-        nickname: "Lavendertownboy",
-        bandaiId: "0000934053",
-        puntos: 3,
-        wins: 1,
-        ccCoins: 1,
-        omw: "58.3%",
-        deck: "Uta Green",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "11",
-        premioGanado: "🪙 1 CC Coin (1 Win) + 1x Tournament Pack",
-        notas: ""
-      },
-      {
-        id: "p-12",
-        nombre: "[BC] Arenas",
-        nickname: "[BC] Arenas",
-        bandaiId: "0000120197",
-        puntos: 0,
-        wins: 0,
-        ccCoins: 0,
-        omw: "45.8%",
-        deck: "Whitebeard Red",
-        montoPagado: 26000,
-        estadoPago: "pagado",
-        puesto: "12",
-        premioGanado: "🪙 0 CC Coins (0 Wins) + 1x Tournament Pack",
-        notas: ""
-      }
-    ],
+    id: 'premio-winner-kit',
+    nombre: 'Sobre Winner Oficial Bandai (Kits Mensuales)',
+    juego: 'One Piece TCG',
+    categoria: 'Kits de Torneo',
+    stock: 7,
+    valorCop: 0,
+    notas: '7 kits al mes = 7 sobres Winner (1 por torneo para el 1er lugar)',
   },
   {
-    id: "torneo-2",
-    nombre: "Torneo Inaugural Riftbound TCG: Origins",
-    juego: "Riftbound TCG",
-    juegoId: 2,
-    formato: "Construido 1v1 Suizo",
-    fecha: "2026-10-25T14:30",
-    lugar: "Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)",
-    costoInscripcion: 25000,
-    cupoMaximo: 16,
-    premios: "1er Lugar: Pack de cartas promocionales foil exclusivas + $100.000 COP en crédito de tienda. Top 4: Cartas promo oficiales.",
-    pozoPremios: 200000,
-    esquemaPremios: "top4_standard",
-    gastosEvento: 80000,
-    estado: "proximo",
-    notas: "¡El primer evento oficial presencial de Riftbound en la ciudad! Se prestan mazos para nuevos jugadores.",
-    participantes: [
-      {
-        id: "p-13",
-        nombre: "Brayan CC",
-        nickname: "brayan_maker",
-        email: "ccgamingbrayan@gmail.com",
-        telefono: "3123456789",
-        deck: "Ahri / Yasuo Aggro",
-        montoPagado: 25000,
-        estadoPago: "pagado",
-        puesto: "1",
-        premioGanado: "$100.000 COP + Pack Foil Promocional",
-        notas: "Organizador"
-      },
-      {
-        id: "p-14",
-        nombre: "David Correa",
-        nickname: "david_correa",
-        email: "david.correa@gmail.com",
-        telefono: "3186543210",
-        deck: "Master Yi Wuju Control",
-        montoPagado: 25000,
-        estadoPago: "pagado",
-        puesto: "2",
-        premioGanado: "$60.000 COP + Cartas Promo",
-        notas: ""
-      },
-      {
-        id: "p-15",
-        nombre: "Julián Castro",
-        nickname: "jcastro",
-        email: "julian.castro@gmail.com",
-        telefono: "3119876543",
-        deck: "Jinx Burn",
-        montoPagado: 25000,
-        estadoPago: "pagado",
-        puesto: "3",
-        premioGanado: "$20.000 COP + Cartas Promo",
-        notas: ""
-      },
-      {
-        id: "p-16",
-        nombre: "Mateo Gómez",
-        nickname: "mateo_rift",
-        email: "mateo.gomez@gmail.com",
-        telefono: "3127894561",
-        deck: "Kaisa Void",
-        montoPagado: 25000,
-        estadoPago: "pagado",
-        puesto: "4",
-        premioGanado: "$20.000 COP + Cartas Promo",
-        notas: ""
-      }
-    ],
+    id: 'premio-tournament-pack',
+    nombre: 'Tournament Pack Participante (Kits Mensuales)',
+    juego: 'One Piece TCG',
+    categoria: 'Sobres de Torneo',
+    stock: 56,
+    valorCop: 0,
+    notas: '7 kits al mes * 8 sobres = 56 sobres de participante',
   },
 ];
 
-function normalizarTorneo(t) {
-  if (!t) return t;
-  const parts = Array.isArray(t.participantes) ? t.participantes : [];
-  const normalizados = parts.map((p) => {
-    let wins = p.wins;
-    if (wins === undefined || wins === null || isNaN(wins)) {
-      wins = Math.floor((Number(p.puntos) || 0) / 3);
-    }
-    const ccCoins = Math.max(0, Number(p.ccCoins ?? wins ?? 0));
-    return {
-      ...p,
-      wins: Math.max(0, Number(wins) || 0),
-      ccCoins,
-    };
-  });
+// Ultimo catalogo cargado; lo usa obtenerResumenStockTorneo, que es sincrona.
+let catalogoCache = [];
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+function check(error) {
+  if (error) throw new Error(error.message || 'Error de base de datos');
+}
+
+const limpio = (v) => {
+  const t = String(v ?? '').trim();
+  return t === '' ? null : t;
+};
+const entero = (v) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : 0;
+};
+const numero = (v, defecto = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : defecto;
+};
+const nuevoId = (prefijo) => `${prefijo}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+const escaparLike = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
+
+export const numeroPuesto = (p) => {
+  const n = parseInt(String(p ?? '').replace(/\D/g, ''), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+function winsDe(p) {
+  if (p.wins !== undefined && p.wins !== null && !Number.isNaN(Number(p.wins))) return Math.max(0, Number(p.wins));
+  return Math.max(0, Math.floor((Number(p.puntos) || 0) / 3));
+}
+
+// Colombia no tiene horario de verano (siempre UTC-5).
+function fechaParaGuardar(valor) {
+  if (!valor) return null;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(valor)) return `${valor}:00-05:00`;
+  return valor;
+}
+
+function fechaParaInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Date(d.getTime() - 5 * 3600 * 1000).toISOString().slice(0, 16);
+}
+
+// ---------------------------------------------------------------------------
+// Lectura de torneos (inscripciones + pagos de la cuenta corriente)
+// ---------------------------------------------------------------------------
+const SELECT_TORNEO =
+  '*, torneo_inscripciones(*, jugadores(id, nombre, nickname, bandai_id, email, telefono, foto_url, user_id))';
+
+function mapInscripcion(i, movs, costo) {
+  const j = i.jugadores || {};
+  const pagado = movs
+    .filter((m) => m.jugador_id === i.jugador_id && m.tipo === 'abono')
+    .reduce((s, m) => s + Number(m.monto), 0);
+  let estadoPago = 'debe';
+  if (pagado > 0) estadoPago = 'abono';
+  if (pagado >= costo) estadoPago = 'pagado';
+  const wins = i.wins || 0;
   return {
-    ...t,
-    participantes: normalizados,
+    id: i.id,
+    jugadorId: i.jugador_id,
+    userId: j.user_id || null,
+    nombre: j.nombre || j.nickname || 'Jugador',
+    nickname: j.nickname || '',
+    bandaiId: j.bandai_id || '',
+    email: j.email || '',
+    telefono: j.telefono || '',
+    fotoUrl: j.foto_url || null,
+    deck: i.deck || '',
+    puesto: i.puesto || '',
+    puntos: i.puntos || 0,
+    wins,
+    ccCoins: wins,
+    omw: i.omw || '',
+    premioGanado: i.premio_ganado || '',
+    productosPremios: Array.isArray(i.productos_premios) ? i.productos_premios : [],
+    notas: i.notas || '',
+    montoPagado: pagado,
+    estadoPago,
   };
 }
 
-function cargarLocal() {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(TORNEOS_INICIALES));
-      return TORNEOS_INICIALES;
-    }
-    const parsed = JSON.parse(raw);
-    const list = Array.isArray(parsed) && parsed.length > 0 ? parsed : TORNEOS_INICIALES;
-    return list.map(normalizarTorneo);
-  } catch (e) {
-    return TORNEOS_INICIALES;
-  }
-}
-
-function guardarLocal(torneos) {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(torneos));
-  } catch (e) {
-    console.error("Error guardando torneos en localStorage:", e);
-  }
-}
-
-/**
- * Mapea columnas desde Supabase (snake_case) al formato usado en la app (camelCase)
- */
-export function mapTorneoDesdeSupabase(row) {
-  if (!row) return row;
+function mapTorneo(row, movs) {
+  const costo = numero(row.costo_inscripcion);
+  const participantes = (row.torneo_inscripciones || [])
+    .map((i) => mapInscripcion(i, movs, costo))
+    .sort((a, b) => (numeroPuesto(a.puesto) ?? 999) - (numeroPuesto(b.puesto) ?? 999));
+  const ganador = row.ganador_rifa ? participantes.find((p) => p.jugadorId === row.ganador_rifa) : null;
   return {
-    ...row,
-    juegoId: row.juego_id ?? row.juegoId,
-    costoInscripcion: Number(row.costo_inscripcion ?? row.costoInscripcion ?? 0),
-    cupoMaximo: Number(row.cupo_maximo ?? row.cupoMaximo ?? 16),
-    pozoPremios: Number(row.pozo_premios ?? row.pozoPremios ?? 0),
-    esquemaPremios: row.esquema_premios ?? row.esquemaPremios ?? "top4_standard",
-    gastosEvento: Number(row.gastos_evento ?? row.gastosEvento ?? 0),
-    actualizadoEn: row.actualizado_en ?? row.actualizadoEn,
-    participantes: Array.isArray(row.participantes) ? row.participantes : [],
-    productosPremios: Array.isArray(row.productos_premios)
-      ? row.productos_premios
-      : (Array.isArray(row.productosPremios) ? row.productosPremios : []),
+    id: row.id,
+    nombre: row.nombre,
+    juego: row.juego,
+    juegoId: row.juego_id,
+    formato: row.formato || '',
+    fecha: fechaParaInput(row.fecha),
+    lugar: row.lugar || '',
+    costoInscripcion: costo,
+    cupoMaximo: numero(row.cupo_maximo, 16),
+    premios: row.premios || '',
+    pozoPremios: numero(row.pozo_premios),
+    esquemaPremios: row.esquema_premios || 'top4_standard',
+    gastosEvento: numero(row.gastos_evento),
+    estado: row.estado,
+    notas: row.notas || '',
+    productosPremios: Array.isArray(row.productos_premios) ? row.productos_premios : [],
+    productoBasePremioId: row.producto_base_premio_id || null,
+    stockPremiosDescontado: !!row.stock_premios_descontado,
+    fechaUltimoDescuentoStock: row.fecha_descuento_stock || null,
+    ganadorRifa: ganador
+      ? { id: ganador.id, nombre: ganador.nombre, nickname: ganador.nickname || ganador.nombre, puesto: ganador.puesto }
+      : null,
+    participantes,
   };
 }
 
-/**
- * Mapea un torneo a snake_case para guardar en Supabase PostgreSQL
- */
-export function mapTorneoParaSupabase(t) {
-  return {
-    id: t.id,
-    nombre: t.nombre,
-    juego: t.juego,
-    juego_id: t.juegoId || (t.juego?.includes("Riftbound") ? 2 : 1),
-    formato: t.formato || "Estándar Suizo",
-    fecha: t.fecha,
-    lugar: t.lugar,
-    costo_inscripcion: Number(t.costoInscripcion || 0),
-    cupo_maximo: Number(t.cupoMaximo || 16),
-    premios: t.premios || "",
-    pozo_premios: Number(t.pozoPremios || 0),
-    esquema_premios: t.esquemaPremios || "top4_standard",
-    gastos_evento: Number(t.gastosEvento || 0),
-    estado: t.estado || "proximo",
-    notas: t.notas || "",
-    participantes: t.participantes || [],
-    productos_premios: t.productosPremios || [],
-    actualizado_en: t.actualizadoEn || new Date().toISOString(),
-  };
+async function cargarMovimientos(ids) {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase
+    .from('cuenta_movimientos')
+    .select('jugador_id, torneo_id, tipo, monto')
+    .in('torneo_id', ids)
+    .in('tipo', ['cargo_torneo', 'abono'])
+    .eq('anulado', false);
+  check(error);
+  return data || [];
 }
 
-async function getAuthHeaders() {
-  const headers = { "Content-Type": "application/json" };
-  try {
-    if (supabase) {
-      const { data } = await supabase.auth.getSession();
-      const token = data?.session?.access_token;
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-    }
-  } catch (e) {}
-  return headers;
-}
-
-/**
- * Obtiene la lista completa de torneos (Backend > Supabase > LocalStorage)
- */
 export async function listarTorneos() {
-  // 1) Intentar Backend Express
-  try {
-    const res = await fetch(`${API_URL}/api/torneos`, { signal: AbortSignal.timeout(3000) });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        guardarLocal(data);
-        return data;
-      }
-    }
-  } catch (e) {}
-
-  // 2) Intentar Supabase si existe tabla
-  try {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from("torneos")
-        .select("*")
-        .order("fecha", { ascending: true });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        const mapeados = data.map(mapTorneoDesdeSupabase);
-        guardarLocal(mapeados);
-        return mapeados;
-      }
-    }
-  } catch (e) {}
-
-  // 3) Respaldo local
-  return cargarLocal();
+  const { data, error } = await supabase.from('torneos').select(SELECT_TORNEO).order('fecha', { ascending: true });
+  check(error);
+  const movs = await cargarMovimientos((data || []).map((t) => t.id));
+  return (data || []).map((t) => mapTorneo(t, movs.filter((m) => m.torneo_id === t.id)));
 }
 
-/**
- * Guarda o actualiza un torneo
- */
-export async function guardarTorneo(torneo) {
-  const torneos = cargarLocal();
-  const id = torneo.id || `torneo-${Date.now()}`;
-  const registro = {
-    ...torneo,
-    id,
-    participantes: torneo.participantes || [],
-    costoInscripcion: Number(torneo.costoInscripcion || 0),
-    cupoMaximo: Number(torneo.cupoMaximo || 16),
-    pozoPremios: Number(torneo.pozoPremios || 0),
-    gastosEvento: Number(torneo.gastosEvento || 0),
-    actualizadoEn: new Date().toISOString(),
-  };
+async function cargarTorneo(id) {
+  const { data, error } = await supabase.from('torneos').select(SELECT_TORNEO).eq('id', id).maybeSingle();
+  check(error);
+  if (!data) return null;
+  const movs = await cargarMovimientos([id]);
+  return mapTorneo(data, movs);
+}
 
-  const index = torneos.findIndex((t) => t.id === id);
-  if (index >= 0) {
-    torneos[index] = registro;
-  } else {
-    torneos.unshift(registro);
+// ---------------------------------------------------------------------------
+// Jugadores, inscripciones y pagos
+// ---------------------------------------------------------------------------
+async function asegurarJugador({ nombre, nickname, bandaiId, email, telefono }) {
+  const bandai = limpio(bandaiId);
+  const nick = limpio(nickname || nombre);
+
+  if (bandai) {
+    const { data, error } = await supabase.from('jugadores').select('*').eq('bandai_id', bandai).maybeSingle();
+    check(error);
+    if (data) return data;
   }
-  guardarLocal(torneos);
+  if (nick) {
+    const { data, error } = await supabase.from('jugadores').select('*').ilike('nickname', escaparLike(nick)).limit(1);
+    check(error);
+    if (data && data[0]) return data[0];
+  }
+  if (!nick && !limpio(nombre)) throw new Error('El jugador necesita al menos un nombre o nickname.');
 
-  // Sincronizar en Backend
-  try {
-    const authHeaders = await getAuthHeaders();
-    await fetch(`${API_URL}/api/torneos`, {
-      method: "POST",
-      headers: authHeaders,
-      body: JSON.stringify(registro),
-      signal: AbortSignal.timeout(3000),
-    });
-  } catch (e) {}
-
-  // Sincronizar en Supabase
-  try {
-    if (supabase) {
-      const payloadSupabase = mapTorneoParaSupabase(registro);
-      await supabase.from("torneos").upsert(payloadSupabase);
-    }
-  } catch (e) {}
-
-  return registro;
+  const fila = {
+    nombre: limpio(nombre) || nick,
+    nickname: nick,
+    bandai_id: bandai,
+    email: limpio(email)?.toLowerCase() ?? null,
+    telefono: limpio(telefono),
+  };
+  if (fila.email) {
+    const { data: perfil } = await supabase.from('profiles').select('id').eq('email', fila.email).maybeSingle();
+    if (perfil?.id) fila.user_id = perfil.id;
+  }
+  const { data, error } = await supabase.from('jugadores').insert(fila).select().single();
+  check(error);
+  return data;
 }
 
-/**
- * Elimina un torneo
- */
-export async function eliminarTorneo(id) {
-  const torneos = cargarLocal().filter((t) => t.id !== id);
-  guardarLocal(torneos);
+async function upsertInscripcion(torneoId, jugadorId, p) {
+  const fila = {
+    torneo_id: torneoId,
+    jugador_id: jugadorId,
+    deck: limpio(p.deck),
+    puesto: limpio(p.puesto),
+    puntos: entero(p.puntos),
+    wins: winsDe(p),
+    omw: limpio(p.omw),
+    premio_ganado: limpio(p.premioGanado),
+    notas: limpio(p.notas),
+  };
+  if (Array.isArray(p.productosPremios)) fila.productos_premios = p.productosPremios;
+  const { error } = await supabase.from('torneo_inscripciones').upsert(fila, { onConflict: 'torneo_id,jugador_id' });
+  check(error);
+}
 
-  try {
-    const authHeaders = await getAuthHeaders();
-    await fetch(`${API_URL}/api/torneos/${id}`, {
-      method: "DELETE",
-      headers: authHeaders,
-      signal: AbortSignal.timeout(3000),
+// Deja el total abonado del jugador en este torneo igual a "objetivo" (cargo + abonos en cuenta_movimientos).
+async function sincronizarPago(torneo, jugadorId, objetivo) {
+  const costo = numero(torneo.costoInscripcion);
+  const { data: movs, error } = await supabase
+    .from('cuenta_movimientos')
+    .select('id, tipo, monto')
+    .eq('jugador_id', jugadorId)
+    .eq('torneo_id', torneo.id)
+    .eq('anulado', false)
+    .in('tipo', ['cargo_torneo', 'abono']);
+  check(error);
+
+  const filas = [];
+  if (costo > 0 && !(movs || []).some((m) => m.tipo === 'cargo_torneo')) {
+    filas.push({
+      jugador_id: jugadorId,
+      tipo: 'cargo_torneo',
+      monto: costo,
+      descripcion: `Inscripción ${torneo.nombre}`,
+      torneo_id: torneo.id,
     });
-  } catch (e) {}
+  }
 
-  try {
-    if (supabase) {
-      await supabase.from("torneos").delete().eq("id", id);
+  const abonos = (movs || []).filter((m) => m.tipo === 'abono');
+  const actual = abonos.reduce((s, m) => s + Number(m.monto), 0);
+  const meta = Math.max(0, numero(objetivo));
+
+  if (meta < actual) {
+    const r = await supabase
+      .from('cuenta_movimientos')
+      .update({ anulado: true })
+      .in('id', abonos.map((a) => a.id));
+    check(r.error);
+    if (meta > 0) {
+      filas.push({ jugador_id: jugadorId, tipo: 'abono', monto: meta, metodo: 'otro', descripcion: `Pago inscripción ${torneo.nombre}`, torneo_id: torneo.id });
     }
-  } catch (e) {}
+  } else if (meta > actual) {
+    filas.push({ jugador_id: jugadorId, tipo: 'abono', monto: meta - actual, metodo: 'otro', descripcion: `Pago inscripción ${torneo.nombre}`, torneo_id: torneo.id });
+  }
 
+  if (filas.length > 0) {
+    const r = await supabase.from('cuenta_movimientos').insert(filas);
+    check(r.error);
+  }
+}
+
+async function guardarInscripcionCompleta(torneo, p) {
+  const jugadorId = p.jugadorId || (await asegurarJugador(p)).id;
+  await upsertInscripcion(torneo.id, jugadorId, p);
+  if (p.montoPagado !== undefined && p.montoPagado !== null && p.montoPagado !== '') {
+    await sincronizarPago(torneo, jugadorId, p.montoPagado);
+  }
+  return jugadorId;
+}
+
+async function datosBasicosTorneo(id) {
+  const { data, error } = await supabase.from('torneos').select('id, nombre, costo_inscripcion').eq('id', id).maybeSingle();
+  check(error);
+  if (!data) throw new Error('Torneo no encontrado.');
+  return { id: data.id, nombre: data.nombre, costoInscripcion: numero(data.costo_inscripcion) };
+}
+
+// ---------------------------------------------------------------------------
+// Torneos: crear, editar, eliminar
+// ---------------------------------------------------------------------------
+// Los participantes que llegan SIN jugadorId (por ejemplo desde el importador de Bandai) se registran.
+// Los que ya tienen jugadorId se ignoran: se editan con guardarParticipante.
+export async function guardarTorneo(registro) {
+  const nombre = String(registro.nombre || '').trim();
+  if (!nombre) throw new Error('El nombre del torneo es obligatorio.');
+  const fecha = fechaParaGuardar(registro.fecha);
+  if (!fecha) throw new Error('La fecha del torneo es obligatoria.');
+  if (!JUEGOS_TORNEO.includes(registro.juego)) throw new Error('Elige un juego válido.');
+
+  const id = registro.id || nuevoId('torneo');
+  const fila = {
+    id,
+    nombre,
+    juego: registro.juego,
+    juego_id: registro.juego === 'Riftbound TCG' ? 2 : 1,
+    formato: limpio(registro.formato) || 'Estándar Suizo',
+    fecha,
+    lugar: limpio(registro.lugar) || LUGAR_DEFECTO,
+    costo_inscripcion: numero(registro.costoInscripcion),
+    cupo_maximo: entero(registro.cupoMaximo) || 16,
+    premios: limpio(registro.premios),
+    gastos_evento: numero(registro.gastosEvento),
+    estado: ESTADOS_TORNEO.includes(registro.estado) ? registro.estado : 'proximo',
+    notas: limpio(registro.notas),
+    actualizado_en: new Date().toISOString(),
+  };
+  if (registro.pozoPremios !== undefined) fila.pozo_premios = numero(registro.pozoPremios);
+  if (registro.esquemaPremios) fila.esquema_premios = registro.esquemaPremios;
+  if (Array.isArray(registro.productosPremios)) fila.productos_premios = registro.productosPremios;
+  if (registro.productoBasePremioId !== undefined) fila.producto_base_premio_id = registro.productoBasePremioId || null;
+
+  const { error } = await supabase.from('torneos').upsert(fila);
+  check(error);
+
+  const nuevos = (registro.participantes || []).filter((p) => !p.jugadorId);
+  if (nuevos.length > 0) {
+    const torneo = { id, nombre, costoInscripcion: fila.costo_inscripcion };
+    for (const p of nuevos) await guardarInscripcionCompleta(torneo, p);
+  }
+  return cargarTorneo(id);
+}
+
+export async function eliminarTorneo(id) {
+  const { count, error: e0 } = await supabase
+    .from('cuenta_movimientos')
+    .select('id', { count: 'exact', head: true })
+    .eq('torneo_id', id);
+  check(e0);
+  if (count > 0) {
+    throw new Error('Este torneo tiene movimientos en la cuenta de los jugadores. Anúlalos o elimínalos desde Cobros antes de borrarlo.');
+  }
+  await supabase.from('torneo_participantes').delete().eq('torneo_id', id);
+  const r1 = await supabase.from('torneo_inscripciones').delete().eq('torneo_id', id);
+  check(r1.error);
+  const r2 = await supabase.from('torneos').delete().eq('id', id);
+  check(r2.error);
   return true;
 }
 
-/**
- * Agrega o actualiza un participante en un torneo
- */
 export async function guardarParticipante(torneoId, participante) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return null;
-
-  const torneo = torneos[tIndex];
-  const participantes = torneo.participantes || [];
-  const pId = participante.id || `p-${Date.now()}`;
-
-  const costo = Number(torneo.costoInscripcion || 0);
-  const pagado = Number(participante.montoPagado || 0);
-  let estadoPago = participante.estadoPago;
-  if (!estadoPago) {
-    if (pagado >= costo) estadoPago = "pagado";
-    else if (pagado > 0) estadoPago = "abono";
-    else estadoPago = "debe";
-  }
-
-  const pRegistro = {
-    ...participante,
-    id: pId,
-    nombre: participante.nombre || "Jugador",
-    email: (participante.email || "").toLowerCase().trim(),
-    telefono: participante.telefono || "",
-    deck: participante.deck || "",
-    montoPagado: pagado,
-    estadoPago,
-    puesto: participante.puesto || "",
-    premioGanado: participante.premioGanado || "",
-    notas: participante.notas || "",
-  };
-
-  const pIndex = participantes.findIndex((p) => p.id === pId);
-  if (pIndex >= 0) {
-    participantes[pIndex] = pRegistro;
-  } else {
-    participantes.push(pRegistro);
-  }
-
-  torneo.participantes = participantes;
-  torneos[tIndex] = torneo;
-  guardarLocal(torneos);
-
-  // Sincronizar backend
-  try {
-    const authHeaders = await getAuthHeaders();
-    await fetch(`${API_URL}/api/torneos/${torneoId}/participantes`, {
-      method: "POST",
-      headers: authHeaders,
-      body: JSON.stringify(pRegistro),
-      signal: AbortSignal.timeout(3000),
-    });
-  } catch (e) {}
-
-  return torneo;
+  const torneo = await datosBasicosTorneo(torneoId);
+  await guardarInscripcionCompleta(torneo, participante);
+  return cargarTorneo(torneoId);
 }
 
-/**
- * Elimina un participante de un torneo
- */
 export async function eliminarParticipante(torneoId, participanteId) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return null;
-
-  torneos[tIndex].participantes = (torneos[tIndex].participantes || []).filter(
-    (p) => p.id !== participanteId
-  );
-  guardarLocal(torneos);
-
-  try {
-    const authHeaders = await getAuthHeaders();
-    await fetch(`${API_URL}/api/torneos/${torneoId}/participantes/${participanteId}`, {
-      method: "DELETE",
-      headers: authHeaders,
-      signal: AbortSignal.timeout(3000),
-    });
-  } catch (e) {}
-
-  return torneos[tIndex];
+  const { error } = await supabase.from('torneo_inscripciones').delete().eq('id', participanteId);
+  check(error);
+  return cargarTorneo(torneoId);
 }
 
-export const CATALOGO_PREMIOS_INICIALES = [
-  {
-    id: "premio-winner-kit",
-    nombre: "Sobre Winner Oficial Bandai (Kits Mensuales)",
-    juego: "One Piece TCG",
-    categoria: "Kits de Torneo",
-    imagen: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=300&q=80",
-    stock: 7,
-    valorCop: 0,
-    notas: "Sobre Winner exclusivo entregado por Bandai (7 kits al mes). 1 por torneo para el 1er lugar.",
-  },
-  {
-    id: "premio-tournament-pack",
-    nombre: "Tournament Pack Participante (Kits Mensuales)",
-    juego: "One Piece TCG",
-    categoria: "Sobres de Torneo",
-    imagen: "https://images.unsplash.com/photo-1578374173705-969cbe6f2d6b?w=300&q=80",
-    stock: 56,
-    valorCop: 0,
-    notas: "8 sobres por kit (56 sobres al mes). 1 por jugador inscrito hasta agotar stock mensual.",
-  },
-  {
-    id: "premio-sobres-op09",
-    nombre: "Sobres Oficiales OP-09 (Tienda)",
-    juego: "One Piece TCG",
-    categoria: "Sobres",
-    imagen: "https://images.unsplash.com/photo-1613771404784-3a5686aa2be3?w=300&q=80",
-    stock: 96,
-    valorCop: 22000,
-    notas: "Sobres de tienda para premiación del Top y el sobre de rifa obligatorio (1 sobre por cada jugador de $26.000).",
-  },
-  {
-    id: "premio-box-op09",
-    nombre: "Booster Box One Piece OP-09 (Sellada)",
-    juego: "One Piece TCG",
-    categoria: "Cajas / Displays",
-    imagen: "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=300&q=80",
-    stock: 4,
-    valorCop: 450000,
-    notas: "Para eventos especiales de caja o Championships anuales.",
-  },
-  {
-    id: "premio-playmat-champ",
-    nombre: "Playmat de Neopreno Store Championship",
-    juego: "One Piece TCG",
-    categoria: "Playmats",
-    imagen: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=300&q=80",
-    stock: 5,
-    valorCop: 90000,
-    notas: "Tapete con bordes cosidos y zona de juego oficial",
-  },
-  {
-    id: "premio-riftbound-starter",
-    nombre: "Display Starter Riftbound TCG",
-    juego: "Riftbound TCG",
-    categoria: "Cajas / Displays",
-    imagen: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=300&q=80",
-    stock: 6,
-    valorCop: 380000,
-    notas: "Display para premiación de torneos Riftbound",
-  },
-];
+// ---------------------------------------------------------------------------
+// Catalogo de premios (inventario)
+// ---------------------------------------------------------------------------
+const mapCatalogo = (r) => ({
+  id: r.id,
+  nombre: r.nombre,
+  juego: r.juego || 'One Piece TCG',
+  categoria: r.categoria || 'Sobres',
+  imagen: r.imagen || '',
+  stock: r.stock || 0,
+  valorCop: numero(r.valor_cop),
+  notas: r.notas || '',
+});
 
-const CATALOGO_PREMIOS_KEY = "cc_catalogo_premios_v1";
-
-function cargarCatalogoLocal() {
-  try {
-    const raw = localStorage.getItem(CATALOGO_PREMIOS_KEY);
-    if (!raw) {
-      localStorage.setItem(CATALOGO_PREMIOS_KEY, JSON.stringify(CATALOGO_PREMIOS_INICIALES));
-      return CATALOGO_PREMIOS_INICIALES;
-    }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : CATALOGO_PREMIOS_INICIALES;
-  } catch (e) {
-    return CATALOGO_PREMIOS_INICIALES;
-  }
-}
-
-function guardarCatalogoLocal(data) {
-  try {
-    localStorage.setItem(CATALOGO_PREMIOS_KEY, JSON.stringify(data));
-  } catch (e) {}
-}
+const aFilaCatalogo = (p) => ({
+  id: p.id || nuevoId('premio'),
+  nombre: String(p.nombre || '').trim(),
+  juego: p.juego || 'One Piece TCG',
+  categoria: p.categoria || 'Sobres',
+  imagen: limpio(p.imagen),
+  stock: Math.max(0, entero(p.stock)),
+  valor_cop: numero(p.valorCop),
+  notas: limpio(p.notas),
+  actualizado_en: new Date().toISOString(),
+});
 
 export async function listarCatalogoPremios() {
-  const local = cargarCatalogoLocal();
-  try {
-    if (supabase) {
-      const { data, error } = await supabase.from("catalogo_premios").select("*").order("creado_en", { ascending: false });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        const mapeados = data.map((d) => ({
-          id: d.id,
-          nombre: d.nombre,
-          juego: d.juego || "One Piece TCG",
-          categoria: d.categoria || "Sobres",
-          imagen: d.imagen || "",
-          stock: Number(d.stock ?? 0),
-          valorCop: Number(d.valor_cop ?? 0),
-          notas: d.notas || "",
-        }));
-        guardarCatalogoLocal(mapeados);
-        return mapeados;
-      }
-    }
-  } catch (e) {}
-  return local;
+  const { data, error } = await supabase.from('catalogo_premios').select('*').order('creado_en', { ascending: false });
+  check(error);
+  catalogoCache = (data || []).map(mapCatalogo);
+  return catalogoCache;
 }
 
 export async function guardarProductoCatalogo(producto) {
-  const catalogo = cargarCatalogoLocal();
-  const id = producto.id || `premio-${Date.now()}`;
-  const registro = {
-    ...producto,
-    id,
-    nombre: (producto.nombre || "").trim(),
-    juego: producto.juego || "One Piece TCG",
-    categoria: producto.categoria || "Sobres",
-    imagen: producto.imagen || "",
-    stock: Math.max(0, parseInt(producto.stock, 10) || 0),
-    valorCop: Number(producto.valorCop || 0),
-    notas: (producto.notas || "").trim(),
-    actualizadoEn: new Date().toISOString(),
-  };
-
-  const idx = catalogo.findIndex((p) => p.id === id);
-  if (idx >= 0) {
-    catalogo[idx] = registro;
-  } else {
-    registro.creadoEn = new Date().toISOString();
-    catalogo.unshift(registro);
-  }
-
-  guardarCatalogoLocal(catalogo);
-
-  try {
-    if (supabase) {
-      await supabase.from("catalogo_premios").upsert({
-        id: registro.id,
-        nombre: registro.nombre,
-        juego: registro.juego,
-        categoria: registro.categoria,
-        imagen: registro.imagen,
-        stock: registro.stock,
-        valor_cop: registro.valorCop,
-        notas: registro.notas,
-        actualizado_en: new Date().toISOString(),
-      });
-    }
-  } catch (e) {}
-
-  return registro;
+  const fila = aFilaCatalogo(producto);
+  if (!fila.nombre) throw new Error('El nombre del producto es obligatorio.');
+  const { error } = await supabase.from('catalogo_premios').upsert(fila);
+  check(error);
+  return mapCatalogo(fila);
 }
 
 export async function eliminarProductoCatalogo(id) {
-  let catalogo = cargarCatalogoLocal();
-  catalogo = catalogo.filter((p) => p.id !== id);
-  guardarCatalogoLocal(catalogo);
-
-  try {
-    if (supabase) {
-      await supabase.from("catalogo_premios").delete().eq("id", id);
-    }
-  } catch (e) {}
-
-  return catalogo;
+  const { error } = await supabase.from('catalogo_premios').delete().eq('id', id);
+  check(error);
+  return listarCatalogoPremios();
 }
 
 export async function ajustarStockCatalogo(id, delta) {
-  const catalogo = cargarCatalogoLocal();
-  const idx = catalogo.findIndex((p) => p.id === id);
-  if (idx < 0) return null;
-
-  catalogo[idx].stock = Math.max(0, (catalogo[idx].stock || 0) + delta);
-  guardarCatalogoLocal(catalogo);
-
-  try {
-    if (supabase) {
-      await supabase.from("catalogo_premios").update({
-        stock: catalogo[idx].stock,
-        actualizado_en: new Date().toISOString(),
-      }).eq("id", id);
-    }
-  } catch (e) {}
-
-  return catalogo[idx];
+  const { data, error } = await supabase.from('catalogo_premios').select('*').eq('id', id).maybeSingle();
+  check(error);
+  if (!data) return null;
+  const stock = Math.max(0, (data.stock || 0) + delta);
+  const r = await supabase.from('catalogo_premios').update({ stock, actualizado_en: new Date().toISOString() }).eq('id', id);
+  check(r.error);
+  return { ...mapCatalogo(data), stock };
 }
 
-/**
- * Descuenta automáticamente del catálogo de premios los productos asignados a los ganadores de un torneo
- */
+export async function cargarKitsMensualesBandai() {
+  for (const kit of KITS_MENSUALES) {
+    const { data, error } = await supabase.from('catalogo_premios').select('id').eq('id', kit.id).maybeSingle();
+    check(error);
+    if (data) {
+      const r = await supabase.from('catalogo_premios').update({ stock: kit.stock, actualizado_en: new Date().toISOString() }).eq('id', kit.id);
+      check(r.error);
+    } else {
+      const r = await supabase.from('catalogo_premios').insert(aFilaCatalogo(kit));
+      check(r.error);
+    }
+  }
+  return listarCatalogoPremios();
+}
+
+// ---------------------------------------------------------------------------
+// Stock de premios (funcion de la base: una sola vez por torneo)
+// ---------------------------------------------------------------------------
+async function llamarAjusteStock(torneoId, revertir) {
+  const { error } = await supabase.rpc('ajustar_stock_premios_torneo', { p_torneo: torneoId, p_revertir: revertir });
+  check(error);
+}
+
+function diferenciasStock(antes, despues) {
+  const salida = [];
+  for (const d of despues) {
+    const a = antes.find((x) => x.id === d.id);
+    if (a && a.stock !== d.stock) salida.push({ id: d.id, nombre: d.nombre, antes: a.stock, despues: d.stock });
+  }
+  return salida;
+}
+
+async function descontarInterno(torneoId) {
+  const antes = await listarCatalogoPremios();
+  await llamarAjusteStock(torneoId, false);
+  const despues = await listarCatalogoPremios();
+  return diferenciasStock(antes, despues).map((d) => ({
+    id: d.id,
+    nombre: d.nombre,
+    descontado: d.antes - d.despues,
+    stockRestante: d.despues,
+  }));
+}
+
 export async function descontarStockCatalogoPorTorneo(torneoId) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return { error: "Torneo no encontrado" };
-
-  const torneo = torneos[tIndex];
-  const participantes = torneo.participantes || [];
-  const catalogo = cargarCatalogoLocal();
-
-  const aDescontarMap = {};
-
-  for (const p of participantes) {
-    const prods = p.productosPremios || [];
-    for (const pr of prods) {
-      const cantidad = Math.max(1, Number(pr.cantidad) || 1);
-      const catItem = catalogo.find(
-        (c) => c.id === pr.catalogoId || c.id === pr.id || c.nombre.toLowerCase().trim() === pr.nombre.toLowerCase().trim()
-      );
-
-      if (catItem) {
-        aDescontarMap[catItem.id] = (aDescontarMap[catItem.id] || 0) + cantidad;
-      }
-    }
-  }
-
-  const itemsDescontados = [];
-
-  for (const [catId, cant] of Object.entries(aDescontarMap)) {
-    const idx = catalogo.findIndex((c) => c.id === catId);
-    if (idx >= 0) {
-      const stockAnterior = catalogo[idx].stock || 0;
-      const nuevoStock = Math.max(0, stockAnterior - cant);
-      catalogo[idx].stock = nuevoStock;
-      itemsDescontados.push({
-        id: catId,
-        nombre: catalogo[idx].nombre,
-        descontado: cant,
-        stockRestante: nuevoStock,
-      });
-
-      try {
-        if (supabase) {
-          await supabase.from("catalogo_premios").update({
-            stock: nuevoStock,
-            actualizado_en: new Date().toISOString(),
-          }).eq("id", catId);
-        }
-      } catch (e) {}
-    }
-  }
-
-  guardarCatalogoLocal(catalogo);
-
-  torneo.stockPremiosDescontado = true;
-  torneo.fechaUltimoDescuentoStock = new Date().toISOString();
-  torneos[tIndex] = torneo;
-  guardarLocal(torneos);
-
   try {
-    await guardarTorneo(torneo);
-  } catch (e) {}
-
-  return { torneo, itemsDescontados, catalogo };
+    const itemsDescontados = await descontarInterno(torneoId);
+    return { torneo: await cargarTorneo(torneoId), itemsDescontados, catalogo: catalogoCache };
+  } catch (e) {
+    return { error: e.message };
+  }
 }
 
-/**
- * Revierte el descuento de stock de un torneo (devuelve las unidades al inventario)
- */
 export async function revertirDescuentoStockCatalogoPorTorneo(torneoId) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return { error: "Torneo no encontrado" };
-
-  const torneo = torneos[tIndex];
-  if (!torneo.stockPremiosDescontado) {
-    return { error: "El stock de este torneo no estaba descontado." };
-  }
-
-  const participantes = torneo.participantes || [];
-  const catalogo = cargarCatalogoLocal();
-
-  const aRestaurarMap = {};
-  for (const p of participantes) {
-    const prods = p.productosPremios || [];
-    for (const pr of prods) {
-      const cantidad = Math.max(1, Number(pr.cantidad) || 1);
-      const catItem = catalogo.find(
-        (c) => c.id === pr.catalogoId || c.id === pr.id || c.nombre.toLowerCase().trim() === pr.nombre.toLowerCase().trim()
-      );
-      if (catItem) {
-        aRestaurarMap[catItem.id] = (aRestaurarMap[catItem.id] || 0) + cantidad;
-      }
-    }
-  }
-
-  const itemsRestaurados = [];
-  for (const [catId, cant] of Object.entries(aRestaurarMap)) {
-    const idx = catalogo.findIndex((c) => c.id === catId);
-    if (idx >= 0) {
-      const stockAnterior = catalogo[idx].stock || 0;
-      const nuevoStock = stockAnterior + cant;
-      catalogo[idx].stock = nuevoStock;
-      itemsRestaurados.push({
-        id: catId,
-        nombre: catalogo[idx].nombre,
-        restaurado: cant,
-        nuevoStock,
-      });
-
-      try {
-        if (supabase) {
-          await supabase.from("catalogo_premios").update({
-            stock: nuevoStock,
-            actualizado_en: new Date().toISOString(),
-          }).eq("id", catId);
-        }
-      } catch (e) {}
-    }
-  }
-
-  guardarCatalogoLocal(catalogo);
-  torneo.stockPremiosDescontado = false;
-  torneo.fechaUltimoDescuentoStock = null;
-  torneos[tIndex] = torneo;
-  guardarLocal(torneos);
-
   try {
-    await guardarTorneo(torneo);
-  } catch (e) {}
-
-  return { torneo, itemsRestaurados, catalogo };
+    const antes = await listarCatalogoPremios();
+    await llamarAjusteStock(torneoId, true);
+    const despues = await listarCatalogoPremios();
+    const itemsRestaurados = diferenciasStock(antes, despues).map((d) => ({
+      id: d.id,
+      nombre: d.nombre,
+      restaurado: d.despues - d.antes,
+      nuevoStock: d.despues,
+    }));
+    return { torneo: await cargarTorneo(torneoId), itemsRestaurados, catalogo: despues };
+  } catch (e) {
+    return { error: e.message };
+  }
 }
 
-/**
- * Obtiene el resumen de sincronización de stock entre el torneo y el catálogo de premios
- */
 export function obtenerResumenStockTorneo(torneo) {
   if (!torneo) return null;
   const participantes = torneo.participantes || [];
-  const catalogo = cargarCatalogoLocal();
+  const catalogo = catalogoCache;
 
-  const prodWinner = catalogo.find((p) => p.categoria === "Kits de Torneo" || p.nombre.toLowerCase().includes("winner"));
-  const prodPack = catalogo.find((p) => p.categoria === "Sobres de Torneo" || p.nombre.toLowerCase().includes("tournament pack"));
-
+  const prodWinner = catalogo.find((p) => p.categoria === 'Kits de Torneo' || p.nombre.toLowerCase().includes('winner'));
+  const prodPack = catalogo.find((p) => p.categoria === 'Sobres de Torneo' || p.nombre.toLowerCase().includes('tournament pack'));
   const baseId = torneo.productoBasePremioId;
-  const prodSobres = (baseId ? catalogo.find((p) => p.id === baseId) : null)
-    || catalogo.find((p) => p.categoria === "Sobres" && p.juego === (torneo.juego || "One Piece TCG"))
-    || catalogo.find((p) => p.categoria === "Sobres");
+  const prodSobres =
+    (baseId ? catalogo.find((p) => p.id === baseId) : null) ||
+    catalogo.find((p) => p.categoria === 'Sobres' && p.juego === (torneo.juego || 'One Piece TCG')) ||
+    catalogo.find((p) => p.categoria === 'Sobres');
 
-  const precioSobre = prodSobres?.valorCop || 22000;
+  const precioSobre = prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO;
   const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, precioSobre);
-
   const requeridos = [];
 
-  // Sobres de tienda
   if (prodSobres) {
-    const req = calculo.totalSobresTienda;
     requeridos.push({
       id: prodSobres.id,
       nombre: prodSobres.nombre,
       categoria: prodSobres.categoria,
       imagen: prodSobres.imagen,
-      requerido: req,
+      requerido: calculo.totalSobresTienda,
       stockActual: prodSobres.stock || 0,
-      suficiente: (prodSobres.stock || 0) >= req,
+      suficiente: (prodSobres.stock || 0) >= calculo.totalSobresTienda,
       detalle: `${calculo.sobresTop} para el Top + ${calculo.sobresRifa} para la Rifa`,
     });
   }
-
-  // Winner Pack
   if (prodWinner) {
     requeridos.push({
       id: prodWinner.id,
@@ -959,11 +534,9 @@ export function obtenerResumenStockTorneo(torneo) {
       requerido: 1,
       stockActual: prodWinner.stock || 0,
       suficiente: (prodWinner.stock || 0) >= 1,
-      detalle: "1 sobre para el 1er Lugar (Campeón)",
+      detalle: '1 sobre para el 1er Lugar (Campeón)',
     });
   }
-
-  // Tournament Packs
   if (prodPack) {
     const req = participantes.length;
     requeridos.push({
@@ -978,11 +551,9 @@ export function obtenerResumenStockTorneo(torneo) {
     });
   }
 
-  const todoSuficiente = requeridos.every((r) => r.suficiente);
-
   return {
     requeridos,
-    todoSuficiente,
+    todoSuficiente: requeridos.every((r) => r.suficiente),
     calculo,
     stockDescontado: !!torneo.stockPremiosDescontado,
     fechaDescuento: torneo.fechaUltimoDescuentoStock,
@@ -992,476 +563,71 @@ export function obtenerResumenStockTorneo(torneo) {
   };
 }
 
-/**
- * Guarda o actualiza los productos de premiación configurados para un torneo
- */
-export async function guardarProductosPremiosTorneo(torneoId, productos) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return null;
-
-  torneos[tIndex].productosPremios = productos;
-  guardarLocal(torneos);
-
-  // Intentar sincronizar con backend Express
-  try {
-    await fetch(`${API_URL}/api/torneos`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(torneos[tIndex]),
-      signal: AbortSignal.timeout(3000),
-    });
-  } catch (e) {}
-
-  // Intentar sincronizar con Supabase
-  try {
-    if (supabase) {
-      await supabase.from("torneos").update({
-        productos_premios: productos,
-        actualizado_en: new Date().toISOString(),
-      }).eq("id", torneoId);
-    }
-  } catch (e) {}
-
-  return torneos[tIndex];
+// ---------------------------------------------------------------------------
+// Productos de premiacion del torneo y asignacion por puesto
+// ---------------------------------------------------------------------------
+function conExtras(torneo, itemsDescontados = []) {
+  // La pantalla usa tanto res.torneo como el objeto completo; devolvemos ambos.
+  return { ...torneo, torneo, itemsDescontados };
 }
 
-/**
- * Asigna automáticamente los productos de premiación a los participantes según su puesto
- * y descuenta automáticamente las unidades del Catálogo de Premios
- */
-export async function asignarProductosPremiosTorneo(torneoId, { descontarStock = true } = {}) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return null;
+export async function guardarProductosPremiosTorneo(torneoId, productos) {
+  const { error } = await supabase
+    .from('torneos')
+    .update({ productos_premios: productos, actualizado_en: new Date().toISOString() })
+    .eq('id', torneoId);
+  check(error);
+  return cargarTorneo(torneoId);
+}
 
-  const torneo = torneos[tIndex];
+export async function asignarProductosPremiosTorneo(torneoId, { descontarStock = false } = {}) {
+  const torneo = await cargarTorneo(torneoId);
+  if (!torneo) return null;
   const productos = torneo.productosPremios || [];
-  const participantes = torneo.participantes || [];
+  if (productos.length === 0 || torneo.participantes.length === 0) return conExtras(torneo, []);
 
-  if (productos.length === 0 || participantes.length === 0) return { torneo, itemsDescontados: [] };
-
-  const actualizados = participantes.map((p) => {
-    const rawPuesto = String(p.puesto || "").toLowerCase().trim();
-    const numPuesto = parseInt(rawPuesto.replace(/\D/g, ""), 10);
-
-    // Buscar productos que le corresponden a su puesto
-    const productosGanados = productos.filter((prod) => {
-      const puestoProd = String(prod.puesto || "").toLowerCase().trim();
-      if (puestoProd === "todos" || puestoProd === "participacion" || puestoProd === "participante") {
-        return true;
-      }
-      if (numPuesto && String(numPuesto) === puestoProd) {
-        return true;
-      }
-      if (puestoProd === "top4" && numPuesto >= 1 && numPuesto <= 4) {
-        return true;
-      }
-      if (puestoProd === "top8" && numPuesto >= 1 && numPuesto <= 8) {
-        return true;
-      }
+  for (const p of torneo.participantes) {
+    const numPuesto = numeroPuesto(p.puesto);
+    const ganados = productos.filter((prod) => {
+      const puestoProd = String(prod.puesto || '').toLowerCase().trim();
+      if (puestoProd === 'todos' || puestoProd === 'participacion' || puestoProd === 'participante') return true;
+      if (numPuesto && String(numPuesto) === puestoProd) return true;
+      if (puestoProd === 'top4' && numPuesto >= 1 && numPuesto <= 4) return true;
+      if (puestoProd === 'top8' && numPuesto >= 1 && numPuesto <= 8) return true;
       return false;
     });
-
-    if (productosGanados.length > 0) {
-      const resumenTextual = productosGanados
-        .map((pr) => `${pr.cantidad > 1 ? pr.cantidad + "x " : ""}${pr.nombre}`)
-        .join(" + ");
-
-      return {
-        ...p,
-        productosPremios: productosGanados,
-        premioGanado: resumenTextual,
-      };
-    }
-
-    return p;
-  });
-
-  torneo.participantes = actualizados;
-  torneos[tIndex] = torneo;
-  guardarLocal(torneos);
-
-  let itemsDescontados = [];
-  if (descontarStock) {
-    const res = await descontarStockCatalogoPorTorneo(torneoId);
-    itemsDescontados = res.itemsDescontados || [];
-  }
-
-  try {
-    await guardarTorneo(torneo);
-  } catch (e) {}
-
-  return { torneo, itemsDescontados };
-}
-
-// ============================================================================
-// PRIZE WALL (MURO DE PREMIOS) & CC COINS POR VICTORIA
-// ============================================================================
-
-export const PRIZE_WALL_ITEMS_INICIALES = [
-  {
-    id: "pw-playmat-champ",
-    nombre: "Playmat de Neopreno Oficial Store Championship (Exclusivo)",
-    categoria: "Playmats",
-    costoCcCoins: 40,
-    equivalenteCop: 80000,
-    stock: 5,
-    imagen: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80",
-    descripcion: "Tapete de neopreno premium con costuras cosidas y diseño exclusivo del Prize Wall.",
-  },
-  {
-    id: "pw-sleeves-op",
-    nombre: "Fundas Oficiales Premium One Piece (Pack x70)",
-    categoria: "Fundas / Sleeves",
-    costoCcCoins: 15,
-    equivalenteCop: 30000,
-    stock: 12,
-    imagen: "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=400&q=80",
-    descripcion: "Fundas de torneo oficiales con acabado mate antirreflejo para máxima protección.",
-  },
-  {
-    id: "pw-deckbox-cc",
-    nombre: "Deck Box Acrílica Magnética Capsule Corp Gaming",
-    categoria: "Deck Boxes",
-    costoCcCoins: 12,
-    equivalenteCop: 24000,
-    stock: 10,
-    imagen: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&q=80",
-    descripcion: "Caja porta-mazo acrílica con imanes de neodimio y división para dados.",
-  },
-  {
-    id: "pw-promo-foil",
-    nombre: "Carta Promo Foil Exclusiva Prize Wall One Piece TCG",
-    categoria: "Cartas Promo",
-    costoCcCoins: 10,
-    equivalenteCop: 20000,
-    stock: 20,
-    imagen: "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=400&q=80",
-    descripcion: "Carta promocional con relieve dorado y sello oficial de evento.",
-  },
-  {
-    id: "pw-dados-acrilicos",
-    nombre: "Set de Dados y Contadores Acrílicos de Daño",
-    categoria: "Accesorios",
-    costoCcCoins: 5,
-    equivalenteCop: 10000,
-    stock: 25,
-    imagen: "https://images.unsplash.com/photo-1578374173705-969cbe6f2d6b?w=400&q=80",
-    descripcion: "Set de 6 dados de resina acrílica para contadores de daño y estado.",
-  },
-  {
-    id: "pw-sobre-tienda-op09",
-    nombre: "Sobre Sellado Oficial OP-09 (Four Emperors)",
-    categoria: "Sobres",
-    costoCcCoins: 11,
-    equivalenteCop: 22000,
-    stock: 36,
-    imagen: "https://images.unsplash.com/photo-1613771404784-3a5686aa2be3?w=400&q=80",
-    descripcion: "Canjea 11 CC Coins por un sobre sellado adicional oficial de la tienda.",
-  },
-];
-
-const PRIZE_WALL_KEY = "cc_prizewall_items_v1";
-const PRIZE_WALL_CANJES_KEY = "cc_prizewall_canjes_v1";
-
-function cargarPrizeWallLocal() {
-  try {
-    const raw = localStorage.getItem(PRIZE_WALL_KEY);
-    if (!raw) {
-      localStorage.setItem(PRIZE_WALL_KEY, JSON.stringify(PRIZE_WALL_ITEMS_INICIALES));
-      return PRIZE_WALL_ITEMS_INICIALES;
-    }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : PRIZE_WALL_ITEMS_INICIALES;
-  } catch (e) {
-    return PRIZE_WALL_ITEMS_INICIALES;
-  }
-}
-
-function guardarPrizeWallLocal(data) {
-  try {
-    localStorage.setItem(PRIZE_WALL_KEY, JSON.stringify(data));
-  } catch (e) {}
-}
-
-export function listarCanjesPrizeWall() {
-  try {
-    const raw = localStorage.getItem(PRIZE_WALL_CANJES_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function guardarCanjePrizeWallLocal(canje) {
-  try {
-    const canjes = listarCanjesPrizeWall();
-    canjes.unshift(canje);
-    localStorage.setItem(PRIZE_WALL_CANJES_KEY, JSON.stringify(canjes));
-  } catch (e) {}
-}
-
-export async function listarPrizeWall() {
-  const local = cargarPrizeWallLocal();
-  try {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from("prizewall_items")
-        .select("*");
-      if (!error && Array.isArray(data) && data.length > 0) {
-        const mapeados = data.map((d) => {
-          const costo = Number(d.costo_cc_coins ?? d.costo_coins ?? d.costoCcCoins ?? 10);
-          return {
-            id: d.id,
-            nombre: d.nombre,
-            categoria: d.categoria || "Accesorios",
-            costoCcCoins: costo,
-            equivalenteCop: Number(d.equivalente_cop ?? d.valor_cop ?? d.equivalenteCop ?? costo * 2000),
-            stock: Number(d.stock ?? 0),
-            imagen: d.imagen || "",
-            descripcion: d.descripcion || "",
-          };
-        });
-        guardarPrizeWallLocal(mapeados);
-        return mapeados;
-      }
-    }
-  } catch (e) {}
-  return local;
-}
-
-export async function guardarItemPrizeWall(item) {
-  const lista = cargarPrizeWallLocal();
-  const id = item.id || `pw-${Date.now()}`;
-  const costoCoins = Math.max(1, parseInt(item.costoCcCoins, 10) || 10);
-  const registro = {
-    ...item,
-    id,
-    nombre: (item.nombre || "").trim(),
-    categoria: item.categoria || "Accesorios",
-    costoCcCoins: costoCoins,
-    equivalenteCop: Number(item.equivalenteCop || costoCoins * 2000),
-    stock: Math.max(0, parseInt(item.stock, 10) || 0),
-    imagen: item.imagen || "",
-    descripcion: (item.descripcion || "").trim(),
-    actualizadoEn: new Date().toISOString(),
-  };
-
-  const idx = lista.findIndex((p) => p.id === id);
-  if (idx >= 0) {
-    lista[idx] = registro;
-  } else {
-    lista.unshift(registro);
-  }
-
-  guardarPrizeWallLocal(lista);
-
-  try {
-    if (supabase) {
-      // Intentar con costo_cc_coins primero
-      const { error: err1 } = await supabase.from("prizewall_items").upsert({
-        id: registro.id,
-        nombre: registro.nombre,
-        categoria: registro.categoria,
-        costo_cc_coins: registro.costoCcCoins,
-        equivalente_cop: registro.equivalenteCop,
-        stock: registro.stock,
-        imagen: registro.imagen,
-        descripcion: registro.descripcion,
-        actualizado_en: new Date().toISOString(),
-      });
-
-      if (err1) {
-        // Fallback si la tabla fue creada con costo_coins / valor_cop
-        await supabase.from("prizewall_items").upsert({
-          id: registro.id,
-          nombre: registro.nombre,
-          categoria: registro.categoria,
-          costo_coins: registro.costoCcCoins,
-          valor_cop: registro.equivalenteCop,
-          stock: registro.stock,
-          imagen: registro.imagen,
-          descripcion: registro.descripcion,
-          actualizado_en: new Date().toISOString(),
-        });
-      }
-    }
-  } catch (e) {}
-
-  return registro;
-}
-
-export async function eliminarItemPrizeWall(id) {
-  let lista = cargarPrizeWallLocal();
-  lista = lista.filter((p) => p.id !== id);
-  guardarPrizeWallLocal(lista);
-
-  try {
-    if (supabase) {
-      await supabase.from("prizewall_items").delete().eq("id", id);
-    }
-  } catch (e) {}
-
-  return lista;
-}
-
-export async function ajustarStockPrizeWall(id, delta) {
-  const lista = cargarPrizeWallLocal();
-  const idx = lista.findIndex((p) => p.id === id);
-  if (idx < 0) return null;
-
-  lista[idx].stock = Math.max(0, (lista[idx].stock || 0) + delta);
-  guardarPrizeWallLocal(lista);
-
-  try {
-    if (supabase) {
-      await supabase.from("prizewall_items").update({
-        stock: lista[idx].stock,
-        actualizado_en: new Date().toISOString(),
-      }).eq("id", id);
-    }
-  } catch (e) {}
-
-  return lista[idx];
-}
-
-/**
- * Calcula los saldos acumulados de CC Coins de todos los jugadores a partir de sus victorias
- * en torneos y deduce los canjes realizados en el Prize Wall.
- */
-export async function obtenerSaldosCcCoinsJugadores() {
-  const todosTorneos = await listarTorneos();
-  const todosCanjes = listarCanjesPrizeWall();
-
-  const jugadoresMap = {};
-
-  for (const t of todosTorneos) {
-    const participantes = t.participantes || [];
-    for (const p of participantes) {
-      const key = (p.email || p.bandaiId || p.nickname || p.nombre || "").toLowerCase().trim();
-      if (!key) continue;
-
-      if (!jugadoresMap[key]) {
-        jugadoresMap[key] = {
-          key,
-          id: p.id,
-          nombre: p.nombre || p.nickname,
-          nickname: p.nickname || p.nombre,
-          bandaiId: p.bandaiId || "",
-          email: p.email || "",
-          telefono: p.telefono || "",
-          totalWins: 0,
-          totalGanadoCoins: 0,
-          totalCanjeadoCoins: 0,
-          saldoActualCoins: 0,
-          torneosJugados: 0,
-        };
-      }
-
-      const wins = p.wins !== undefined && p.wins !== null
-        ? Number(p.wins)
-        : Math.floor((Number(p.puntos) || 0) / 3);
-
-      jugadoresMap[key].torneosJugados += 1;
-      jugadoresMap[key].totalWins += Math.max(0, wins);
-      jugadoresMap[key].totalGanadoCoins += Math.max(0, wins);
+    if (ganados.length > 0) {
+      const resumen = ganados.map((pr) => `${pr.cantidad > 1 ? pr.cantidad + 'x ' : ''}${pr.nombre}`).join(' + ');
+      const r = await supabase
+        .from('torneo_inscripciones')
+        .update({ premio_ganado: resumen, productos_premios: ganados })
+        .eq('id', p.id);
+      check(r.error);
     }
   }
 
-  // Restar canjes realizados
-  for (const c of todosCanjes) {
-    const key = (c.jugadorIdentificador || "").toLowerCase().trim();
-    if (key && jugadoresMap[key]) {
-      jugadoresMap[key].totalCanjeadoCoins += Number(c.costoTotalCoins || 0);
-    }
-  }
-
-  const lista = Object.values(jugadoresMap).map((j) => ({
-    ...j,
-    saldoActualCoins: Math.max(0, j.totalGanadoCoins - j.totalCanjeadoCoins),
-    saldoActualCOP: Math.max(0, (j.totalGanadoCoins - j.totalCanjeadoCoins) * 2000),
-  }));
-
-  lista.sort((a, b) => b.saldoActualCoins - a.saldoActualCoins);
-  return lista;
+  let items = [];
+  if (descontarStock && !torneo.stockPremiosDescontado) items = await descontarInterno(torneoId);
+  return conExtras(await cargarTorneo(torneoId), items);
 }
 
-/**
- * Realiza el canje de un producto del Prize Wall con CC Coins
- */
-export async function canjearItemPrizeWall({ itemId, jugadorIdentificador, jugadorNombre, cantidad = 1 }) {
-  const lista = cargarPrizeWallLocal();
-  const item = lista.find((i) => i.id === itemId);
-  if (!item) return { error: "Artículo no encontrado en el Prize Wall" };
-
-  if (item.stock < cantidad) {
-    return { error: `Stock insuficiente en el Prize Wall (quedan ${item.stock} unidades)` };
-  }
-
-  const costoTotalCoins = item.costoCcCoins * cantidad;
-  const saldos = await obtenerSaldosCcCoinsJugadores();
-  const key = (jugadorIdentificador || "").toLowerCase().trim();
-  const jugador = saldos.find((j) => j.key === key);
-
-  if (!jugador || jugador.saldoActualCoins < costoTotalCoins) {
-    const actual = jugador ? jugador.saldoActualCoins : 0;
-    return { error: `Saldo insuficiente. Tiene ${actual} CC Coins y se requieren ${costoTotalCoins} CC Coins.` };
-  }
-
-  item.stock = Math.max(0, item.stock - cantidad);
-  guardarPrizeWallLocal(lista);
-
-  const nuevoCanje = {
-    id: `canje-${Date.now()}`,
-    itemId: item.id,
-    itemNombre: item.nombre,
-    itemImagen: item.imagen,
-    jugadorIdentificador: key,
-    jugadorNombre: jugadorNombre || jugador.nombre || jugador.nickname,
-    cantidad,
-    costoUnitarioCoins: item.costoCcCoins,
-    costoTotalCoins,
-    equivalenteTotalCOP: costoTotalCoins * 2000,
-    fecha: new Date().toISOString(),
-  };
-
-  guardarCanjePrizeWallLocal(nuevoCanje);
-
-  try {
-    if (supabase) {
-      await supabase.from("prizewall_items").update({ stock: item.stock }).eq("id", item.id);
-    }
-  } catch (e) {}
-
-  return {
-    exito: true,
-    item,
-    canje: nuevoCanje,
-    nuevoSaldo: jugador.saldoActualCoins - costoTotalCoins,
-  };
-}
-
-/**
- * REGLAS OFICIALES DE PREMIACIÓN CAPSULE CORP GAMING (ONE PIECE TCG):
- * - 100% DE LA INSCRIPCIÓN SE RETORNA EN PREMIOS ($26.000 COP por jugador inscrito).
- * - PRIZE WALL & CC COINS: Cada victoria (win) en el torneo otorga 1 CC Coin al jugador.
- *   Cada victoria equivale a $2.000 COP que se deducen de la inscripción para alimentar el saldo de CC Coins.
- * - POZO DE PRODUCTO FÍSICO (SOBRES DE TIENDA):
- *   El pozo restante (Recaudo Total - CC Coins) se traduce íntegramente en Sobres de Tienda (a $22.000 COP c/u).
- * - RIFA OBLIGATORIA: En TODOS los torneos se reserva 1 sobre de tienda para rifarse entre los que NO quedaron en el Top premiado.
- * - Premiación al Top:
- *   - Si <= 12 jugadores: Sobres al Top 4 (1°: 5 sobres + Sobre Winner Oficial, 2°: 3 sobres, 3°: 2 sobres, 4°: 1 sobre).
- *   - Si > 12 jugadores: La premiación en sobres se extiende a Top 5 o Top 6.
- * - Participación: Todos los participantes reciben 1 Tournament Pack oficial del Kit Mensual Bandai.
- */
-export function calcularPremiacionOficialOnePiece(numJugadores, participantes = [], precioSobre = 22000) {
+// ---------------------------------------------------------------------------
+// Reglas oficiales de premiacion One Piece (Capsule Corp Gaming)
+// ---------------------------------------------------------------------------
+// - El 100% de la inscripcion se devuelve en premios.
+// - Cada victoria = 1 CC Coin = $2.000 COP para el Prize Wall.
+// - Lo que queda del pozo se convierte en sobres de tienda.
+// - Rifa: 1 sobre para los que no quedaron en el Top premiado (con 4 jugadores o mas).
+// - Con mas de 12 jugadores la premiacion en sobres se extiende al Top 5 (13-15) o Top 6 (16+).
+// - Todos reciben 1 Tournament Pack; el 1° recibe ademas el sobre Winner.
+export function calcularPremiacionOficialOnePiece(numJugadores, participantes = [], precioSobre = PRECIO_SOBRE_DEFECTO, costoInscripcionUnitario = COSTO_INSCRIPCION_DEFECTO) {
   const n = Math.max(0, parseInt(numJugadores, 10) || 0);
+  const valorPorWinCcCoin = VALOR_COIN_COP;
   if (n === 0) {
     return {
       numJugadores: 0,
-      costoInscripcionUnitario: 26000,
-      valorPorWinCcCoin: 2000,
+      costoInscripcionUnitario,
+      valorPorWinCcCoin,
       totalInscripcionCOP: 0,
       totalWins: 0,
       montoCcCoinsCOP: 0,
@@ -1478,39 +644,22 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
     };
   }
 
-  const costoInscripcionUnitario = 26000;
-  const valorPorWinCcCoin = 2000;
   const totalInscripcionCOP = n * costoInscripcionUnitario;
-
-  // Calcular total de victorias (wins) de los participantes
-  let totalWins = 0;
+  let totalWins;
   if (Array.isArray(participantes) && participantes.length > 0) {
-    totalWins = participantes.reduce((acc, p) => {
-      let w = p.wins;
-      if (w === undefined || w === null || isNaN(w)) {
-        w = Math.floor((Number(p.puntos) || 0) / 3);
-      }
-      return acc + Math.max(0, Number(w) || 0);
-    }, 0);
+    totalWins = participantes.reduce((acc, p) => acc + winsDe(p), 0);
   } else {
-    // Estimación teórica: formato suizo estándar de 4 rondas (promedio 2 victorias por jugador)
     totalWins = Math.round(n * 2);
   }
 
   const montoCcCoinsCOP = totalWins * valorPorWinCcCoin;
   const poolRestanteCOP = Math.max(0, totalInscripcionCOP - montoCcCoinsCOP);
-
-  // Cantidad de sobres de tienda oficiales que financia el pozo restante (a $22.000 COP c/u)
   const totalSobresTienda = Math.floor(poolRestanteCOP / precioSobre);
-
-  // 1 sobre siempre reservado para la rifa obligatoria (si hay al menos 4 jugadores)
   const sobresRifa = n >= 4 && totalSobresTienda >= 1 ? 1 : 0;
   const sobresTop = Math.max(0, totalSobresTienda - sobresRifa);
 
-  // Si > 12 personas, alcanza hasta top 5 o top 6
   const esTopExtendido = n > 12;
   const puestosPremiados = esTopExtendido ? (n >= 16 ? 6 : 5) : Math.min(4, n);
-
   const sobresPorPuesto = {};
 
   if (puestosPremiados <= 4) {
@@ -1526,7 +675,7 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
       sobresPorPuesto[4] = Math.max(1, sobresTop - (sobresPorPuesto[1] + sobresPorPuesto[2] + sobresPorPuesto[3]));
     }
   } else if (puestosPremiados === 5) {
-    sobresPorPuesto[1] = Math.max(1, Math.round(sobresTop * 0.40));
+    sobresPorPuesto[1] = Math.max(1, Math.round(sobresTop * 0.4));
     sobresPorPuesto[2] = Math.max(1, Math.round(sobresTop * 0.25));
     sobresPorPuesto[3] = Math.max(1, Math.round(sobresTop * 0.16));
     sobresPorPuesto[4] = Math.max(1, Math.round(sobresTop * 0.12));
@@ -1540,21 +689,18 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
     sobresPorPuesto[6] = Math.max(1, sobresTop - (sobresPorPuesto[1] + sobresPorPuesto[2] + sobresPorPuesto[3] + sobresPorPuesto[4] + sobresPorPuesto[5]));
   }
 
-  // Ajustar la suma para cuadrar exactamente con sobresTop
   let suma = Object.values(sobresPorPuesto).reduce((a, b) => a + b, 0);
   while (suma > sobresTop && sobresPorPuesto[1] > 1) {
-    sobresPorPuesto[1]--;
-    suma--;
+    sobresPorPuesto[1] -= 1;
+    suma -= 1;
   }
   while (suma < sobresTop) {
-    sobresPorPuesto[1]++;
-    suma++;
+    sobresPorPuesto[1] += 1;
+    suma += 1;
   }
 
-  const retornoPremiosTotalCOP = montoCcCoinsCOP + (totalSobresTienda * precioSobre);
-  const porcentajeRetorno = totalInscripcionCOP > 0
-    ? Math.round((retornoPremiosTotalCOP / totalInscripcionCOP) * 100)
-    : 100;
+  const retornoPremiosTotalCOP = montoCcCoinsCOP + totalSobresTienda * precioSobre;
+  const porcentajeRetorno = totalInscripcionCOP > 0 ? Math.round((retornoPremiosTotalCOP / totalInscripcionCOP) * 100) : 100;
 
   return {
     numJugadores: n,
@@ -1576,342 +722,124 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
   };
 }
 
-/**
- * Aplica la premiación oficial al torneo:
- * - 1 CC Coin por cada Win a cada jugador ($2.000 COP) para el Prize Wall
- * - Winner pack al 1° lugar
- * - Sobres de tienda al Top premiado
- * - Tournament packs oficiales a todos
- * - Rifa obligatoria mantenida
- */
 export async function aplicarPremiacionOficialTorneo(torneoId, { descontarStock = false, productoBaseId = null } = {}) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return null;
+  const torneo = await cargarTorneo(torneoId);
+  if (!torneo) return null;
+  if (torneo.stockPremiosDescontado) {
+    // La pantalla no maneja errores en este flujo, asi que se avisa directamente.
+    if (typeof window !== 'undefined') window.alert('Primero revierte el descuento de stock de este torneo para poder recalcular los premios.');
+    return null;
+  }
 
-  const torneo = torneos[tIndex];
-  const participantes = torneo.participantes || [];
-  const catalogo = cargarCatalogoLocal();
-
-  const prodWinner = catalogo.find((p) => p.categoria === "Kits de Torneo" || p.nombre.toLowerCase().includes("winner"));
-  const prodPack = catalogo.find((p) => p.categoria === "Sobres de Torneo" || p.nombre.toLowerCase().includes("tournament pack"));
-
-  // Producto base de sobres de tienda para este torneo
+  const participantes = torneo.participantes;
+  const catalogo = await listarCatalogoPremios();
+  const prodWinner = catalogo.find((p) => p.categoria === 'Kits de Torneo' || p.nombre.toLowerCase().includes('winner'));
+  const prodPack = catalogo.find((p) => p.categoria === 'Sobres de Torneo' || p.nombre.toLowerCase().includes('tournament pack'));
   const baseId = productoBaseId || torneo.productoBasePremioId;
-  const prodSobres = (baseId ? catalogo.find((p) => p.id === baseId) : null)
-    || catalogo.find((p) => p.categoria === "Sobres" && p.juego === (torneo.juego || "One Piece TCG"))
-    || catalogo.find((p) => p.categoria === "Sobres")
-    || { id: "premio-sobres-op09", nombre: "Sobres Oficiales OP-09 (Tienda)", stock: 96, valorCop: 22000, categoria: "Sobres", imagen: "" };
+  const prodSobres =
+    (baseId ? catalogo.find((p) => p.id === baseId) : null) ||
+    catalogo.find((p) => p.categoria === 'Sobres' && p.juego === (torneo.juego || 'One Piece TCG')) ||
+    catalogo.find((p) => p.categoria === 'Sobres') ||
+    null;
 
-  const precioSobre = prodSobres?.valorCop || 22000;
-  const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, precioSobre);
+  const precioSobre = prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO;
+  const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, precioSobre, torneo.costoInscripcion || COSTO_INSCRIPCION_DEFECTO);
 
-  // Armar lista global de productos de premiación configurados para este torneo
-  const productosPremiosConfigurados = [];
+  const productosTorneo = [];
   if (prodWinner) {
-    productosPremiosConfigurados.push({
-      id: `cfg-w-${prodWinner.id}`,
-      catalogoId: prodWinner.id,
-      nombre: prodWinner.nombre,
-      categoria: prodWinner.categoria,
-      imagen: prodWinner.imagen,
-      cantidad: 1,
-      puesto: "1",
-      valorCop: prodWinner.valorCop || 0,
-    });
+    productosTorneo.push({ id: `cfg-w-${prodWinner.id}`, catalogoId: prodWinner.id, nombre: prodWinner.nombre, categoria: prodWinner.categoria, imagen: prodWinner.imagen, cantidad: 1, puesto: '1', valorCop: prodWinner.valorCop || 0 });
   }
-
-  for (const [puestoStr, cant] of Object.entries(calculo.sobresPorPuesto)) {
-    if (cant > 0 && prodSobres) {
-      productosPremiosConfigurados.push({
-        id: `cfg-top-${puestoStr}-${prodSobres.id}`,
-        catalogoId: prodSobres.id,
-        nombre: prodSobres.nombre,
-        categoria: prodSobres.categoria,
-        imagen: prodSobres.imagen,
-        cantidad: cant,
-        puesto: puestoStr,
-        valorCop: prodSobres.valorCop || 0,
-      });
+  if (prodSobres) {
+    for (const [puestoStr, cant] of Object.entries(calculo.sobresPorPuesto)) {
+      if (cant > 0) {
+        productosTorneo.push({ id: `cfg-top-${puestoStr}-${prodSobres.id}`, catalogoId: prodSobres.id, nombre: prodSobres.nombre, categoria: prodSobres.categoria, imagen: prodSobres.imagen, cantidad: cant, puesto: puestoStr, valorCop: prodSobres.valorCop || 0 });
+      }
+    }
+    if (calculo.sobresRifa > 0) {
+      productosTorneo.push({ id: `cfg-rifa-${prodSobres.id}`, catalogoId: prodSobres.id, nombre: `${prodSobres.nombre} (Rifa)`, categoria: prodSobres.categoria, imagen: prodSobres.imagen, cantidad: calculo.sobresRifa, puesto: 'rifa', valorCop: prodSobres.valorCop || 0 });
     }
   }
-
-  if (calculo.sobresRifa > 0 && prodSobres) {
-    productosPremiosConfigurados.push({
-      id: `cfg-rifa-${prodSobres.id}`,
-      catalogoId: prodSobres.id,
-      nombre: `${prodSobres.nombre} (Rifa)`,
-      categoria: prodSobres.categoria,
-      imagen: prodSobres.imagen,
-      cantidad: calculo.sobresRifa,
-      puesto: "rifa",
-      valorCop: prodSobres.valorCop || 0,
-    });
-  }
-
   if (prodPack) {
-    productosPremiosConfigurados.push({
-      id: `cfg-tp-${prodPack.id}`,
-      catalogoId: prodPack.id,
-      nombre: prodPack.nombre,
-      categoria: prodPack.categoria,
-      imagen: prodPack.imagen,
-      cantidad: 1,
-      puesto: "todos",
-      valorCop: prodPack.valorCop || 0,
-    });
+    productosTorneo.push({ id: `cfg-tp-${prodPack.id}`, catalogoId: prodPack.id, nombre: prodPack.nombre, categoria: prodPack.categoria, imagen: prodPack.imagen, cantidad: 1, puesto: 'todos', valorCop: prodPack.valorCop || 0 });
   }
 
-  torneo.productoBasePremioId = prodSobres.id;
-  torneo.productosPremios = productosPremiosConfigurados;
+  const r0 = await supabase
+    .from('torneos')
+    .update({ productos_premios: productosTorneo, producto_base_premio_id: prodSobres?.id || null, actualizado_en: new Date().toISOString() })
+    .eq('id', torneoId);
+  check(r0.error);
 
-  // Asignar premios estructurados a cada participante
-  const actualizados = participantes.map((p) => {
-    const numP = parseInt(String(p.puesto || "").replace(/\D/g, ""), 10);
-    const wins = p.wins !== undefined && p.wins !== null
-      ? Number(p.wins)
-      : Math.floor((Number(p.puntos) || 0) / 3);
-    const ccCoins = Math.max(0, wins);
+  for (const p of participantes) {
+    const numP = numeroPuesto(p.puesto);
+    const wins = winsDe(p);
+    const items = [`🪙 ${wins} CC Coin${wins === 1 ? '' : 's'} (${wins} win${wins === 1 ? '' : 's'})`];
+    const prods = [];
 
-    const premiosItems = [];
-    const prodsJugador = [];
-
-    // CC Coins por victorias para el Prize Wall
-    premiosItems.push(`🪙 ${ccCoins} CC Coin${ccCoins === 1 ? "" : "s"} (${wins} win${wins === 1 ? "" : "s"})`);
-
-    // Sobre Winner exclusivo para 1er lugar
     if (numP === 1 && prodWinner) {
-      premiosItems.push(`1x ${prodWinner.nombre}`);
-      prodsJugador.push({
-        id: prodWinner.id,
-        catalogoId: prodWinner.id,
-        nombre: prodWinner.nombre,
-        categoria: prodWinner.categoria,
-        imagen: prodWinner.imagen,
-        cantidad: 1,
-        puesto: "1",
-      });
+      items.push(`1x ${prodWinner.nombre}`);
+      prods.push({ id: prodWinner.id, catalogoId: prodWinner.id, nombre: prodWinner.nombre, categoria: prodWinner.categoria, imagen: prodWinner.imagen, cantidad: 1, puesto: '1' });
     }
-
-    // Sobres de tienda para el Top premiado
-    const cantSobresTienda = calculo.sobresPorPuesto[numP] || 0;
-    if (cantSobresTienda > 0 && prodSobres) {
-      premiosItems.push(`${cantSobresTienda}x ${prodSobres.nombre}`);
-      prodsJugador.push({
-        id: prodSobres.id,
-        catalogoId: prodSobres.id,
-        nombre: prodSobres.nombre,
-        categoria: prodSobres.categoria,
-        imagen: prodSobres.imagen,
-        cantidad: cantSobresTienda,
-        puesto: String(numP),
-      });
+    const cantTop = numP ? calculo.sobresPorPuesto[numP] || 0 : 0;
+    if (cantTop > 0 && prodSobres) {
+      items.push(`${cantTop}x ${prodSobres.nombre}`);
+      prods.push({ id: prodSobres.id, catalogoId: prodSobres.id, nombre: prodSobres.nombre, categoria: prodSobres.categoria, imagen: prodSobres.imagen, cantidad: cantTop, puesto: String(numP) });
     }
-
-    // Tournament pack de participación del kit mensual (todos)
     if (prodPack) {
-      premiosItems.push(`1x ${prodPack.nombre}`);
-      prodsJugador.push({
-        id: prodPack.id,
-        catalogoId: prodPack.id,
-        nombre: prodPack.nombre,
-        categoria: prodPack.categoria,
-        imagen: prodPack.imagen,
-        cantidad: 1,
-        puesto: "asistencia",
-      });
+      items.push(`1x ${prodPack.nombre}`);
+      prods.push({ id: prodPack.id, catalogoId: prodPack.id, nombre: prodPack.nombre, categoria: prodPack.categoria, imagen: prodPack.imagen, cantidad: 1, puesto: 'asistencia' });
     }
-
-    // Si este jugador ya era ganador de rifa
     if (torneo.ganadorRifa && torneo.ganadorRifa.id === p.id && prodSobres) {
-      premiosItems.push(`1x ${prodSobres.nombre} (Ganador Rifa)`);
-      prodsJugador.push({
-        id: `rifa-${prodSobres.id}`,
-        catalogoId: prodSobres.id,
-        nombre: `${prodSobres.nombre} (Sobre de Rifa)`,
-        categoria: prodSobres.categoria,
-        imagen: prodSobres.imagen,
-        cantidad: 1,
-        puesto: "rifa",
-      });
+      items.push(`1x ${prodSobres.nombre} (Ganador Rifa)`);
+      prods.push({ id: `rifa-${prodSobres.id}`, catalogoId: prodSobres.id, nombre: `${prodSobres.nombre} (Sobre de Rifa)`, categoria: prodSobres.categoria, imagen: prodSobres.imagen, cantidad: 1, puesto: 'rifa' });
     }
 
-    const textoPremio = premiosItems.join(" + ");
-
-    return {
-      ...p,
-      wins,
-      ccCoins,
-      montoPagado: Number(torneo.costoInscripcion || 26000),
-      premioGanado: textoPremio,
-      productosPremios: prodsJugador,
-    };
-  });
-
-  torneo.participantes = actualizados;
-  torneos[tIndex] = torneo;
-  guardarLocal(torneos);
+    const r = await supabase
+      .from('torneo_inscripciones')
+      .update({ premio_ganado: items.join(' + '), productos_premios: prods })
+      .eq('id', p.id);
+    check(r.error);
+  }
 
   let itemsDescontados = [];
-  if (descontarStock) {
-    const resDesc = await descontarStockCatalogoPorTorneo(torneoId);
-    itemsDescontados = resDesc?.itemsDescontados || [];
-  }
-
-  try {
-    await guardarTorneo(torneo);
-  } catch (e) {}
-
-  return { torneo, itemsDescontados, calculo };
+  if (descontarStock) itemsDescontados = await descontarInterno(torneoId);
+  return { torneo: await cargarTorneo(torneoId), itemsDescontados, calculo };
 }
 
-/**
- * Realiza el sorteo de 1 Sobre de Rifa entre los jugadores que no quedaron en el Top premiado
- */
 export async function sortearRifaTorneo(torneoId) {
-  const torneos = cargarLocal();
-  const tIndex = torneos.findIndex((t) => t.id === torneoId);
-  if (tIndex < 0) return { error: "Torneo no encontrado" };
+  const torneo = await cargarTorneo(torneoId);
+  if (!torneo) return { error: 'Torneo no encontrado' };
+  const participantes = torneo.participantes;
+  const catalogo = catalogoCache.length > 0 ? catalogoCache : await listarCatalogoPremios();
+  const prodSobres = catalogo.find((p) => p.categoria === 'Sobres' && p.juego === 'One Piece TCG') || catalogo.find((p) => p.categoria === 'Sobres');
+  const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO, torneo.costoInscripcion || COSTO_INSCRIPCION_DEFECTO);
 
-  const torneo = torneos[tIndex];
-  const participantes = torneo.participantes || [];
-  const catalogo = cargarCatalogoLocal();
-  const prodSobres = catalogo.find((p) => p.categoria === "Sobres" && p.juego === "One Piece TCG") || catalogo.find((p) => p.categoria === "Sobres");
-  const precioSobre = prodSobres?.valorCop || 22000;
-
-  const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, precioSobre);
-
-  // Jugadores elegibles: aquellos que NO están en los puestos premiados del Top
   const elegibles = participantes.filter((p) => {
-    const numP = parseInt(String(p.puesto || "").replace(/\D/g, ""), 10);
+    const numP = numeroPuesto(p.puesto);
     return !numP || numP > calculo.puestosPremiados;
   });
+  if (elegibles.length === 0) return { error: `No hay participantes fuera del Top ${calculo.puestosPremiados} para rifar.` };
 
-  if (elegibles.length === 0) {
-    return { error: `No hay participantes fuera del Top ${calculo.puestosPremiados} para rifar.` };
-  }
+  const ganador = elegibles[Math.floor(Math.random() * elegibles.length)];
+  const nombreSobre = prodSobres?.nombre || 'Sobre Oficial OP-09';
 
-  // Selección aleatoria
-  const ganadorIndex = Math.floor(Math.random() * elegibles.length);
-  const ganador = elegibles[ganadorIndex];
-  const nombreSobre = prodSobres?.nombre || "Sobre Oficial OP-09";
+  const r0 = await supabase.from('torneos').update({ ganador_rifa: ganador.jugadorId }).eq('id', torneoId);
+  check(r0.error);
 
-  torneo.ganadorRifa = {
-    id: ganador.id,
-    nombre: ganador.nombre,
-    nickname: ganador.nickname || ganador.nombre,
-    puesto: ganador.puesto,
-    fecha: new Date().toISOString(),
-  };
-
-  torneo.participantes = participantes.map((p) => {
-    let premio = p.premioGanado || "";
-    // Limpiar premio de rifa anterior si no es el ganador
-    premio = premio.replace(/\s*\+\s*1x.*\(Ganador Rifa\)/gi, "").replace(/\s*\(Ganador Rifa\)/gi, "").trim();
-
-    if (p.id === ganador.id) {
-      premio = premio ? `${premio} + 1x ${nombreSobre} (Ganador Rifa)` : `1x ${nombreSobre} (Ganador Rifa)`;
+  for (const p of participantes) {
+    let premio = (p.premioGanado || '').replace(/\s*\+\s*1x.*\(Ganador Rifa\)/gi, '').replace(/\s*\(Ganador Rifa\)/gi, '').trim();
+    if (p.id === ganador.id) premio = premio ? `${premio} + 1x ${nombreSobre} (Ganador Rifa)` : `1x ${nombreSobre} (Ganador Rifa)`;
+    if (premio !== (p.premioGanado || '')) {
+      const r = await supabase.from('torneo_inscripciones').update({ premio_ganado: premio || null }).eq('id', p.id);
+      check(r.error);
     }
-
-    return {
-      ...p,
-      premioGanado: premio,
-    };
-  });
-
-  torneos[tIndex] = torneo;
-  guardarLocal(torneos);
-
-  try {
-    await guardarTorneo(torneo);
-  } catch (e) {}
-
-  return { torneo, ganador };
-}
-
-/**
- * Carga o reinicia los 7 Kits Mensuales oficiales de Bandai en el catálogo
- * (7 Sobres Winner + 56 Tournament Packs participantes)
- */
-export async function cargarKitsMensualesBandai() {
-  const catalogo = cargarCatalogoLocal();
-  const idxWinner = catalogo.findIndex((p) => p.id === "premio-winner-kit" || p.nombre.toLowerCase().includes("winner"));
-  const idxPack = catalogo.findIndex((p) => p.id === "premio-tournament-pack" || p.nombre.toLowerCase().includes("tournament pack"));
-
-  if (idxWinner >= 0) {
-    catalogo[idxWinner].stock = 7;
-  } else {
-    catalogo.unshift({
-      id: "premio-winner-kit",
-      nombre: "Sobre Winner Oficial Bandai (Kits Mensuales)",
-      juego: "One Piece TCG",
-      categoria: "Kits de Torneo",
-      stock: 7,
-      valorCop: 0,
-      notas: "7 kits al mes = 7 sobres Winner (1 por torneo para el 1er lugar)",
-    });
   }
 
-  if (idxPack >= 0) {
-    catalogo[idxPack].stock = 56;
-  } else {
-    catalogo.unshift({
-      id: "premio-tournament-pack",
-      nombre: "Tournament Pack Participante (Kits Mensuales)",
-      juego: "One Piece TCG",
-      categoria: "Sobres de Torneo",
-      stock: 56,
-      valorCop: 0,
-      notas: "7 kits al mes * 8 sobres = 56 sobres de participante",
-    });
-  }
-
-  guardarCatalogoLocal(catalogo);
-  return catalogo;
+  return {
+    torneo: await cargarTorneo(torneoId),
+    ganador: { id: ganador.id, nombre: ganador.nombre, nickname: ganador.nickname || ganador.nombre, puesto: ganador.puesto },
+  };
 }
 
-/**
- * Obtiene los torneos en los que ha participado un usuario
- */
-export async function obtenerTorneosUsuario(user) {
-  if (!user) return [];
-
-  // La base devuelve solo las inscripciones del propio usuario (mis_torneos usa auth.uid()).
-  // Asi un jugador nunca ve correos ni telefonos de otros participantes.
-  const { data, error } = await supabase.rpc("mis_torneos");
-  if (error || !Array.isArray(data)) {
-    if (error) console.error("Error cargando mis torneos:", error);
-    return [];
-  }
-
-  return data.map((r) => {
-    const costo = Number(r.costo_inscripcion || 0);
-    const pagado = Number(r.monto_pagado || 0);
-    return {
-      torneoId: r.torneo_id,
-      nombreTorneo: r.nombre,
-      juego: r.juego,
-      fecha: r.fecha,
-      lugar: r.lugar,
-      estadoTorneo: r.estado,
-      costoInscripcion: costo,
-      premiosTorneo: r.premios,
-      participanteId: r.participante_id,
-      deck: r.deck,
-      puesto: r.puesto || "Participante",
-      premioGanado: r.premio_ganado || null,
-      productosPremios: r.productos_premios || [],
-      montoPagado: pagado,
-      estadoPago: r.estado_pago || "pagado",
-      deuda: Math.max(0, costo - pagado),
-      notas: r.notas,
-    };
-  });
-}
-
-/**
- * Calcula resumen financiero y operativo del torneo
- */
 export function calcularMetricasTorneo(torneo) {
   const participantes = torneo.participantes || [];
   const costo = Number(torneo.costoInscripcion || 0);
@@ -1928,29 +856,195 @@ export function calcularMetricasTorneo(torneo) {
   for (const p of participantes) {
     const pagado = Number(p.montoPagado || 0);
     totalRecaudado += pagado;
-    const pendiente = Math.max(0, costo - pagado);
-    totalDeuda += pendiente;
-
-    if (p.estadoPago === "pagado" || pagado >= costo) pagadosCount++;
-    else if (p.estadoPago === "abono" || pagado > 0) abonoCount++;
-    else debeCount++;
+    totalDeuda += Math.max(0, costo - pagado);
+    if (p.estadoPago === 'pagado' || pagado >= costo) pagadosCount += 1;
+    else if (p.estadoPago === 'abono' || pagado > 0) abonoCount += 1;
+    else debeCount += 1;
   }
-
-  const gananciaNeta = totalRecaudado - gastos;
-  const cuposDisponibles = Math.max(0, cupo - participantes.length);
-  const porcentajeLleno = cupo > 0 ? Math.min(100, Math.round((participantes.length / cupo) * 100)) : 0;
 
   return {
     totalInscritos: participantes.length,
-    cuposDisponibles,
-    porcentajeLleno,
+    cuposDisponibles: Math.max(0, cupo - participantes.length),
+    porcentajeLleno: cupo > 0 ? Math.min(100, Math.round((participantes.length / cupo) * 100)) : 0,
     totalRecaudado,
     totalDeuda,
     pozoPremios: pozo,
     gastos,
-    gananciaNeta,
+    gananciaNeta: totalRecaudado - gastos,
     pagadosCount,
     abonoCount,
     debeCount,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Prize Wall y CC Coins
+// ---------------------------------------------------------------------------
+const mapPrizeWall = (r) => {
+  const costo = r.costo_coins || 0;
+  return {
+    id: r.id,
+    nombre: r.nombre,
+    categoria: r.categoria || 'Accesorios',
+    costoCcCoins: costo,
+    equivalenteCop: numero(r.valor_cop, costo * VALOR_COIN_COP) || costo * VALOR_COIN_COP,
+    stock: r.stock || 0,
+    imagen: r.imagen || '',
+    descripcion: r.descripcion || '',
+  };
+};
+
+export async function listarPrizeWall() {
+  const { data, error } = await supabase.from('prizewall_items').select('*').order('creado_en', { ascending: false });
+  check(error);
+  return (data || []).map(mapPrizeWall);
+}
+
+export async function guardarItemPrizeWall(item) {
+  const nombre = String(item.nombre || '').trim();
+  if (!nombre) throw new Error('El nombre del artículo es obligatorio.');
+  const costo = Math.max(1, entero(item.costoCcCoins) || 10);
+  const fila = {
+    id: item.id || nuevoId('pw'),
+    nombre,
+    categoria: limpio(item.categoria) || 'Accesorios',
+    costo_coins: costo,
+    valor_cop: numero(item.equivalenteCop) || costo * VALOR_COIN_COP,
+    stock: Math.max(0, entero(item.stock)),
+    imagen: limpio(item.imagen),
+    descripcion: limpio(item.descripcion),
+    activo: true,
+    actualizado_en: new Date().toISOString(),
+  };
+  const { error } = await supabase.from('prizewall_items').upsert(fila);
+  check(error);
+  return mapPrizeWall(fila);
+}
+
+export async function eliminarItemPrizeWall(id) {
+  const { error } = await supabase.from('prizewall_items').delete().eq('id', id);
+  check(error);
+  return listarPrizeWall();
+}
+
+export async function ajustarStockPrizeWall(id, delta) {
+  const { data, error } = await supabase.from('prizewall_items').select('*').eq('id', id).maybeSingle();
+  check(error);
+  if (!data) return null;
+  const stock = Math.max(0, (data.stock || 0) + delta);
+  const r = await supabase.from('prizewall_items').update({ stock, actualizado_en: new Date().toISOString() }).eq('id', id);
+  check(r.error);
+  return mapPrizeWall({ ...data, stock });
+}
+
+const mapCanje = (r) => ({
+  id: r.id,
+  itemId: r.item_id,
+  itemNombre: r.item_nombre,
+  itemImagen: r.item_imagen,
+  jugadorIdentificador: r.jugador_ref,
+  jugadorNombre: r.jugador_nombre,
+  cantidad: r.cantidad,
+  costoUnitarioCoins: r.cantidad > 0 ? Math.round(r.costo_total_coins / r.cantidad) : r.costo_total_coins,
+  costoTotalCoins: r.costo_total_coins,
+  equivalenteTotalCOP: numero(r.equivalente_total_cop),
+  fecha: r.fecha,
+});
+
+export async function listarCanjesPrizeWall() {
+  const { data, error } = await supabase.from('prizewall_canjes').select('*').order('fecha', { ascending: false }).limit(200);
+  check(error);
+  return (data || []).map(mapCanje);
+}
+
+// Saldo de CC Coins por jugador: victorias en torneos menos canjes. "key" es el id del jugador.
+export async function obtenerSaldosCcCoinsJugadores() {
+  const [j, c, i] = await Promise.all([
+    supabase.from('jugadores').select('id, nombre, nickname, bandai_id, email, telefono'),
+    supabase.from('jugadores_coins').select('*'),
+    supabase.from('torneo_inscripciones').select('jugador_id'),
+  ]);
+  check(j.error);
+  check(c.error);
+  check(i.error);
+
+  const saldos = new Map((c.data || []).map((r) => [r.jugador_id, r]));
+  const torneosPorJugador = {};
+  for (const r of i.data || []) torneosPorJugador[r.jugador_id] = (torneosPorJugador[r.jugador_id] || 0) + 1;
+
+  return (j.data || [])
+    .filter((x) => (torneosPorJugador[x.id] || 0) > 0)
+    .map((x) => {
+      const s = saldos.get(x.id) || { ganadas: 0, gastadas: 0, saldo: 0 };
+      return {
+        key: x.id,
+        id: x.id,
+        nombre: x.nombre,
+        nickname: x.nickname || '',
+        bandaiId: x.bandai_id || '',
+        email: x.email || '',
+        telefono: x.telefono || '',
+        totalWins: s.ganadas,
+        totalGanadoCoins: s.ganadas,
+        totalCanjeadoCoins: s.gastadas,
+        saldoActualCoins: s.saldo,
+        saldoActualCOP: s.saldo * VALOR_COIN_COP,
+        torneosJugados: torneosPorJugador[x.id] || 0,
+      };
+    })
+    .sort((a, b) => b.saldoActualCoins - a.saldoActualCoins);
+}
+
+export async function canjearItemPrizeWall({ itemId, jugadorIdentificador, cantidad = 1 }) {
+  const { data, error } = await supabase.rpc('canjear_prizewall', {
+    p_item: itemId,
+    p_jugador: jugadorIdentificador,
+    p_cantidad: Math.max(1, entero(cantidad)),
+  });
+  if (error) return { error: error.message };
+
+  const canje = mapCanje(data);
+  const items = await listarPrizeWall();
+  const item = items.find((x) => x.id === itemId) || { id: itemId, nombre: canje.itemNombre };
+  const saldos = await obtenerSaldosCcCoinsJugadores();
+  const nuevoSaldo = saldos.find((s) => s.key === jugadorIdentificador)?.saldoActualCoins ?? 0;
+  return { exito: true, item, canje, nuevoSaldo };
+}
+
+// ---------------------------------------------------------------------------
+// Torneos de un cliente (perfil y notificaciones)
+// ---------------------------------------------------------------------------
+export async function obtenerTorneosUsuario(user) {
+  if (!user) return [];
+  const { data, error } = await supabase.rpc('mis_torneos');
+  if (error) {
+    console.error('No se pudieron cargar los torneos del usuario:', error);
+    return [];
+  }
+  return (data || []).map((r) => {
+    const costo = numero(r.costo_inscripcion);
+    const pagado = numero(r.monto_pagado);
+    return {
+      torneoId: r.torneo_id,
+      nombreTorneo: r.nombre,
+      juego: r.juego,
+      fecha: r.fecha,
+      lugar: r.lugar,
+      estadoTorneo: r.estado,
+      costoInscripcion: costo,
+      premiosTorneo: r.premios,
+      participanteId: r.participante_id,
+      deck: r.deck,
+      puesto: r.puesto || 'Participante',
+      premioGanado: r.premio_ganado || null,
+      productosPremios: Array.isArray(r.productos_premios) ? r.productos_premios : [],
+      montoPagado: pagado,
+      estadoPago: r.estado_pago,
+      deuda: r.estado_pago === 'pagado' ? 0 : Math.max(0, costo - pagado),
+      notas: r.notas,
+      puntos: r.puntos,
+      wins: r.wins,
+      participacion: { ccCoins: r.cc_coins || 0 },
+    };
+  });
 }
