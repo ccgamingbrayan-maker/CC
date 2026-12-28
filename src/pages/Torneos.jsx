@@ -541,10 +541,21 @@ export default function Torneos() {
   }
 
   async function handleEliminarTorneo(id) {
-    if (!window.confirm("¿Estás seguro de eliminar este torneo?")) return;
-    await eliminarTorneo(id);
-    if (torneoDetalle?.id === id) setTorneoDetalle(null);
-    await cargarDatos();
+    const t = torneos.find((x) => x.id === id);
+    if (!t) return;
+    const m = calcularMetricasTorneo(t);
+    if (!window.confirm(
+      `¿Eliminar "${t.nombre}"?\n\nTiene ${m.totalInscritos} jugadores y ${m.totalRecaudado.toLocaleString('es-CO')} COP recaudados. Se anularán sus cobros en la cuenta de los jugadores y los jugadores perderán las CC Coins de este torneo.`
+    )) return;
+    const escrito = window.prompt(`Segunda confirmación. Escribe BORRAR para eliminar "${t.nombre}" definitivamente:`);
+    if (escrito?.trim().toUpperCase() !== 'BORRAR') return;
+    try {
+      await eliminarTorneo(id);
+      if (torneoDetalle?.id === id) setTorneoDetalle(null);
+      await cargarDatos();
+    } catch (e) {
+      window.alert(e.message || 'No se pudo eliminar el torneo.');
+    }
   }
 
   async function handleAgregarParticipante(e) {
