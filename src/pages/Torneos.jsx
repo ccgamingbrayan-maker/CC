@@ -151,6 +151,8 @@ export default function Torneos() {
   const [catValorCop, setCatValorCop] = useState("");
   const [catImagen, setCatImagen] = useState("");
   const [catNotas, setCatNotas] = useState("");
+  const [catDivisible, setCatDivisible] = useState(false);
+  const [catPartes, setCatPartes] = useState("2");
   const [mostrarFormNuevoCat, setMostrarFormNuevoCat] = useState(false);
   const [guardandoCatItem, setGuardandoCatItem] = useState(false);
 
@@ -720,6 +722,11 @@ export default function Torneos() {
   async function handleGuardarItemCatalogo(e) {
     e.preventDefault();
     if (!catNombre.trim()) return;
+    const partes = Number(catPartes);
+    if (catDivisible && (!Number.isInteger(partes) || partes < 2)) {
+      window.alert("Un producto divisible debe tener al menos 2 partes enteras.");
+      return;
+    }
     setGuardandoCatItem(true);
     const item = {
       nombre: catNombre.trim(),
@@ -729,6 +736,8 @@ export default function Torneos() {
       valorCop: Number(catValorCop) || 0,
       imagen: catImagen.trim(),
       notas: catNotas.trim(),
+      divisible: catDivisible,
+      partes: catDivisible ? partes : null,
     };
     await guardarProductoCatalogo(item);
     const actualizado = await listarCatalogoPremios();
@@ -738,6 +747,8 @@ export default function Torneos() {
     setCatValorCop("");
     setCatImagen("");
     setCatNotas("");
+    setCatDivisible(false);
+    setCatPartes("2");
     setMostrarFormNuevoCat(false);
     setGuardandoCatItem(false);
   }
@@ -3084,6 +3095,30 @@ export default function Torneos() {
                             onChange={(e) => setCatValorCop(e.target.value)}
                           />
                         </label>
+                      </div>
+
+                      <div className="cat-divisible-fields">
+                        <label className="cat-divisible-toggle">
+                          <input
+                            type="checkbox"
+                            checked={catDivisible}
+                            onChange={(e) => setCatDivisible(e.target.checked)}
+                          />
+                          <span>¿Divisible entre jugadores?</span>
+                        </label>
+                        {catDivisible && (
+                          <label className="form-field cat-parts-field">
+                            <span>¿En cuántas partes?</span>
+                            <input
+                              type="number"
+                              min="2"
+                              step="1"
+                              value={catPartes}
+                              onChange={(e) => setCatPartes(e.target.value)}
+                              required
+                            />
+                          </label>
+                        )}
                       </div>
 
                       <div className="cat-row-actions">
