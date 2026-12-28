@@ -547,8 +547,7 @@ export default function Torneos() {
     if (!window.confirm(
       `¿Eliminar "${t.nombre}"?\n\nTiene ${m.totalInscritos} jugadores y ${m.totalRecaudado.toLocaleString('es-CO')} COP recaudados. Se anularán sus cobros en la cuenta de los jugadores y los jugadores perderán las CC Coins de este torneo.`
     )) return;
-    const escrito = window.prompt(`Segunda confirmación. Escribe BORRAR para eliminar "${t.nombre}" definitivamente:`);
-    if (escrito?.trim().toUpperCase() !== 'BORRAR') return;
+    if (!window.confirm(`Confirmación final: ¿borrar "${t.nombre}" definitivamente?`)) return;
     try {
       await eliminarTorneo(id);
       if (torneoDetalle?.id === id) setTorneoDetalle(null);
