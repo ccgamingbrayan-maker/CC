@@ -341,19 +341,8 @@ export async function guardarTorneo(registro) {
 }
 
 export async function eliminarTorneo(id) {
-  const { count, error: e0 } = await supabase
-    .from('cuenta_movimientos')
-    .select('id', { count: 'exact', head: true })
-    .eq('torneo_id', id);
-  check(e0);
-  if (count > 0) {
-    throw new Error('Este torneo tiene movimientos en la cuenta de los jugadores. Anúlalos o elimínalos desde Cobros antes de borrarlo.');
-  }
-  await supabase.from('torneo_participantes').delete().eq('torneo_id', id);
-  const r1 = await supabase.from('torneo_inscripciones').delete().eq('torneo_id', id);
-  check(r1.error);
-  const r2 = await supabase.from('torneos').delete().eq('id', id);
-  check(r2.error);
+  const { error } = await supabase.rpc('eliminar_torneo_completo', { p_torneo: id });
+  check(error);
   return true;
 }
 
