@@ -13440,6 +13440,34 @@ img {
   gap: 10px;
 }
 
+.cat-divisible-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.cat-divisible-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--texto, #1E1E24);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cat-divisible-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--acento, #5B3FD1);
+}
+
+.cat-parts-field {
+  flex: 1 1 180px;
+}
+
 @media (max-width: 760px) {
 
   .cat-row-2,
@@ -13964,13 +13992,14 @@ img {
 .torneo-players-table-wrapper {
   border: 1px solid var(--borde, #E8E2D8);
   border-radius: 10px;
-  overflow: hidden;
+  overflow-x: auto;
   background: var(--nav, #FFFFFF);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 .torneo-table {
   width: 100%;
+  min-width: 1180px;
   border-collapse: collapse;
   text-align: left;
   font-size: 12.5px;

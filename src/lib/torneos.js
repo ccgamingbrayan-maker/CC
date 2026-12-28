@@ -1,4 +1,7 @@
 import { supabase } from './supabase.js';
+import { formatearPicks, numeroPuesto, repartirPicksDivisibles, winsDe } from './distribucionPremios.js';
+
+export { numeroPuesto };
 
 // ---------------------------------------------------------------------------
 // Constantes
@@ -57,16 +60,6 @@ const numero = (v, defecto = 0) => {
 };
 const nuevoId = (prefijo) => `${prefijo}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 const escaparLike = (s) => s.replace(/[\\%_]/g, (c) => '\\' + c);
-
-export const numeroPuesto = (p) => {
-  const n = parseInt(String(p ?? '').replace(/\D/g, ''), 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
-
-function winsDe(p) {
-  if (p.wins !== undefined && p.wins !== null && !Number.isNaN(Number(p.wins))) return Math.max(0, Number(p.wins));
-  return Math.max(0, Math.floor((Number(p.puntos) || 0) / 3));
-}
 
 // Colombia no tiene horario de verano (siempre UTC-5).
 function fechaParaGuardar(valor) {
@@ -370,19 +363,31 @@ const mapCatalogo = (r) => ({
   stock: r.stock || 0,
   valorCop: numero(r.valor_cop),
   notas: r.notas || '',
+  divisible: r.divisible === true,
+  partes: r.partes == null ? null : Number(r.partes),
 });
 
-const aFilaCatalogo = (p) => ({
-  id: p.id || nuevoId('premio'),
-  nombre: String(p.nombre || '').trim(),
-  juego: p.juego || 'One Piece TCG',
-  categoria: p.categoria || 'Sobres',
-  imagen: limpio(p.imagen),
-  stock: Math.max(0, entero(p.stock)),
-  valor_cop: numero(p.valorCop),
-  notas: limpio(p.notas),
-  actualizado_en: new Date().toISOString(),
-});
+const aFilaCatalogo = (p) => {
+  const divisible = p.divisible === true;
+  const partes = divisible ? Number(p.partes) : null;
+  if (divisible && (!Number.isInteger(partes) || partes < 2)) {
+    throw new Error('Un producto divisible debe tener al menos 2 partes enteras.');
+  }
+
+  return {
+    id: p.id || nuevoId('premio'),
+    nombre: String(p.nombre || '').trim(),
+    juego: p.juego || 'One Piece TCG',
+    categoria: p.categoria || 'Sobres',
+    imagen: limpio(p.imagen),
+    stock: Math.max(0, entero(p.stock)),
+    valor_cop: numero(p.valorCop),
+    notas: limpio(p.notas),
+    divisible,
+    partes,
+    actualizado_en: new Date().toISOString(),
+  };
+};
 
 export async function listarCatalogoPremios() {
   const { data, error } = await supabase.from('catalogo_premios').select('*').order('creado_en', { ascending: false });
@@ -575,15 +580,45 @@ export async function asignarProductosPremiosTorneo(torneoId, { descontarStock =
   const productos = torneo.productosPremios || [];
   if (productos.length === 0 || torneo.participantes.length === 0) return conExtras(torneo, []);
 
+  const catalogo = await listarCatalogoPremios();
+  const catalogoPorId = new Map(catalogo.map((producto) => [producto.id, producto]));
+
+  const picksPorProducto = new Map();
+  for (const producto of productos) {
+    const catalogoProducto = catalogoPorId.get(producto.catalogoId || producto.id);
+    if (!catalogoProducto?.divisible) continue;
+
+    if (!Number.isInteger(catalogoProducto.partes) || catalogoProducto.partes < 2) {
+      throw new Error(`El producto divisible "${catalogoProducto.nombre}" debe tener al menos 2 partes.`);
+    }
+    picksPorProducto.set(producto, repartirPicksDivisibles(torneo.participantes, catalogoProducto.partes));
+  }
+
   for (const p of torneo.participantes) {
     const numPuesto = numeroPuesto(p.puesto);
-    const ganados = productos.filter((prod) => {
+    const ganados = productos.flatMap((prod) => {
+      const catalogoProducto = catalogoPorId.get(prod.catalogoId || prod.id);
+      if (catalogoProducto?.divisible) {
+        const picks = picksPorProducto.get(prod)?.get(p.id) || [];
+        if (picks.length === 0) return [];
+
+        const picksLabel = formatearPicks(picks);
+        return [{
+          ...prod,
+          nombre: `${prod.nombre} (picks ${picksLabel})`,
+          cantidad: picks.length,
+          picks,
+          divisible: true,
+          partes: catalogoProducto.partes,
+        }];
+      }
+
       const puestoProd = String(prod.puesto || '').toLowerCase().trim();
-      if (puestoProd === 'todos' || puestoProd === 'participacion' || puestoProd === 'participante') return true;
-      if (numPuesto && String(numPuesto) === puestoProd) return true;
-      if (puestoProd === 'top4' && numPuesto >= 1 && numPuesto <= 4) return true;
-      if (puestoProd === 'top8' && numPuesto >= 1 && numPuesto <= 8) return true;
-      return false;
+      if (puestoProd === 'todos' || puestoProd === 'participacion' || puestoProd === 'participante') return [prod];
+      if (numPuesto && String(numPuesto) === puestoProd) return [prod];
+      if (puestoProd === 'top4' && numPuesto >= 1 && numPuesto <= 4) return [prod];
+      if (puestoProd === 'top8' && numPuesto >= 1 && numPuesto <= 8) return [prod];
+      return [];
     });
     if (ganados.length > 0) {
       const resumen = ganados.map((pr) => `${pr.cantidad > 1 ? pr.cantidad + 'x ' : ''}${pr.nombre}`).join(' + ');
