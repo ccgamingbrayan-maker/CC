@@ -11,6 +11,8 @@
   --fondo: #111827;
   /* color5: fondo general */
 
+  --bg: var(--fondo);
+
   --fondo-panel: #1F2937;
   /* color4: paneles y tarjetas */
 
