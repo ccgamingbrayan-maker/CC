@@ -9472,8 +9472,8 @@ img {
 
 .torneo-table th.col-prize-heading,
 .torneo-table td.col-prize {
-  width: 380px;
-  min-width: 380px;
+  width: 420px;
+  min-width: 420px;
 }
 
 .torneo-table th {
@@ -14288,6 +14288,41 @@ img {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+.prize-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  width: 100%;
+}
+
+.prize-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  color: var(--texto);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.prize-list-item + .prize-list-item {
+  padding-top: 5px;
+  border-top: 1px solid var(--t08);
+}
+
+.prize-list-item > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--acento);
+}
+
+.prize-list-item > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .prize-won-chip {

@@ -1,5 +1,11 @@
 import { supabase } from './supabase.js';
-import { formatearPicks, numeroPuesto, repartirPicksDivisibles, winsDe } from './distribucionPremios.js';
+import {
+  formatearPicks,
+  numeroPuesto,
+  repartirPicksDivisibles,
+  seleccionarSobreBase,
+  winsDe,
+} from './distribucionPremios.js';
 
 export { numeroPuesto };
 
@@ -498,10 +504,7 @@ export function obtenerResumenStockTorneo(torneo) {
   const prodWinner = catalogo.find((p) => p.categoria === 'Kits de Torneo' || p.nombre.toLowerCase().includes('winner'));
   const prodPack = catalogo.find((p) => p.categoria === 'Sobres de Torneo' || p.nombre.toLowerCase().includes('tournament pack'));
   const baseId = torneo.productoBasePremioId;
-  const prodSobres =
-    (baseId ? catalogo.find((p) => p.id === baseId) : null) ||
-    catalogo.find((p) => p.categoria === 'Sobres' && p.juego === (torneo.juego || 'One Piece TCG')) ||
-    catalogo.find((p) => p.categoria === 'Sobres');
+  const prodSobres = seleccionarSobreBase(catalogo, baseId, torneo.juego || 'One Piece TCG', PRECIO_SOBRE_DEFECTO);
 
   const precioSobre = prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO;
   const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, precioSobre);
@@ -760,14 +763,13 @@ export async function aplicarPremiacionOficialTorneo(torneoId, { descontarStock 
   const prodWinner = catalogo.find((p) => p.categoria === 'Kits de Torneo' || p.nombre.toLowerCase().includes('winner'));
   const prodPack = catalogo.find((p) => p.categoria === 'Sobres de Torneo' || p.nombre.toLowerCase().includes('tournament pack'));
   const baseId = productoBaseId || torneo.productoBasePremioId;
-  const prodSobres =
-    (baseId ? catalogo.find((p) => p.id === baseId) : null) ||
-    catalogo.find((p) => p.categoria === 'Sobres' && p.juego === (torneo.juego || 'One Piece TCG')) ||
-    catalogo.find((p) => p.categoria === 'Sobres') ||
-    null;
+  const prodSobres = seleccionarSobreBase(catalogo, baseId, torneo.juego || 'One Piece TCG', PRECIO_SOBRE_DEFECTO);
 
   const precioSobre = prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO;
   const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, precioSobre, torneo.costoInscripcion || COSTO_INSCRIPCION_DEFECTO);
+  if (calculo.totalSobresTienda > 0 && !prodSobres) {
+    throw new Error('No hay productos de categoría Sobres en el catálogo para repartir el pozo.');
+  }
 
   const productosTorneo = [];
   if (prodWinner) {
@@ -795,8 +797,7 @@ export async function aplicarPremiacionOficialTorneo(torneoId, { descontarStock 
 
   for (const p of participantes) {
     const numP = numeroPuesto(p.puesto);
-    const wins = winsDe(p);
-    const items = [`🪙 ${wins} CC Coin${wins === 1 ? '' : 's'} (${wins} win${wins === 1 ? '' : 's'})`];
+    const items = [];
     const prods = [];
 
     if (numP === 1 && prodWinner) {
@@ -819,7 +820,7 @@ export async function aplicarPremiacionOficialTorneo(torneoId, { descontarStock 
 
     const r = await supabase
       .from('torneo_inscripciones')
-      .update({ premio_ganado: items.join(' + '), productos_premios: prods })
+      .update({ premio_ganado: items.join(' + ') || null, productos_premios: prods })
       .eq('id', p.id);
     check(r.error);
   }
@@ -834,7 +835,7 @@ export async function sortearRifaTorneo(torneoId) {
   if (!torneo) return { error: 'Torneo no encontrado' };
   const participantes = torneo.participantes;
   const catalogo = catalogoCache.length > 0 ? catalogoCache : await listarCatalogoPremios();
-  const prodSobres = catalogo.find((p) => p.categoria === 'Sobres' && p.juego === 'One Piece TCG') || catalogo.find((p) => p.categoria === 'Sobres');
+  const prodSobres = seleccionarSobreBase(catalogo, torneo.productoBasePremioId, torneo.juego || 'One Piece TCG', PRECIO_SOBRE_DEFECTO);
   const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO, torneo.costoInscripcion || COSTO_INSCRIPCION_DEFECTO);
 
   const elegibles = participantes.filter((p) => {

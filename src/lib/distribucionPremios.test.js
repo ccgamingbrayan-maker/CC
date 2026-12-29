@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatearPicks, repartirPicksDivisibles } from './distribucionPremios.js';
+import {
+  formatearPicks,
+  repartirPicksDivisibles,
+  seleccionarSobreBase,
+} from './distribucionPremios.js';
 
 test('ordena por puesto, desempata por wins y deja puestos vacíos al final', () => {
   const jugadores = [
@@ -41,4 +45,15 @@ test('reparte en round-robin y reinicia al llegar al último jugador', () => {
 
 test('rechaza número de partes inválido', () => {
   assert.throws(() => repartirPicksDivisibles([{ id: 'p1', puesto: '1' }], 1), /al menos 2 partes enteras/);
+});
+
+test('elige el sobre de precio unitario más cercano cuando no hay base seleccionada', () => {
+  const catalogo = [
+    { id: 'premium-box', categoria: 'Sobres', juego: 'One Piece TCG', valorCop: 120000 },
+    { id: 'eb05', categoria: ' sobres ', juego: 'One Piece TCG', valorCop: 22000 },
+    { id: 'riftbound', categoria: 'Sobres', juego: 'Riftbound TCG', valorCop: 21000 },
+  ];
+
+  assert.equal(seleccionarSobreBase(catalogo, null, 'One Piece TCG').id, 'eb05');
+  assert.equal(seleccionarSobreBase(catalogo, 'premium-box', 'One Piece TCG').id, 'premium-box');
 });
