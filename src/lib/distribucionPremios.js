@@ -251,17 +251,37 @@ export function calcularReparticionPersonalizada({
         continue;
       }
 
-      const puesto = [...presupuestoDisponible.keys()].find(
+      let puesto = [...presupuestoDisponible.keys()].find(
         (actual) => presupuestoDisponible.get(actual) + 1e-7 >= precio
       );
+      let costoCompartido = false;
+      if (!puesto) {
+        const totalDisponible = [...presupuestoDisponible.values()]
+          .reduce((total, disponible) => total + disponible, 0);
+        const puestoConMayorSaldo = [...presupuestoDisponible.entries()]
+          .sort((a, b) => b[1] - a[1])[0]?.[0];
+        const jugadorCandidato = puestoConMayorSaldo
+          ? jugadorParaPuesto(puestoConMayorSaldo, cantidadPorPuesto.get(puestoConMayorSaldo))
+          : null;
+        if (
+          totalDisponible + 1e-7 >= precio
+          && jugadorCandidato
+          && descontarCostoProporcional(precio)
+        ) {
+          puesto = puestoConMayorSaldo;
+          costoCompartido = true;
+        }
+      }
       const jugador = puesto ? jugadorParaPuesto(puesto, cantidadPorPuesto.get(puesto)) : null;
       if (!puesto || !jugador) {
         productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad: 1 });
         continue;
       }
 
-      presupuestoDisponible.set(puesto, presupuestoDisponible.get(puesto) - precio);
-      costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + precio);
+      if (!costoCompartido) {
+        presupuestoDisponible.set(puesto, presupuestoDisponible.get(puesto) - precio);
+        costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + precio);
+      }
       cantidadPorPuesto.set(puesto, cantidadPorPuesto.get(puesto) + 1);
       costoProductosCOP += precio;
       agregarPremio(jugador, producto, 1, puesto);

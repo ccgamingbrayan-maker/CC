@@ -205,3 +205,33 @@ test('usa el saldo combinado de los puestos para asignar otro sobre antes de dej
   assert.equal(reparto.costoSobresCOP, 105000);
   assert.equal(reparto.saldoRestanteCOP, 18000);
 });
+
+test('asigna sobres manuales con el saldo combinado aunque ningún puesto alcance el precio individual', () => {
+  const participantes = Array.from({ length: 12 }, (_, indice) => ({
+    id: `p${indice + 1}`,
+    puesto: String(indice + 1),
+    wins: 2,
+  }));
+  const reparto = calcularReparticionPersonalizada({
+    participantes,
+    costoInscripcion: 26000,
+    productosSeleccionados: [
+      {
+        producto: { id: 'box', nombre: 'Premium Collection', categoria: 'Sobres', valorCop: 120000, divisible: true, partes: 12 },
+        cantidad: 1,
+      },
+      {
+        producto: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 21000 },
+        cantidad: 6,
+      },
+    ],
+  });
+
+  assert.equal(reparto.costoProductosCOP, 246000);
+  assert.equal(reparto.productosSinAsignar.length, 0);
+  assert.equal(reparto.saldoRestanteCOP, 18000);
+  assert.equal(
+    reparto.productosConfigurados.filter((producto) => producto.catalogoId === 'eb05').length,
+    6
+  );
+});

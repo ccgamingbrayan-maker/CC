@@ -2444,6 +2444,15 @@ export default function Torneos() {
                 (total, seleccion) => total + seleccion.cantidad,
                 0
               );
+              const idsSobresManuales = new Set(
+                productosSeleccionadosReparto
+                  .filter(({ producto }) => String(producto.categoria || "").trim().toLowerCase() === "sobres"
+                    && producto.divisible !== true)
+                  .map(({ producto }) => producto.id)
+              );
+              const sobresManualesAsignados = (reparto?.productosConfigurados || [])
+                .filter((producto) => idsSobresManuales.has(producto.catalogoId))
+                .reduce((total, producto) => total + (Number(producto.cantidad) || 0), 0);
               const noAsignadosPorProducto = (reparto?.productosSinAsignar || []).reduce((resultado, producto) => {
                 resultado.set(producto.id, (resultado.get(producto.id) || 0) + producto.cantidad);
                 return resultado;
@@ -2617,7 +2626,8 @@ export default function Torneos() {
                                 <div><dt>Productos no asignados</dt><dd>${(montoSeleccionado - reparto.costoProductosCOP).toLocaleString("es-CO")}</dd></div>
                               )}
                               <div><dt>Sobre base</dt><dd>{productoBaseReparto ? `$${Number(productoBaseReparto.valorCop).toLocaleString("es-CO")}` : "No elegido"}</dd></div>
-                              <div><dt>Sobres para puestos</dt><dd>{Object.values(reparto.sobresPorPuesto).reduce((a, b) => a + b, 0)}</dd></div>
+                              <div><dt>Sobres base para puestos</dt><dd>{Object.values(reparto.sobresPorPuesto).reduce((a, b) => a + b, 0)}</dd></div>
+                              <div><dt>Sobres manuales asignados</dt><dd>{sobresManualesAsignados}</dd></div>
                               <div><dt>Sobre de rifa</dt><dd>{reparto.sobresRifa}</dd></div>
                               <div className="reparto-balance"><dt>Saldo efectivo en caja</dt><dd>${reparto.saldoRestanteCOP.toLocaleString("es-CO")}</dd></div>
                             </dl>
@@ -2677,7 +2687,7 @@ export default function Torneos() {
                       <div className="reparto-warning">
                         <AlertCircle size={16} />
                         <span>
-                          No caben en el presupuesto asignado: {[...noAsignadosPorProducto.entries()].map(([id, cantidad]) => {
+                          No caben en el saldo disponible: {[...noAsignadosPorProducto.entries()].map(([id, cantidad]) => {
                             const producto = catalogoPremios.find((item) => item.id === id);
                             return `${cantidad}x ${producto?.nombre || "producto"}`;
                           }).join(", ")}. Ajusta las cantidades si quieres asignarlos; el saldo restante queda en caja.
