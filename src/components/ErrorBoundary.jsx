@@ -35,7 +35,7 @@ export default class ErrorBoundary extends React.Component {
             justifyContent: "center",
             padding: "32px 20px",
             textAlign: "center",
-            color: "var(--texto, #f4f4f5)",
+            color: "var(--texto)",
           }}
         >
           <div
@@ -43,13 +43,13 @@ export default class ErrorBoundary extends React.Component {
               width: "64px",
               height: "64px",
               borderRadius: "50%",
-              background: "rgba(239, 68, 68, 0.15)",
-              border: "1px solid rgba(239, 68, 68, 0.3)",
+              background: "var(--mal-fondo)",
+              border: "1px solid var(--mal-borde)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               marginBottom: "20px",
-              color: "#ef4444",
+              color: "var(--mal)",
             }}
           >
             <AlertTriangle size={32} />
@@ -62,7 +62,7 @@ export default class ErrorBoundary extends React.Component {
             style={{
               maxWidth: "520px",
               margin: "0 0 16px 0",
-              color: "var(--texto-suave, #a1a1aa)",
+              color: "var(--texto-suave)",
               fontSize: "14px",
               lineHeight: "1.6",
             }}
@@ -77,11 +77,11 @@ export default class ErrorBoundary extends React.Component {
                 maxWidth: "600px",
                 margin: "0 0 20px 0",
                 padding: "8px 14px",
-                background: "rgba(239, 68, 68, 0.08)",
-                border: "1px solid rgba(239, 68, 68, 0.2)",
+                background: "var(--mal-fondo)",
+                border: "1px solid var(--mal-borde)",
                 borderRadius: "8px",
                 fontSize: "12px",
-                color: "#fca5a5",
+                color: "var(--mal)",
                 fontFamily: "monospace",
                 wordBreak: "break-word",
               }}
@@ -116,7 +116,8 @@ export default class ErrorBoundary extends React.Component {
                 gap: "8px",
                 padding: "10px 20px",
                 background: "transparent",
-                border: "1px solid var(--borde, rgba(255, 255, 255, 0.15))",
+                color: "var(--texto)",
+                border: "1px solid var(--borde)",
                 cursor: "pointer",
               }}
             >

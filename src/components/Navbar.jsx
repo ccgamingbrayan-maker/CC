@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext.jsx";
 import { useCart } from "../lib/CartContext.jsx";
+import { alternarTema, useTema } from "../lib/tema.js";
 import BuscadorNav from "./BuscadorNav.jsx";
 
 export default function Navbar() {
@@ -31,9 +32,7 @@ export default function Navbar() {
   const menuRef = useRef(null);
   const [carritoAbierto, setCarritoAbierto] = useState(false);
   const carritoRef = useRef(null);
-  const [tema, setTema] = useState(() =>
-    document.documentElement.getAttribute("data-tema") === "claro" ? "claro" : "oscuro"
-  );
+  const tema = useTema();
 
   useEffect(() => {
     function cerrarAlClickFuera(e) {
@@ -47,13 +46,6 @@ export default function Navbar() {
     document.addEventListener("mousedown", cerrarAlClickFuera);
     return () => document.removeEventListener("mousedown", cerrarAlClickFuera);
   }, []);
-
-  function alternarTema() {
-    const nuevo = tema === "claro" ? "oscuro" : "claro";
-    setTema(nuevo);
-    document.documentElement.setAttribute("data-tema", nuevo);
-    try { localStorage.setItem("ccg_tema", nuevo); } catch {}
-  }
 
   async function salir() {
     await logout();

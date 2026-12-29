@@ -459,8 +459,8 @@ export default function ColeccionFisica({ user }) {
   if (cargandoColeccion) {
     return (
       <div className="perfil-panel coleccion-contenedor" style={{ textAlign: "center", padding: "48px 20px" }}>
-        <Loader2 size={36} className="spinner-icon" style={{ margin: "0 auto 12px auto", color: "var(--acento, #a855f7)" }} />
-        <p style={{ color: "var(--texto-suave, #a1a1aa)", fontSize: "14px" }}>
+        <Loader2 size={36} className="spinner-icon" style={{ margin: "0 auto 12px auto", color: "var(--enlace)" }} />
+        <p style={{ color: "var(--texto-suave)", fontSize: "14px" }}>
           Cargando tu colección física de cartas desde Supabase...
         </p>
       </div>
@@ -473,10 +473,10 @@ export default function ColeccionFisica({ user }) {
       <div className="coleccion-header">
         <div>
           <h3 style={{ margin: "0 0 6px 0", display: "flex", alignItems: "center", gap: "8px" }}>
-            <Layers size={20} style={{ color: "var(--acento, #a855f7)" }} />
+            <Layers size={20} style={{ color: "var(--enlace)" }} />
             Mi Colección Física de Cartas
           </h3>
-          <p style={{ margin: 0, fontSize: "13px", color: "var(--texto-suave, #a1a1aa)" }}>
+          <p style={{ margin: 0, fontSize: "13px", color: "var(--texto-suave)" }}>
             Registra y gestiona tus cartas físicas con sus fotos oficiales, rarezas y expansiones.
           </p>
         </div>
@@ -518,7 +518,7 @@ export default function ColeccionFisica({ user }) {
       {coleccion.length > 0 && (
         <div className="coleccion-filtros">
           <div className="coleccion-search-box">
-            <Search size={15} style={{ color: "var(--texto-suave, #a1a1aa)" }} />
+            <Search size={15} style={{ color: "var(--texto-suave)" }} />
             <input
               type="text"
               placeholder="Buscar en tu colección por nombre, código o expansión..."
@@ -555,7 +555,7 @@ export default function ColeccionFisica({ user }) {
       {coleccion.length === 0 ? (
         <div className="perfil-vacio" style={{ padding: "48px 20px" }}>
           <Layers size={44} style={{ opacity: 0.6, marginBottom: "14px" }} />
-          <h4 style={{ margin: "0 0 8px 0", color: "var(--texto, #fff)" }}>
+          <h4 style={{ margin: "0 0 8px 0", color: "var(--texto)" }}>
             Tu colección física está vacía
           </h4>
           <p style={{ maxWidth: "440px", margin: "0 auto 24px auto", fontSize: "14px", lineHeight: "1.6" }}>
@@ -717,10 +717,10 @@ export default function ColeccionFisica({ user }) {
             <div className="modal-header">
               <div>
                 <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-                  <Sparkles size={18} style={{ color: "var(--acento, #a855f7)" }} />
+                  <Sparkles size={18} style={{ color: "var(--enlace)" }} />
                   Agregar Carta a mi Colección Física
                 </h3>
-                <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--texto-suave, #a1a1aa)" }}>
+                <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--texto-suave)" }}>
                   Busca la carta en la API oficial para importar su foto oficial, rareza y expansión a tu base de datos.
                 </p>
               </div>
@@ -757,7 +757,7 @@ export default function ColeccionFisica({ user }) {
                 {/* BUSCADOR DE API */}
                 <form onSubmit={ejecutarBusquedaApi} className="api-search-form">
                   <div className="coleccion-search-box" style={{ flex: 1 }}>
-                    <Search size={16} style={{ color: "var(--texto-suave, #a1a1aa)" }} />
+                    <Search size={16} style={{ color: "var(--texto-suave)" }} />
                     <input
                       type="text"
                       placeholder={

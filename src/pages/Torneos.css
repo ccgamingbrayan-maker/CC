@@ -130,7 +130,7 @@
   background: var(--fondo-panel);
   border: 1px solid var(--borde);
   border-radius: 14px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--sombra-3);
 }
 
 .tn-detalle-caja li {
@@ -313,11 +313,11 @@
 }
 
 .tn-abrir .debe {
-  color: #b45309;
+  color: var(--aviso);
 }
 
 :root[data-tema="oscuro"] .tn-abrir .debe {
-  color: #f5b84a;
+  color: var(--aviso);
 }
 
 .tn-estado {
@@ -332,13 +332,13 @@
 }
 
 .tn-estado.en_curso {
-  color: #166534;
-  background: #dcfce7;
+  color: var(--sobre-solido);
+  background: var(--ok-solido);
 }
 
 .tn-estado.proximo {
-  color: #854d0e;
-  background: #fdf0c8;
+  color: var(--sobre-acento);
+  background: var(--aviso-solido);
 }
 
 .tn-herramientas {
@@ -614,7 +614,7 @@
 
 .tn-pagina .reparto-warning {
   color: var(--texto) !important;
-  background: rgba(224, 165, 38, 0.16) !important;
+  background: var(--aviso-fondo) !important;
   border: 0 !important;
   border-radius: 12px;
   font-size: 14px;
@@ -696,7 +696,7 @@
 }
 
 .tn-pagina :is(.tsip-status-pill.pill-warn, .badge-stock-pendiente) {
-  background: rgba(224, 165, 38, 0.22) !important;
+  background: var(--aviso-fondo) !important;
 }
 
 .tn-pagina .tsip-card-metric-row strong {

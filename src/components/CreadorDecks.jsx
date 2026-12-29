@@ -1122,7 +1122,7 @@ export default function CreadorDecks({ user }) {
   if (cargando) {
     return (
       <div className="perfil-panel" style={{ textAlign: "center", padding: "60px 20px" }}>
-        <Loader2 size={36} className="spinner-icon" style={{ margin: "0 auto 12px auto", color: "var(--acento)" }} />
+        <Loader2 size={36} className="spinner-icon" style={{ margin: "0 auto 12px auto", color: "var(--enlace)" }} />
         <h4 style={{ margin: "0 0 6px 0", color: "var(--texto)" }}>Cargando Decks</h4>
         <p style={{ color: "var(--texto-suave)", fontSize: "14px" }}>
           Un momento por favor...
@@ -1254,7 +1254,7 @@ export default function CreadorDecks({ user }) {
                           title="Copiar decklist"
                           onClick={() => copiarDecklist(deck)}
                         >
-                          {copiadoDecklist ? <Check size={15} style={{ color: "#10b981" }} /> : <Copy size={15} />}
+                          {copiadoDecklist ? <Check size={15} style={{ color: "var(--ok)" }} /> : <Copy size={15} />}
                         </button>
                         <button
                           type="button"
@@ -1317,7 +1317,7 @@ export default function CreadorDecks({ user }) {
                 className="tcg-action-btn"
                 onClick={() => copiarDecklist(deckSeleccionado)}
               >
-                {copiadoDecklist ? <Check size={15} style={{ color: "#10b981" }} /> : <Copy size={15} />}
+                {copiadoDecklist ? <Check size={15} style={{ color: "var(--ok)" }} /> : <Copy size={15} />}
                 {copiadoDecklist ? "¡Copiado!" : "Copiar Decklist"}
               </button>
 
@@ -1843,7 +1843,7 @@ export default function CreadorDecks({ user }) {
           >
             <div className="modal-header">
               <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-                <Sparkles size={18} style={{ color: "var(--acento, #a855f7)" }} />
+                <Sparkles size={18} style={{ color: "var(--enlace)" }} />
                 Detalle Oficial de Carta • One Piece TCG
               </h3>
               <button
@@ -2008,7 +2008,7 @@ export default function CreadorDecks({ user }) {
           >
             <div className="modal-header">
               <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-                <ImageIcon size={18} style={{ color: "var(--acento, #a855f7)" }} />
+                <ImageIcon size={18} style={{ color: "var(--enlace)" }} />
                 Cartas que te faltan ({cartasFaltantes.length})
               </h3>
               <button
@@ -2023,7 +2023,7 @@ export default function CreadorDecks({ user }) {
             <div className="modal-faltantes-body">
               {generandoImagen ? (
                 <div style={{ padding: "40px 20px", textAlign: "center" }}>
-                  <Loader2 size={38} className="spinner-icon" style={{ margin: "0 auto 12px auto", color: "var(--acento, #a855f7)" }} />
+                  <Loader2 size={38} className="spinner-icon" style={{ margin: "0 auto 12px auto", color: "var(--enlace)" }} />
                   <p style={{ color: "var(--texto-suave)" }}>Generando composición gráfica de tus cartas faltantes...</p>
                 </div>
               ) : canvasFaltantesUrl ? (
@@ -2050,7 +2050,7 @@ export default function CreadorDecks({ user }) {
                       className="tcg-action-btn"
                       onClick={handleCopiarImagen}
                     >
-                      {copiadoFaltantesImg ? <Check size={15} style={{ color: "#10b981" }} /> : <Copy size={15} />}
+                      {copiadoFaltantesImg ? <Check size={15} style={{ color: "var(--ok)" }} /> : <Copy size={15} />}
                       {copiadoFaltantesImg ? "¡Imagen Copiada!" : "Copiar Imagen"}
                     </button>
 
@@ -2059,7 +2059,7 @@ export default function CreadorDecks({ user }) {
                       className="tcg-action-btn"
                       onClick={handleCopiarTextoFaltantes}
                     >
-                      {copiadoFaltantesTxt ? <Check size={15} style={{ color: "#10b981" }} /> : <FileText size={15} />}
+                      {copiadoFaltantesTxt ? <Check size={15} style={{ color: "var(--ok)" }} /> : <FileText size={15} />}
                       {copiadoFaltantesTxt ? "¡Texto Copiado!" : "Copiar en Texto"}
                     </button>
                   </div>
@@ -2086,7 +2086,7 @@ export default function CreadorDecks({ user }) {
           >
             <div className="modal-header">
               <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-                <Edit2 size={16} style={{ color: "var(--acento, #a855f7)" }} />
+                <Edit2 size={16} style={{ color: "var(--enlace)" }} />
                 Renombrar Deck
               </h3>
               <button
@@ -2139,7 +2139,7 @@ export default function CreadorDecks({ user }) {
           >
             <div className="modal-header">
               <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-                <Sparkles size={18} style={{ color: "var(--acento, #a855f7)" }} />
+                <Sparkles size={18} style={{ color: "var(--enlace)" }} />
                 Importar Decklist de One Piece
               </h3>
               <button
@@ -2255,7 +2255,7 @@ export default function CreadorDecks({ user }) {
           >
             <div className="modal-header">
               <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-                <Plus size={18} style={{ color: "var(--acento, #a855f7)" }} />
+                <Plus size={18} style={{ color: "var(--enlace)" }} />
                 Agregar Carta a {deckSeleccionado?.nombre}
               </h3>
               <button
@@ -2319,7 +2319,7 @@ export default function CreadorDecks({ user }) {
             <div style={{ marginTop: "16px", maxHeight: "380px", overflowY: "auto" }}>
               {buscandoCartaDeck ? (
                 <div style={{ textAlign: "center", padding: "40px 20px" }}>
-                  <Loader2 size={34} className="spinner-icon" style={{ margin: "0 auto 10px auto", color: "var(--acento)" }} />
+                  <Loader2 size={34} className="spinner-icon" style={{ margin: "0 auto 10px auto", color: "var(--enlace)" }} />
                   <p style={{ color: "var(--texto-suave)", margin: 0 }}>Consultando cartas oficiales en optcgapi...</p>
                 </div>
               ) : resultadosCartaDeck.length === 0 ? (
@@ -2364,7 +2364,7 @@ export default function CreadorDecks({ user }) {
                               <select
                                 value={cantidadAgregar}
                                 onChange={(e) => setCantidadAgregar(Number(e.target.value))}
-                                style={{ padding: "4px 8px", fontSize: "11px", background: "var(--fondo)", color: "#fff", border: "1px solid var(--borde)", borderRadius: "6px" }}
+                                style={{ padding: "4px 8px", fontSize: "11px", background: "var(--fondo)", color: "var(--texto)", border: "1px solid var(--borde)", borderRadius: "6px" }}
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <option value={1}>x1</option>

@@ -284,7 +284,7 @@ export default function AgregarAccesorio() {
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
                   <span>Marca o Línea</span>
                   {cargandoGrupos && (
-                    <span style={{ fontSize: 11, color: "var(--acento)" }}>
+                    <span style={{ fontSize: 11, color: "var(--enlace)" }}>
                       Cargando marcas…
                     </span>
                   )}
@@ -563,7 +563,7 @@ export default function AgregarAccesorio() {
           <>
             {cargandoProductos ? (
               <div className="admin-guide-card">
-                <Loader2 size={32} className="spinner-icon" style={{ color: "var(--acento)" }} />
+                <Loader2 size={32} className="spinner-icon" style={{ color: "var(--enlace)" }} />
                 <h3>Consultando catálogo de accesorios…</h3>
                 <p>Cargando referencias oficiales y precios internacionales.</p>
               </div>

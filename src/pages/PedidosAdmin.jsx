@@ -11,11 +11,11 @@ const ESTADOS = {
   cancelado: 'Cancelado',
 };
 const COLORES = {
-  pendiente: '#fbbf24',
-  pagado: '#22c55e',
-  enviado: '#38bdf8',
-  entregado: '#a78bfa',
-  cancelado: '#f87171',
+  pendiente: 'var(--aviso)',
+  pagado: 'var(--ok)',
+  enviado: 'var(--info)',
+  entregado: 'var(--enlace)',
+  cancelado: 'var(--mal)',
 };
 const ACCIONES = {
   pendiente: [['pagado', 'Marcar pagado'], ['cancelado', 'Cancelar y devolver stock']],
@@ -23,8 +23,8 @@ const ACCIONES = {
   enviado: [['entregado', 'Marcar entregado']],
 };
 const FILTROS = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado', 'todos'];
-const SUAVE = 'var(--texto-suave, #a1a1aa)';
-const BORDE = '1px solid var(--borde, rgba(255, 255, 255, 0.1))';
+const SUAVE = 'var(--texto-suave)';
+const BORDE = '1px solid var(--borde)';
 
 const cop = (n) => `$${Number(n || 0).toLocaleString('es-CO')} COP`;
 
@@ -97,11 +97,11 @@ export default function PedidosAdmin() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
           <div style={{ border: BORDE, borderRadius: '12px', padding: '14px' }}>
             <span style={{ color: SUAVE, fontSize: '12px' }}>Por cobrar (pendientes)</span>
-            <strong style={{ display: 'block', fontSize: '18px', color: '#fbbf24' }}>{cop(porCobrar)}</strong>
+            <strong style={{ display: 'block', fontSize: '18px', color: 'var(--aviso)' }}>{cop(porCobrar)}</strong>
           </div>
           <div style={{ border: BORDE, borderRadius: '12px', padding: '14px' }}>
             <span style={{ color: SUAVE, fontSize: '12px' }}>Cobrado (pagado, enviado, entregado)</span>
-            <strong style={{ display: 'block', fontSize: '18px', color: '#22c55e' }}>{cop(cobrado)}</strong>
+            <strong style={{ display: 'block', fontSize: '18px', color: 'var(--ok)' }}>{cop(cobrado)}</strong>
           </div>
         </div>
 
@@ -114,9 +114,9 @@ export default function PedidosAdmin() {
               style={{
                 padding: '8px 14px',
                 borderRadius: '999px',
-                border: filtro === f ? '2px solid var(--acento, #a855f7)' : BORDE,
-                background: filtro === f ? 'rgba(168, 85, 247, 0.12)' : 'transparent',
-                color: 'var(--texto, #fff)',
+                border: filtro === f ? '2px solid var(--acento)' : BORDE,
+                background: filtro === f ? 'var(--acento-fondo)' : 'transparent',
+                color: 'var(--texto)',
                 cursor: 'pointer',
                 fontSize: '13px',
                 fontWeight: 600,
@@ -127,8 +127,8 @@ export default function PedidosAdmin() {
           ))}
         </div>
 
-        {mensaje && <p style={{ color: '#22c55e', fontSize: '14px' }}>{mensaje}</p>}
-        {error && <p style={{ color: '#f87171', fontSize: '14px' }}>{error}</p>}
+        {mensaje && <p style={{ color: 'var(--ok)', fontSize: '14px' }}>{mensaje}</p>}
+        {error && <p style={{ color: 'var(--mal)', fontSize: '14px' }}>{error}</p>}
 
         {visibles.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 0', color: SUAVE }}>
@@ -142,7 +142,7 @@ export default function PedidosAdmin() {
               const wa = urlWhatsApp(p.telefono, p.nombre_cliente, p.id);
               const acciones = ACCIONES[p.estado] || [];
               return (
-                <div key={p.id} style={{ border: BORDE, borderRadius: '14px', padding: '16px', background: 'var(--fondo-tarjeta, rgba(255, 255, 255, 0.03))' }}>
+                <div key={p.id} style={{ border: BORDE, borderRadius: '14px', padding: '16px', background: 'var(--fondo-panel)' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                     <div>
                       <strong style={{ fontSize: '16px' }}>Pedido #{p.id}</strong>
@@ -174,10 +174,10 @@ export default function PedidosAdmin() {
                   </ul>
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                    <strong style={{ fontSize: '16px', color: 'var(--acento, #a855f7)' }}>Total: {cop(p.total)}</strong>
+                    <strong style={{ fontSize: '16px', color: 'var(--enlace)' }}>Total: {cop(p.total)}</strong>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                       {wa && (
-                        <a href={wa} target='_blank' rel='noreferrer' style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px', background: '#25D366', color: '#000', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
+                        <a href={wa} target='_blank' rel='noreferrer' style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px', background: 'var(--ok-solido)', color: 'var(--sobre-solido)', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
                           <MessageCircle size={15} /> WhatsApp
                         </a>
                       )}
@@ -190,9 +190,9 @@ export default function PedidosAdmin() {
                           style={{
                             padding: '8px 12px',
                             borderRadius: '8px',
-                            border: estado === 'cancelado' ? '1px solid rgba(248, 113, 113, 0.5)' : BORDE,
+                            border: estado === 'cancelado' ? '1px solid var(--mal-borde)' : BORDE,
                             background: 'transparent',
-                            color: estado === 'cancelado' ? '#f87171' : 'var(--texto, #fff)',
+                            color: estado === 'cancelado' ? 'var(--mal)' : 'var(--texto)',
                             cursor: ocupado === p.id ? 'not-allowed' : 'pointer',
                             fontSize: '13px',
                             fontWeight: 600,

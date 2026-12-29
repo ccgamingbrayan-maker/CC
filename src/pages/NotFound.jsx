@@ -12,7 +12,7 @@ export default function NotFound() {
         justifyContent: "center",
         padding: "40px 20px",
         textAlign: "center",
-        color: "var(--texto, #f4f4f5)",
+        color: "var(--texto)",
       }}
     >
       <div
@@ -20,13 +20,13 @@ export default function NotFound() {
           width: "72px",
           height: "72px",
           borderRadius: "50%",
-          background: "rgba(168, 85, 247, 0.12)",
-          border: "1px solid rgba(168, 85, 247, 0.3)",
+          background: "var(--acento-fondo)",
+          border: "1px solid var(--acento-borde)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           marginBottom: "20px",
-          color: "var(--acento, #a855f7)",
+          color: "var(--enlace)",
         }}
       >
         <Compass size={36} strokeWidth={1.8} />
@@ -37,7 +37,7 @@ export default function NotFound() {
           fontSize: "13px",
           fontWeight: "800",
           letterSpacing: "1px",
-          color: "var(--acento, #a855f7)",
+          color: "var(--enlace)",
           textTransform: "uppercase",
           marginBottom: "8px",
         }}
@@ -59,7 +59,7 @@ export default function NotFound() {
         style={{
           maxWidth: "480px",
           margin: "0 0 28px 0",
-          color: "var(--texto-suave, #a1a1aa)",
+          color: "var(--texto-suave)",
           fontSize: "14.5px",
           lineHeight: "1.6",
         }}
@@ -99,7 +99,8 @@ export default function NotFound() {
             alignItems: "center",
             gap: "8px",
             background: "transparent",
-            border: "1px solid var(--borde, rgba(255, 255, 255, 0.15))",
+            color: "var(--texto)",
+            border: "1px solid var(--borde)",
             padding: "10px 20px",
             cursor: "pointer",
           }}

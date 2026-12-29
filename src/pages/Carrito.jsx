@@ -54,7 +54,7 @@ export default function Carrito() {
                       ${i.precio.toLocaleString("es-CO")} c/u
                     </span>
                     {i.stock != null && i.cantidad >= i.stock && (
-                      <span className="carrito-item-max-stock" style={{ fontSize: "11px", color: "#f59e0b", fontWeight: 600 }}>
+                      <span className="carrito-item-max-stock" style={{ fontSize: "11px", color: "var(--aviso)", fontWeight: 600 }}>
                         Máximo en stock ({i.stock})
                       </span>
                     )}

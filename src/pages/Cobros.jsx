@@ -17,15 +17,15 @@ import {
   cobrarParticipante,
 } from '../lib/cuentas.js';
 
-const SUAVE = 'var(--texto-suave, #a1a1aa)';
-const BORDE = '1px solid var(--borde, rgba(255, 255, 255, 0.1))';
+const SUAVE = 'var(--texto-suave)';
+const BORDE = '1px solid var(--borde)';
 const cop = (n) => `$${Number(n || 0).toLocaleString('es-CO')} COP`;
 const CAMPO = {
   padding: '8px 10px',
   borderRadius: '8px',
-  border: '1px solid var(--borde, rgba(255, 255, 255, 0.15))',
-  background: 'var(--fondo, #18181b)',
-  color: 'var(--texto, #fff)',
+  border: '1px solid var(--borde)',
+  background: 'var(--fondo)',
+  color: 'var(--texto)',
   fontSize: '13px',
   minWidth: 0,
 };
@@ -33,13 +33,13 @@ const boton = (color) => ({
   padding: '8px 12px',
   borderRadius: '8px',
   border: color ? 'none' : BORDE,
-  background: color || 'transparent',
-  color: color ? '#000' : 'var(--texto, #fff)',
+  background: color === 'acento' ? 'var(--acento)' : color ? `var(--${color}-solido)` : 'transparent',
+  color: color === 'acento' || color === 'aviso' ? 'var(--sobre-acento)' : color ? 'var(--sobre-solido)' : 'var(--texto)',
   fontWeight: 700,
   fontSize: '13px',
   cursor: 'pointer',
 });
-const TARJETA = { border: BORDE, borderRadius: '14px', padding: '16px', background: 'var(--fondo-tarjeta, rgba(255, 255, 255, 0.03))' };
+const TARJETA = { border: BORDE, borderRadius: '14px', padding: '16px', background: 'var(--fondo-panel)' };
 
 function soloDigitos(t) {
   return String(t || '').split('').filter((c) => c >= '0' && c <= '9').join('');
@@ -204,16 +204,16 @@ function CuentaJugador({ jugador, onCambio }) {
             {jugador.nickname ? `@${jugador.nickname}` : ''} {jugador.bandai_id ? `· Bandai ${jugador.bandai_id}` : ''}
             {jugador.telefono ? ` · ${jugador.telefono}` : ''}
           </div>
-          {jugador.user_id && <div style={{ color: '#4ade80', fontSize: '12px' }}>Con cuenta en la web</div>}
+          {jugador.user_id && <div style={{ color: 'var(--ok)', fontSize: '12px' }}>Con cuenta en la web</div>}
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ color: SUAVE, fontSize: '12px' }}>Saldo</div>
-          <strong style={{ fontSize: '20px', color: jugador.saldo > 0 ? '#f87171' : '#22c55e' }}>
+          <strong style={{ fontSize: '20px', color: jugador.saldo > 0 ? 'var(--mal)' : 'var(--ok)' }}>
             {jugador.saldo > 0 ? `Debe ${cop(jugador.saldo)}` : jugador.saldo < 0 ? `A favor ${cop(-jugador.saldo)}` : 'Al día'}
           </strong>
           {wa && (
             <div style={{ marginTop: '6px' }}>
-              <a href={wa} target='_blank' rel='noreferrer' style={{ ...boton('#25D366'), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <a href={wa} target='_blank' rel='noreferrer' style={{ ...boton('ok'), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                 <MessageCircle size={14} /> Recordar por WhatsApp
               </a>
             </div>
@@ -221,7 +221,7 @@ function CuentaJugador({ jugador, onCambio }) {
         </div>
       </div>
 
-      {error && <p style={{ color: '#f87171', fontSize: '13px', margin: 0 }}>{error}</p>}
+      {error && <p style={{ color: 'var(--mal)', fontSize: '13px', margin: 0 }}>{error}</p>}
 
       <form onSubmit={guardarAbono} style={{ ...TARJETA, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
         <strong style={{ fontSize: '14px', width: '100%' }}>Registrar pago (abono)</strong>
@@ -232,7 +232,7 @@ function CuentaJugador({ jugador, onCambio }) {
           <option value='otro'>Otro</option>
         </select>
         <input type='text' placeholder='Nota (opcional)' value={abono.nota} onChange={(e) => setAbono({ ...abono, nota: e.target.value })} style={{ ...CAMPO, flex: 1, minWidth: '140px' }} />
-        <button type='submit' disabled={ocupado} style={boton('#22c55e')}>Guardar pago</button>
+        <button type='submit' disabled={ocupado} style={boton('ok')}>Guardar pago</button>
       </form>
 
       <form onSubmit={guardarCargo} style={{ ...TARJETA, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
@@ -240,23 +240,23 @@ function CuentaJugador({ jugador, onCambio }) {
         <div style={{ width: '100%', position: 'relative' }}>
           <input type='text' placeholder='Buscar carta o accesorio del inventario (opcional)' value={busqueda} onChange={(e) => buscar(e.target.value)} style={{ ...CAMPO, width: '100%', boxSizing: 'border-box' }} />
           {resultados.length > 0 && (
-            <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: 'var(--fondo, #18181b)', border: BORDE, borderRadius: '8px', maxHeight: '200px', overflowY: 'auto' }}>
+            <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, background: 'var(--fondo)', border: BORDE, borderRadius: '8px', maxHeight: '200px', overflowY: 'auto' }}>
               {resultados.map((r) => (
-                <button key={`${r.tipo}-${r.id}`} type='button' onClick={() => elegirItem(r)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', background: 'transparent', border: 'none', color: 'var(--texto, #fff)', cursor: 'pointer', fontSize: '13px' }}>
+                <button key={`${r.tipo}-${r.id}`} type='button' onClick={() => elegirItem(r)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', background: 'transparent', border: 'none', color: 'var(--texto)', cursor: 'pointer', fontSize: '13px' }}>
                   {r.nombre} · {cop(r.precio)} · stock {r.stock}
                 </button>
               ))}
             </div>
           )}
         </div>
-        {item && <div style={{ width: '100%', fontSize: '12.5px', color: '#4ade80' }}>Del inventario: {item.nombre}. Se descuenta 1 de stock al guardar.</div>}
+        {item && <div style={{ width: '100%', fontSize: '12.5px', color: 'var(--ok)' }}>Del inventario: {item.nombre}. Se descuenta 1 de stock al guardar.</div>}
         <input type='text' placeholder='Qué se vendió' value={cargo.descripcion} onChange={(e) => setCargo({ ...cargo, descripcion: e.target.value })} style={{ ...CAMPO, flex: 1, minWidth: '160px' }} />
         <input type='number' min='1' placeholder='Valor' value={cargo.monto} onChange={(e) => setCargo({ ...cargo, monto: e.target.value })} style={{ ...CAMPO, width: '120px' }} />
         <label style={{ fontSize: '12px', color: SUAVE }}>
           Promete pagar
           <input type='date' value={cargo.promesa} onChange={(e) => setCargo({ ...cargo, promesa: e.target.value })} style={{ ...CAMPO, marginLeft: '6px' }} />
         </label>
-        <button type='submit' disabled={ocupado} style={boton('#fbbf24')}>Fiar</button>
+        <button type='submit' disabled={ocupado} style={boton('aviso')}>Fiar</button>
       </form>
 
       <form onSubmit={guardarPrestamo} style={{ ...TARJETA, display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
@@ -266,7 +266,7 @@ function CuentaJugador({ jugador, onCambio }) {
           Devuelve el
           <input type='date' value={prestamo.devolucion} onChange={(e) => setPrestamo({ ...prestamo, devolucion: e.target.value })} style={{ ...CAMPO, marginLeft: '6px' }} />
         </label>
-        <button type='submit' disabled={ocupado} style={boton('#38bdf8')}>Prestar</button>
+        <button type='submit' disabled={ocupado} style={boton('info')}>Prestar</button>
       </form>
 
       {prest.length > 0 && (
@@ -278,7 +278,7 @@ function CuentaJugador({ jugador, onCambio }) {
                 <span>
                   {p.descripcion} · prestada el {p.fecha_prestamo}
                   {p.estado === 'prestada' && p.fecha_devolucion ? ` · debe volver el ${p.fecha_devolucion}` : ''}
-                  {' '}· <strong style={{ color: p.estado === 'prestada' ? '#fbbf24' : p.estado === 'devuelta' ? '#22c55e' : '#f87171' }}>{p.estado === 'no_devuelta' ? 'no devuelta' : p.estado}</strong>
+                  {' '}· <strong style={{ color: p.estado === 'prestada' ? 'var(--aviso)' : p.estado === 'devuelta' ? 'var(--ok)' : 'var(--mal)' }}>{p.estado === 'no_devuelta' ? 'no devuelta' : p.estado}</strong>
                 </span>
                 {p.estado === 'prestada' && (
                   <span style={{ display: 'flex', gap: '6px' }}>
@@ -307,7 +307,7 @@ function CuentaJugador({ jugador, onCambio }) {
                   {m.anulado ? ' · ANULADO' : ''}
                 </span>
                 <span style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <strong style={{ color: m.tipo === 'abono' ? '#22c55e' : '#f87171' }}>
+                  <strong style={{ color: m.tipo === 'abono' ? 'var(--ok)' : 'var(--mal)' }}>
                     {m.tipo === 'abono' ? '-' : '+'}{cop(m.monto)}
                   </strong>
                   {!m.anulado && (
@@ -353,7 +353,7 @@ function CobroTorneo({ onCambio }) {
     return (
       <div style={{ ...TARJETA, color: SUAVE }}>
         <p>Todavía no hay torneos. Crea uno en <Link to='/admin/torneos'>Gestión de Torneos</Link>, registra a los jugadores y vuelve aquí para cobrar.</p>
-        {error && <p style={{ color: '#f87171' }}>{error}</p>}
+        {error && <p style={{ color: 'var(--mal)' }}>{error}</p>}
       </div>
     );
   }
@@ -411,15 +411,15 @@ function CobroTorneo({ onCambio }) {
         </label>
       </div>
 
-      {error && <p style={{ color: '#f87171', fontSize: '13px', margin: 0 }}>{error}</p>}
-      {mensaje && <p style={{ color: '#22c55e', fontSize: '13px', margin: 0 }}>{mensaje}</p>}
+      {error && <p style={{ color: 'var(--mal)', fontSize: '13px', margin: 0 }}>{error}</p>}
+      {mensaje && <p style={{ color: 'var(--ok)', fontSize: '13px', margin: 0 }}>{mensaje}</p>}
 
       {participantes.length === 0 ? (
         <p style={{ color: SUAVE }}>Este torneo no tiene jugadores registrados.</p>
       ) : (
         <>
           {pendientes.length > 0 && (
-            <button type='button' disabled={ocupado} onClick={cargarTodosComoDeuda} style={{ ...boton('#fbbf24'), alignSelf: 'flex-start' }}>
+            <button type='button' disabled={ocupado} onClick={cargarTodosComoDeuda} style={{ ...boton('aviso'), alignSelf: 'flex-start' }}>
               Cargar a todos los pendientes como deuda ({pendientes.length})
             </button>
           )}
@@ -430,15 +430,15 @@ function CobroTorneo({ onCambio }) {
                 {p.puesto ? <span style={{ color: SUAVE }}> · puesto {p.puesto}</span> : null}
               </span>
               {p.estadoPago === 'pagado' ? (
-                <span style={{ color: '#22c55e', fontSize: '13px', fontWeight: 700 }}>{torneo.costoInscripcion > 0 ? 'Pagado' : 'Torneo gratis'}</span>
+                <span style={{ color: 'var(--ok)', fontSize: '13px', fontWeight: 700 }}>{torneo.costoInscripcion > 0 ? 'Pagado' : 'Torneo gratis'}</span>
               ) : (
                 <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
                   {p.tieneCargo && (
-                    <span style={{ color: '#f87171', fontSize: '13px', fontWeight: 700 }}>Debe {cop(torneo.costoInscripcion - p.montoPagado)}</span>
+                    <span style={{ color: 'var(--mal)', fontSize: '13px', fontWeight: 700 }}>Debe {cop(torneo.costoInscripcion - p.montoPagado)}</span>
                   )}
-                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, true, 'efectivo')} style={boton('#22c55e')}>Pagó efectivo</button>
-                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, true, 'bre_b')} style={boton('#22c55e')}>Pagó Bre-B</button>
-                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, false)} style={boton('#fbbf24')}>{p.tieneCargo ? 'Guardar fecha prometida' : 'Queda debiendo'}</button>
+                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, true, 'efectivo')} style={boton('ok')}>Pagó efectivo</button>
+                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, true, 'bre_b')} style={boton('ok')}>Pagó Bre-B</button>
+                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, false)} style={boton('aviso')}>{p.tieneCargo ? 'Guardar fecha prometida' : 'Queda debiendo'}</button>
                 </span>
               )}
             </div>
@@ -505,20 +505,20 @@ export default function Cobros() {
           <h1 style={{ fontSize: '26px', fontWeight: 800, margin: 0 }}>Cobros y cuentas</h1>
           <div style={{ ...TARJETA, padding: '10px 16px' }}>
             <span style={{ color: SUAVE, fontSize: '12px' }}>Te deben ({deudores.length} jugadores)</span>
-            <strong style={{ display: 'block', fontSize: '20px', color: '#f87171' }}>{cop(totalDeuda)}</strong>
+            <strong style={{ display: 'block', fontSize: '20px', color: 'var(--mal)' }}>{cop(totalDeuda)}</strong>
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
-          <button type='button' onClick={() => setVista('cuentas')} style={{ ...boton(vista === 'cuentas' ? '#a855f7' : null), display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <button type='button' onClick={() => setVista('cuentas')} style={{ ...boton(vista === 'cuentas' ? 'acento' : null), display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <Wallet size={15} /> Cuentas
           </button>
-          <button type='button' onClick={() => setVista('torneo')} style={{ ...boton(vista === 'torneo' ? '#a855f7' : null), display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <button type='button' onClick={() => setVista('torneo')} style={{ ...boton(vista === 'torneo' ? 'acento' : null), display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <Trophy size={15} /> Cobrar torneo
           </button>
         </div>
 
-        {error && <p style={{ color: '#f87171', fontSize: '13px' }}>{error}</p>}
+        {error && <p style={{ color: 'var(--mal)', fontSize: '13px' }}>{error}</p>}
 
         {vista === 'torneo' ? (
           <CobroTorneo onCambio={cargar} />
@@ -545,7 +545,7 @@ export default function Cobros() {
                   <input type='text' placeholder='Bandai ID' value={fNuevo.bandai_id} onChange={(e) => setFNuevo({ ...fNuevo, bandai_id: e.target.value })} style={CAMPO} />
                   <input type='tel' placeholder='Teléfono / WhatsApp' value={fNuevo.telefono} onChange={(e) => setFNuevo({ ...fNuevo, telefono: e.target.value })} style={CAMPO} />
                   <input type='email' placeholder='Correo (para enlazar con su cuenta web)' value={fNuevo.email} onChange={(e) => setFNuevo({ ...fNuevo, email: e.target.value })} style={CAMPO} />
-                  <button type='submit' style={boton('#a855f7')}>Crear jugador</button>
+                  <button type='submit' style={boton('acento')}>Crear jugador</button>
                 </form>
               )}
 
@@ -569,15 +569,15 @@ export default function Cobros() {
                       alignItems: 'center',
                       textAlign: 'left',
                       cursor: 'pointer',
-                      color: 'var(--texto, #fff)',
-                      border: j.id === selId ? '2px solid var(--acento, #a855f7)' : BORDE,
+                      color: 'var(--texto)',
+                      border: j.id === selId ? '2px solid var(--acento)' : BORDE,
                     }}
                   >
                     <span style={{ fontSize: '14px' }}>
                       <strong>{j.nombre}</strong>
                       <span style={{ display: 'block', color: SUAVE, fontSize: '12px' }}>{j.nickname ? `@${j.nickname}` : ''}</span>
                     </span>
-                    <strong style={{ color: j.saldo > 0 ? '#f87171' : '#22c55e', fontSize: '13px' }}>
+                    <strong style={{ color: j.saldo > 0 ? 'var(--mal)' : 'var(--ok)', fontSize: '13px' }}>
                       {j.saldo > 0 ? cop(j.saldo) : j.saldo < 0 ? `+${cop(-j.saldo)}` : 'Al día'}
                     </strong>
                   </button>

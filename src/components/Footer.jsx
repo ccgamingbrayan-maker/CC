@@ -12,14 +12,14 @@ export default function Footer() {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
               <span style={{ fontSize: "18px", fontWeight: "900", letterSpacing: "-0.5px" }}>
-                CapsuleCorp <span style={{ color: "var(--acento, #a855f7)", fontSize: "14px", textTransform: "uppercase", padding: "2px 6px", background: "rgba(168, 85, 247, 0.15)", borderRadius: "4px" }}>Gaming</span>
+                CapsuleCorp <span style={{ color: "var(--enlace)", fontSize: "14px", textTransform: "uppercase", padding: "2px 6px", background: "var(--acento-fondo)", borderRadius: "4px" }}>Gaming</span>
               </span>
             </div>
             <p style={{ color: "var(--texto-suave)", fontSize: "13.5px", lineHeight: "1.6", margin: "0 0 16px 0" }}>
               Tu tienda especializada en Trading Card Games (TCG) en Cali, Colombia.
               Singles oficiales de One Piece TCG, Pokémon, Magic: The Gathering, accesorios y torneos competitivos.
             </p>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "#4ade80", background: "rgba(34, 197, 94, 0.1)", padding: "4px 10px", borderRadius: "20px" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--ok)", background: "var(--ok-fondo)", padding: "4px 10px", borderRadius: "20px" }}>
               <ShieldCheck size={14} />
               <span>Tienda y Torneos Oficiales Bandai TCG+</span>
             </div>
@@ -59,11 +59,11 @@ export default function Footer() {
             </h4>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "13.5px", color: "var(--texto-suave)" }}>
               <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-                <MapPin size={16} style={{ color: "var(--acento, #a855f7)", marginTop: "2px", flexShrink: 0 }} />
+                <MapPin size={16} style={{ color: "var(--enlace)", marginTop: "2px", flexShrink: 0 }} />
                 <span>{SEDE}, Valle del Cauca, Colombia</span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Phone size={16} style={{ color: "var(--acento, #a855f7)", flexShrink: 0 }} />
+                <Phone size={16} style={{ color: "var(--enlace)", flexShrink: 0 }} />
                 <span>+57 323 679 6356</span>
               </div>
               <a
@@ -74,7 +74,7 @@ export default function Footer() {
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "7px",
-                  color: "#25D366",
+                  color: "var(--ok)",
                   textDecoration: "none",
                   fontWeight: "700",
                   marginTop: "6px",
@@ -88,7 +88,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div style={{ borderTop: "1px solid var(--borde, rgba(255, 255, 255, 0.08))", paddingTop: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", fontSize: "12.5px", color: "var(--texto-suave)" }}>
+        <div style={{ borderTop: "1px solid var(--borde)", paddingTop: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", fontSize: "12.5px", color: "var(--texto-suave)" }}>
           <span>© {anio} CapsuleCorp Gaming. Todos los derechos reservados.</span>
           <span>Cali, Colombia · Envíos a todo el país</span>
         </div>

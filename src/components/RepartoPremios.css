@@ -1,8 +1,5 @@
 /* Ventana "Repartir premios" */
 .rp-dialogo {
-  --rp-peligro: #ff9d9d;
-  --rp-oro: #f2c14e;
-  --rp-oro-fondo: rgba(242, 193, 78, 0.12);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -14,13 +11,7 @@
   background: var(--fondo-panel);
   border-radius: 22px;
   outline: none;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
-}
-
-:root[data-tema="claro"] .rp-dialogo {
-  --rp-peligro: #b42318;
-  --rp-oro: #d99a00;
-  --rp-oro-fondo: #fdf5e0;
+  box-shadow: var(--sombra-3);
 }
 
 .rp-dialogo :is(h2, h3, h4, p, ul, ol) {
@@ -163,7 +154,7 @@
   color: var(--fondo-panel);
   background: var(--texto);
   border-radius: 9px;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -243,7 +234,7 @@
 }
 
 .rp-foto img {
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.25));
+  filter: drop-shadow(0 6px 8px var(--sombra-color));
 }
 
 button.rp-ficha:hover:not(:disabled) .rp-foto {
@@ -338,7 +329,7 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
   gap: 9px;
   margin: 10px 0;
   padding: 12px 14px;
-  background: var(--rp-oro-fondo);
+  background: var(--aviso-fondo);
   border-radius: 12px;
   font-size: 14px;
   line-height: 1.45;
@@ -367,7 +358,7 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 
 .rp-fila.p1 {
   padding-block: 18px;
-  background: var(--rp-oro-fondo);
+  background: var(--aviso-fondo);
   border-radius: 16px;
 }
 
@@ -385,7 +376,7 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 }
 
 .p1 .rp-puesto {
-  color: var(--rp-oro);
+  color: var(--aviso);
   font-size: 42px;
 }
 
@@ -466,7 +457,7 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
   max-width: none;
   width: 37px;
   height: 60px;
-  filter: drop-shadow(-2px 2px 2px rgba(0, 0, 0, 0.3));
+  filter: drop-shadow(-2px 2px 2px var(--sombra-color));
 }
 
 .p1 .rp-pila .rp-imagen {
@@ -581,18 +572,18 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 .rp-medidor i {
   display: block;
   height: 100%;
-  background: var(--rp-oro);
+  background: var(--aviso);
   border-radius: 3px;
   transition: width 0.2s;
 }
 
 .rp-negativo .rp-medidor i {
-  background: var(--rp-peligro);
+  background: var(--mal);
 }
 
 .rp-negativo .rp-saldo,
 .rp-error {
-  color: var(--rp-peligro);
+  color: var(--mal);
   font-weight: 600;
 }
 

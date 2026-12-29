@@ -51,14 +51,14 @@ export default function ConfirmarCuenta() {
       <div className="auth-card" style={{ textAlign: "center" }}>
         {errorMensaje ? (
           <>
-            <div className="auth-icono" style={{ color: "#ef4444", background: "rgba(239, 68, 68, 0.1)" }}>
+            <div className="auth-icono" style={{ color: "var(--mal)", background: "var(--mal-fondo)" }}>
               <AlertCircle size={32} />
             </div>
             <h2>No pudimos verificar tu correo</h2>
             <p className="auth-subtitulo" style={{ marginBottom: "1.5rem" }}>
               {errorMensaje}
             </p>
-            <p style={{ fontSize: "14px", color: "var(--texto-secundario, #888)", marginBottom: "1.5rem" }}>
+            <p style={{ fontSize: "14px", color: "var(--texto-suave)", marginBottom: "1.5rem" }}>
               Si ya habías confirmado tu cuenta anteriormente, puedes ingresar directamente con tu correo y contraseña.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -76,7 +76,7 @@ export default function ConfirmarCuenta() {
           </>
         ) : (
           <>
-            <div className="auth-icono" style={{ color: "#10b981", background: "rgba(16, 185, 129, 0.1)" }}>
+            <div className="auth-icono" style={{ color: "var(--ok)", background: "var(--ok-fondo)" }}>
               <CheckCircle2 size={32} />
             </div>
             <h2>¡Correo verificado con éxito!</h2>
@@ -85,7 +85,7 @@ export default function ConfirmarCuenta() {
                 ? `¡Hola ${nombreUsuario}! Tu cuenta ha sido confirmada y activada.`
                 : "Tu cuenta ha sido confirmada y activada correctamente."}
             </p>
-            <p style={{ fontSize: "14px", color: "var(--texto-secundario, #888)", marginBottom: "2rem", lineHeight: "1.5" }}>
+            <p style={{ fontSize: "14px", color: "var(--texto-suave)", marginBottom: "2rem", lineHeight: "1.5" }}>
               Ya puedes explorar todas las cartas, accesorios y realizar compras en Capsule Corp.
             </p>
 

@@ -25,10 +25,10 @@ const TITULAR_BREB = 'Brayan Arenas';
 const NL = String.fromCharCode(10);
 
 const cop = (n) => `$${Number(n || 0).toLocaleString('es-CO')} COP`;
-const SUAVE = 'var(--texto-suave, #a1a1aa)';
-const BORDE = '1px solid var(--borde, rgba(255, 255, 255, 0.08))';
+const SUAVE = 'var(--texto-suave)';
+const BORDE = '1px solid var(--borde)';
 const TARJETA = {
-  background: 'var(--fondo-tarjeta, rgba(255, 255, 255, 0.03))',
+  background: 'var(--fondo-panel)',
   border: BORDE,
   borderRadius: '16px',
   padding: '24px',
@@ -36,17 +36,17 @@ const TARJETA = {
 const CAMPO = {
   padding: '10px 14px',
   borderRadius: '8px',
-  border: '1px solid var(--borde, rgba(255, 255, 255, 0.15))',
-  background: 'var(--fondo, #18181b)',
-  color: 'var(--texto, #fff)',
+  border: '1px solid var(--borde)',
+  background: 'var(--fondo)',
+  color: 'var(--texto)',
 };
 const ETIQUETA = { display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13.5px', fontWeight: 600 };
 const opcionEntrega = (activa) => ({
   padding: '14px 10px',
   borderRadius: '10px',
-  border: activa ? '2px solid var(--acento, #a855f7)' : '1px solid var(--borde, rgba(255, 255, 255, 0.1))',
-  background: activa ? 'rgba(168, 85, 247, 0.12)' : 'transparent',
-  color: 'var(--texto, #fff)',
+  border: activa ? '2px solid var(--acento)' : '1px solid var(--borde)',
+  background: activa ? 'var(--acento-fondo)' : 'transparent',
+  color: 'var(--texto)',
   cursor: 'pointer',
   display: 'flex',
   flexDirection: 'column',
@@ -101,13 +101,13 @@ function PedidoCreado({ pedido }) {
             width: '72px',
             height: '72px',
             borderRadius: '50%',
-            background: 'rgba(34, 197, 94, 0.15)',
-            color: '#22c55e',
+            background: 'var(--ok-fondo)',
+            color: 'var(--ok)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             margin: '0 auto 20px auto',
-            border: '1px solid rgba(34, 197, 94, 0.3)',
+            border: '1px solid var(--ok-borde)',
           }}
         >
           <CheckCircle2 size={40} />
@@ -121,7 +121,7 @@ function PedidoCreado({ pedido }) {
         <div style={{ ...TARJETA, textAlign: 'left', padding: '20px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
             <span style={{ color: SUAVE }}>Total a pagar:</span>
-            <strong style={{ fontSize: '17px', color: 'var(--acento, #a855f7)' }}>{cop(pedido.total)}</strong>
+            <strong style={{ fontSize: '17px', color: 'var(--enlace)' }}>{cop(pedido.total)}</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
             <span style={{ color: SUAVE }}>Entrega:</span>
@@ -129,11 +129,11 @@ function PedidoCreado({ pedido }) {
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: SUAVE }}>Estado:</span>
-            <span style={{ color: '#fbbf24', fontWeight: 700 }}>Pendiente de pago</span>
+            <span style={{ color: 'var(--aviso)', fontWeight: 700 }}>Pendiente de pago</span>
           </div>
         </div>
 
-        <div style={{ ...TARJETA, textAlign: 'left', padding: '20px', marginBottom: '24px', border: '1px solid rgba(168, 85, 247, 0.35)' }}>
+        <div style={{ ...TARJETA, textAlign: 'left', padding: '20px', marginBottom: '24px', border: '1px solid var(--acento-borde)' }}>
           <h3 style={{ margin: '0 0 12px 0', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <CreditCard size={18} /> Paga por Bre-B
           </h3>
@@ -150,9 +150,9 @@ function PedidoCreado({ pedido }) {
                   gap: '4px',
                   padding: '6px 10px',
                   borderRadius: '8px',
-                  border: '1px solid var(--borde, rgba(255, 255, 255, 0.2))',
+                  border: '1px solid var(--borde)',
                   background: 'transparent',
-                  color: 'var(--texto, #fff)',
+                  color: 'var(--texto)',
                   cursor: 'pointer',
                   fontSize: '12px',
                 }}
@@ -182,7 +182,7 @@ function PedidoCreado({ pedido }) {
             target='_blank'
             rel='noreferrer'
             className='auth-boton'
-            style={{ ...BOTON, background: '#25D366', color: '#000', fontWeight: 800, fontSize: '15px', padding: '14px 24px' }}
+            style={{ ...BOTON, background: 'var(--ok-solido)', color: 'var(--sobre-solido)', fontWeight: 800, fontSize: '15px', padding: '14px 24px' }}
           >
             <MessageCircle size={20} />
             <span>Enviar comprobante por WhatsApp</span>
@@ -194,9 +194,9 @@ function PedidoCreado({ pedido }) {
               ...BOTON,
               gap: '8px',
               background: 'transparent',
-              border: '1px solid var(--borde, rgba(255, 255, 255, 0.2))',
+              border: '1px solid var(--borde)',
               padding: '12px 20px',
-              color: 'var(--texto, #fff)',
+              color: 'var(--texto)',
             }}
           >
             <ShoppingBag size={18} />
@@ -312,7 +312,7 @@ export default function Checkout() {
               <button type='button' onClick={() => setMetodoEntrega('tienda')} style={opcionEntrega(metodoEntrega === 'tienda')}>
                 <Store size={20} />
                 <span>Recoger en Tienda</span>
-                <small style={{ color: '#4ade80', fontSize: '11px' }}>Gratis (Cali)</small>
+                <small style={{ color: 'var(--ok)', fontSize: '11px' }}>Gratis (Cali)</small>
               </button>
               <button type='button' onClick={() => setMetodoEntrega('envio')} style={opcionEntrega(metodoEntrega === 'envio')}>
                 <Truck size={20} />
@@ -322,7 +322,7 @@ export default function Checkout() {
             </div>
 
             {metodoEntrega === 'tienda' && (
-              <div style={{ background: 'rgba(168, 85, 247, 0.08)', border: '1px solid rgba(168, 85, 247, 0.2)', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', fontSize: '13px', lineHeight: 1.5 }}>
+              <div style={{ background: 'var(--acento-fondo)', border: '1px solid var(--acento-borde)', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', fontSize: '13px', lineHeight: 1.5 }}>
                 📍 <strong>Sede Capsule Corp Gaming:</strong> {SEDE}, Colombia. Puedes recoger tus cartas en el horario del local o durante los torneos semanales.
               </div>
             )}
@@ -363,12 +363,12 @@ export default function Checkout() {
               <CreditCard size={18} /> Modalidad de Pago
             </h3>
 
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: BORDE, borderRadius: '10px', padding: '14px', fontSize: '13px', lineHeight: 1.5 }}>
+            <div style={{ background: 'var(--t03)', border: BORDE, borderRadius: '10px', padding: '14px', fontSize: '13px', lineHeight: 1.5 }}>
               💳 <strong>Transferencia Bre-B</strong> desde cualquier banco o billetera, o <strong>efectivo al recoger</strong> en la tienda. Al confirmar el pedido te mostraremos la llave y el titular, y reservamos tus cartas mientras envías el comprobante.
             </div>
 
             {error && (
-              <div style={{ marginTop: '16px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#f87171', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ marginTop: '16px', padding: '10px 14px', borderRadius: '8px', background: 'var(--mal-fondo)', border: '1px solid var(--mal-borde)', color: 'var(--mal)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertCircle size={16} />
                 <span>{error}</span>
               </div>
@@ -411,11 +411,11 @@ export default function Checkout() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '360px', overflowY: 'auto', paddingRight: '4px', marginBottom: '16px' }}>
               {items.map((i) => (
-                <div key={`${i.tipo}-${i.item_id}`} style={{ display: 'flex', alignItems: 'center', gap: '12px', borderBottom: '1px solid rgba(255, 255, 255, 0.06)', paddingBottom: '10px' }}>
+                <div key={`${i.tipo}-${i.item_id}`} style={{ display: 'flex', alignItems: 'center', gap: '12px', borderBottom: '1px solid var(--borde)', paddingBottom: '10px' }}>
                   {i.imagen ? (
                     <img src={i.imagen} alt={i.nombre} style={{ width: '42px', height: '58px', objectFit: 'cover', borderRadius: '6px' }} />
                   ) : (
-                    <div style={{ width: '42px', height: '58px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '6px' }} />
+                    <div style={{ width: '42px', height: '58px', background: 'var(--t05)', borderRadius: '6px' }} />
                   )}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ margin: '0 0 4px 0', fontSize: '13px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={i.nombre}>
@@ -430,20 +430,20 @@ export default function Checkout() {
               ))}
             </div>
 
-            <div style={{ borderTop: '1px solid var(--borde, rgba(255, 255, 255, 0.1))', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ borderTop: '1px solid var(--borde)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', color: SUAVE }}>
                 <span>Subtotal</span>
                 <span>{cop(subtotal)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', color: SUAVE }}>
                 <span>Entrega</span>
-                <span style={{ color: metodoEntrega === 'tienda' ? '#4ade80' : 'inherit' }}>
+                <span style={{ color: metodoEntrega === 'tienda' ? 'var(--ok)' : 'inherit' }}>
                   {metodoEntrega === 'tienda' ? 'Gratis en Tienda' : 'Por coordinar'}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800, color: 'var(--texto, #fff)', marginTop: '6px', paddingTop: '8px', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800, color: 'var(--texto)', marginTop: '6px', paddingTop: '8px', borderTop: '1px solid var(--borde)' }}>
                 <span>Total Estimado</span>
-                <span style={{ color: 'var(--acento, #a855f7)' }}>{cop(subtotal)}</span>
+                <span style={{ color: 'var(--enlace)' }}>{cop(subtotal)}</span>
               </div>
             </div>
           </aside>

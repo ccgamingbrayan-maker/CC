@@ -488,7 +488,7 @@ function MisTorneos({ user }) {
   if (torneos.length === 0) {
     return (
       <div className="perfil-panel perfil-vacio">
-        <Trophy size={44} style={{ color: "var(--dorado, #f59e0b)", marginBottom: 14 }} />
+        <Trophy size={44} style={{ color: "var(--aviso)", marginBottom: 14 }} />
         <h3 style={{ fontSize: "18px", fontWeight: "700", marginBottom: "8px" }}>
           Aún no tienes torneos registrados
         </h3>
