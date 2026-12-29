@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Cargando from "../components/Cargando.jsx";
 import {
@@ -153,8 +153,16 @@ export default function Torneos() {
   const [catNotas, setCatNotas] = useState("");
   const [catDivisible, setCatDivisible] = useState(false);
   const [catPartes, setCatPartes] = useState("2");
+  const [catEdicionId, setCatEdicionId] = useState(null);
   const [mostrarFormNuevoCat, setMostrarFormNuevoCat] = useState(false);
   const [guardandoCatItem, setGuardandoCatItem] = useState(false);
+  const catFormRef = useRef(null);
+
+  useEffect(() => {
+    if (catEdicionId) {
+      catFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [catEdicionId]);
 
   // Selector y Vinculación desde Catálogo a Torneo
   const [premioCatSeleccionadoId, setPremioCatSeleccionadoId] = useState("");
@@ -719,6 +727,34 @@ export default function Torneos() {
     reader.readAsDataURL(file);
   }
 
+  function limpiarFormularioCat() {
+    setCatEdicionId(null);
+    setCatNombre("");
+    setCatJuego("One Piece TCG");
+    setCatCategoria("Sobres");
+    setCatStock("12");
+    setCatValorCop("");
+    setCatImagen("");
+    setCatNotas("");
+    setCatDivisible(false);
+    setCatPartes("2");
+    setMostrarFormNuevoCat(false);
+  }
+
+  function handleEditarItemCatalogo(item) {
+    setCatEdicionId(item.id);
+    setCatNombre(item.nombre || "");
+    setCatJuego(item.juego || "One Piece TCG");
+    setCatCategoria(item.categoria || "Sobres");
+    setCatStock(String(item.stock ?? 0));
+    setCatValorCop(Number(item.valorCop) > 0 ? String(item.valorCop) : "");
+    setCatImagen(item.imagen || "");
+    setCatNotas(item.notas || "");
+    setCatDivisible(item.divisible === true);
+    setCatPartes(String(item.partes ?? 2));
+    setMostrarFormNuevoCat(true);
+  }
+
   async function handleGuardarItemCatalogo(e) {
     e.preventDefault();
     if (!catNombre.trim()) return;
@@ -729,6 +765,7 @@ export default function Torneos() {
     }
     setGuardandoCatItem(true);
     const item = {
+      ...(catEdicionId ? { id: catEdicionId } : {}),
       nombre: catNombre.trim(),
       juego: catJuego,
       categoria: catCategoria,
@@ -739,18 +776,16 @@ export default function Torneos() {
       divisible: catDivisible,
       partes: catDivisible ? partes : null,
     };
-    await guardarProductoCatalogo(item);
-    const actualizado = await listarCatalogoPremios();
-    setCatalogoPremios(actualizado);
-    setCatNombre("");
-    setCatStock("12");
-    setCatValorCop("");
-    setCatImagen("");
-    setCatNotas("");
-    setCatDivisible(false);
-    setCatPartes("2");
-    setMostrarFormNuevoCat(false);
-    setGuardandoCatItem(false);
+    try {
+      await guardarProductoCatalogo(item);
+      const actualizado = await listarCatalogoPremios();
+      setCatalogoPremios(actualizado);
+      limpiarFormularioCat();
+    } catch (error) {
+      window.alert(error?.message || "No se pudo guardar el producto del catálogo.");
+    } finally {
+      setGuardandoCatItem(false);
+    }
   }
 
   async function handleEliminarItemCatalogo(id) {
@@ -2986,7 +3021,13 @@ export default function Torneos() {
                   <button
                     type="button"
                     className="btn-toggle-nuevo-prod"
-                    onClick={() => setMostrarFormNuevoCat(!mostrarFormNuevoCat)}
+                    onClick={() => {
+                      if (catEdicionId) {
+                        limpiarFormularioCat();
+                      } else {
+                        setMostrarFormNuevoCat(!mostrarFormNuevoCat);
+                      }
+                    }}
                   >
                     <Plus size={15} />
                     <span>{mostrarFormNuevoCat ? "Cerrar Formulario" : "Nuevo Producto"}</span>
@@ -2996,8 +3037,14 @@ export default function Torneos() {
 
               {/* Formulario para registrar nuevo producto en el catálogo */}
               {mostrarFormNuevoCat && (
-                <form onSubmit={handleGuardarItemCatalogo} className="cat-new-item-form">
-                  <h5 className="cat-form-title">Registrar Producto en el Catálogo</h5>
+                <form
+                  ref={catFormRef}
+                  onSubmit={handleGuardarItemCatalogo}
+                  className="cat-new-item-form"
+                >
+                  <h5 className="cat-form-title">
+                    {catEdicionId ? "Editar producto del catálogo" : "Registrar Producto en el Catálogo"}
+                  </h5>
                   <div className="cat-form-grid">
                     <div className="cat-photo-col">
                       <label className="cat-photo-dropzone">
@@ -3134,9 +3181,25 @@ export default function Torneos() {
                           className="btn-guardar-cat-item"
                           disabled={guardandoCatItem || !catNombre.trim()}
                         >
-                          <Plus size={15} />
-                          <span>{guardandoCatItem ? "Guardando…" : "Guardar en Catálogo"}</span>
+                          {catEdicionId ? <Check size={15} /> : <Plus size={15} />}
+                          <span>
+                            {guardandoCatItem
+                              ? "Guardando…"
+                              : catEdicionId
+                                ? "Guardar cambios"
+                                : "Guardar en Catálogo"}
+                          </span>
                         </button>
+                        {catEdicionId && (
+                          <button
+                            type="button"
+                            className="btn-cancel"
+                            onClick={limpiarFormularioCat}
+                            disabled={guardandoCatItem}
+                          >
+                            Cancelar edición
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -3213,6 +3276,16 @@ export default function Torneos() {
                             <Plus size={13} />
                           </button>
                         </div>
+
+                        <button
+                          type="button"
+                          className="btn-edit-cat-item"
+                          onClick={() => handleEditarItemCatalogo(item)}
+                          title="Editar producto"
+                          aria-label={`Editar ${item.nombre}`}
+                        >
+                          <Edit2 size={13} />
+                        </button>
 
                         <button
                           type="button"

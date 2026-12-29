@@ -13405,7 +13405,7 @@ img {
 .cat-photo-preview-wrap img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .btn-remove-cat-photo {
@@ -13562,7 +13562,8 @@ img {
 .cat-card-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 3px;
 }
 
 .cat-card-badge-juego {
@@ -13663,6 +13664,7 @@ img {
   color: #DC2626;
 }
 
+.btn-edit-cat-item,
 .btn-del-cat-item {
   background: transparent;
   border: none;
@@ -13671,6 +13673,11 @@ img {
   padding: 4px;
   border-radius: 4px;
   transition: all 0.15s ease;
+}
+
+.btn-edit-cat-item:hover {
+  color: var(--acento, #5B3FD1);
+  background: var(--t08, #E8E2D8);
 }
 
 .btn-del-cat-item:hover {
