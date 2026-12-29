@@ -9472,8 +9472,8 @@ img {
 
 .torneo-table th.col-prize-heading,
 .torneo-table td.col-prize {
-  width: 420px;
-  min-width: 420px;
+  width: 340px;
+  min-width: 320px;
 }
 
 .torneo-table th {
@@ -9866,42 +9866,6 @@ img {
   font-size: 11px;
   color: var(--texto-suave);
   opacity: 0.8;
-}
-
-.select-puesto-inline {
-  background: var(--nav);
-  border: 1px solid var(--borde);
-  color: var(--texto);
-  font-size: 11.5px;
-  font-weight: 700;
-  border-radius: 6px;
-  padding: 4px 8px;
-  cursor: pointer;
-  outline: none;
-}
-
-.select-puesto-inline.p-oro {
-  border-color: var(--borde);
-  background: var(--t12);
-  color: var(--texto);
-}
-
-.select-puesto-inline.p-plata {
-  border-color: var(--borde);
-  background: var(--t08);
-  color: var(--texto);
-}
-
-.select-puesto-inline.p-bronce {
-  border-color: var(--borde);
-  background: var(--t06);
-  color: var(--texto);
-}
-
-.select-puesto-inline.p-top4 {
-  border-color: var(--borde);
-  background: var(--t04);
-  color: var(--texto);
 }
 
 .prize-won-chip {
@@ -14016,7 +13980,7 @@ img {
 
 .torneo-table {
   width: 100%;
-  min-width: 1180px;
+  min-width: 1000px;
   border-collapse: collapse;
   text-align: left;
   font-size: 12.5px;
@@ -14038,15 +14002,6 @@ img {
   padding: 10px 12px;
   border-bottom: 1px solid var(--borde, #E8E2D8);
   vertical-align: middle;
-}
-
-.torneo-table th.col-puesto-heading,
-.torneo-table td.col-puesto {
-  width: 72px;
-  min-width: 72px;
-  text-align: center;
-  padding-right: 4px;
-  padding-left: 4px;
 }
 
 .torneo-table tbody tr:hover {
@@ -14133,61 +14088,6 @@ img {
 
 .player-wpp-btn:hover {
   transform: scale(1.15);
-}
-
-.deck-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--bg, #F8F7F4);
-  border: 1px solid var(--borde, #E8E2D8);
-  font-size: 11.5px;
-  color: var(--texto, #1E1E24);
-  max-width: 140px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Selector rápido de puesto inline */
-.select-puesto-inline {
-  width: 64px;
-  min-width: 64px;
-  padding: 4px 2px;
-  border-radius: 6px;
-  border: 1px solid var(--borde, #DAD3C6);
-  background: var(--bg, #F8F7F4);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--texto, #1E1E24);
-  outline: none;
-  cursor: pointer;
-  text-align: center;
-}
-
-.select-puesto-inline.p-oro {
-  background: #FEF08A;
-  color: #854D0E;
-  border-color: #FDE047;
-}
-
-.select-puesto-inline.p-plata {
-  background: #E2E8F0;
-  color: #334155;
-  border-color: #CBD5E1;
-}
-
-.select-puesto-inline.p-bronce {
-  background: #FED7AA;
-  color: #9A3412;
-  border-color: #FDBA74;
-}
-
-.select-puesto-inline.p-top4 {
-  background: #F3E8FF;
-  color: #6B21A8;
-  border-color: #E9D5FF;
 }
 
 /* Botones interactivos de alternar estado de pago */
@@ -14320,7 +14220,7 @@ img {
 }
 
 .prize-list-item > span {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -14360,7 +14260,6 @@ img {
   border-radius: 4px;
   display: flex;
   align-items: center;
-  margin-left: auto;
 }
 
 .btn-edit-prize-btn:hover {

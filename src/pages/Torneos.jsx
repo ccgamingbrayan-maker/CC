@@ -623,23 +623,6 @@ export default function Torneos() {
     }
   }
 
-  async function handleCambiarPuesto(p, nuevoPuesto) {
-    if (!torneoDetalle) return;
-    const actualizado = await guardarParticipante(torneoDetalle.id, {
-      ...p,
-      puesto: nuevoPuesto,
-    });
-    if (actualizado) {
-      if (actualizado.productosPremios && actualizado.productosPremios.length > 0) {
-        const conPremios = await asignarProductosPremiosTorneo(actualizado.id);
-        setTorneoDetalle(conPremios || actualizado);
-      } else {
-        setTorneoDetalle(actualizado);
-      }
-      await cargarDatos();
-    }
-  }
-
   async function handleGuardarPremioManual(p, nuevoPremio) {
     if (!torneoDetalle) return;
     const actualizado = await guardarParticipante(torneoDetalle.id, {
@@ -1743,9 +1726,7 @@ export default function Torneos() {
                           <tr>
                             <th style={{ width: "50px", textAlign: "center" }}>Pos</th>
                             <th>Jugador / Bandai ID</th>
-                            <th className="col-puesto-heading">Puesto</th>
                             <th style={{ width: "110px", textAlign: "center" }}>🪙 CC Coins</th>
-                            <th>Mazo</th>
                             <th className="col-prize-heading">Premio Ganado</th>
                             <th style={{ width: "95px" }}>Pagado</th>
                             <th style={{ width: "85px" }}>Deuda</th>
@@ -1811,24 +1792,6 @@ export default function Torneos() {
                                   </div>
                                 </td>
 
-                                {/* SELECTOR RÁPIDO DE PUESTO */}
-                                <td className="col-puesto">
-                                  <select
-                                    className={`select-puesto-inline ${es1 ? "p-oro" : es2 ? "p-plata" : es3 ? "p-bronce" : es4 ? "p-top4" : ""}`}
-                                    value={pVal}
-                                    aria-label={`Puesto de ${p.nombre}`}
-                                    onChange={(e) => handleCambiarPuesto(p, e.target.value)}
-                                  >
-                                    <option value="Participante">—</option>
-                                    <option value="1">1</option>
-                                    <option value="2">2</option>
-                                    <option value="3">3</option>
-                                    <option value="4">4</option>
-                                    <option value="Top 8">T8</option>
-                                    <option value="Top 16">T16</option>
-                                  </select>
-                                </td>
-
                                 {/* CC COINS */}
                                 <td className="col-cc-coins" style={{ textAlign: "center" }}>
                                   <div className="cc-coins-cell">
@@ -1837,14 +1800,6 @@ export default function Torneos() {
                                     </span>
                                     <small className="coin-fiat-eq">${(playerCoins * 2000).toLocaleString("es-CO")}</small>
                                   </div>
-                                </td>
-
-                                <td className="col-deck">
-                                  {p.deck ? (
-                                    <span className="deck-pill" title={p.deck}>{p.deck}</span>
-                                  ) : (
-                                    <span className="text-muted">—</span>
-                                  )}
                                 </td>
 
                                 {/* PREMIO GANADO CON EDICIÓN INLINE */}
