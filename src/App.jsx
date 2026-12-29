@@ -52,8 +52,8 @@ export default function App() {
           <Route path='/' element={<Home />} />
           <Route path='/catalogo/:juegoId' element={<Catalogo onAgregar={agregar} />} />
           <Route path='/accesorios' element={<Accesorios onAgregar={agregar} />} />
-          <Route path='/accesorio/:accesorioId' element={<DetalleAccesorio onAgregar={agregar} />} />
-          <Route path='/carta/:cartaId' element={<DetalleCarta onAgregar={agregar} />} />
+          <Route path='/accesorio/:accesorioId' element={<DetalleAccesorio />} />
+          <Route path='/carta/:cartaId' element={<DetalleCarta />} />
           <Route path='/carrito' element={<Carrito />} />
           <Route path='/checkout' element={<Checkout />} />
           <Route path='/torneos' element={<RutaTorneosGuard />} />

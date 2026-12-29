@@ -9,6 +9,7 @@ function existencias(n) {
 
 export default function TarjetaProducto({ producto: p, onAgregar }) {
   const ruta = `/${p.tipo}/${p.id}`;
+  const enVenta = p.precio != null;
 
   return (
     <li className={`cat-tarjeta ${p.agotado ? "cat-agotada" : ""}`}>
@@ -20,10 +21,10 @@ export default function TarjetaProducto({ producto: p, onAgregar }) {
         {p.detalles.map((d) => <p key={d}>{d}</p>)}
       </div>
       <div className="cat-valor">
-        <p className="cat-precio">{p.precio == null ? "Sin precio" : `$${Number(p.precio).toLocaleString("es-CO")}`}</p>
-        {!p.agotado && <p className={p.stock <= 3 ? "cat-pocas" : "cat-hay"}>{existencias(p.stock)}</p>}
+        {enVenta ? <p className="cat-precio">${Number(p.precio).toLocaleString("es-CO")}</p> : <p>No está a la venta</p>}
+        {enVenta && !p.agotado && <p className={p.stock <= 3 ? "cat-pocas" : "cat-hay"}>{existencias(p.stock)}</p>}
       </div>
-      <Boton
+      {enVenta && <Boton
         className="cat-agregar"
         disabled={p.agotado}
         aria-label={p.agotado ? `${p.nombre}, agotado` : `Agregar al carrito: ${p.nombre}`}
@@ -31,7 +32,7 @@ export default function TarjetaProducto({ producto: p, onAgregar }) {
       >
         {!p.agotado && <ShoppingCart size={18} aria-hidden="true" />}
         <span>{p.agotado ? "Agotado" : "Agregar al carrito"}</span>
-      </Boton>
+      </Boton>}
     </li>
   );
 }

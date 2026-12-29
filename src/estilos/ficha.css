@@ -1,0 +1,388 @@
+/* Página de una carta o un accesorio */
+.ficha {
+  min-height: 100%;
+  padding-bottom: var(--esp-7);
+  background: var(--fondo-panel);
+}
+
+.ficha-ancho {
+  max-width: var(--ancho-max);
+  margin: 0 auto;
+  padding: 18px var(--esp-5) 0;
+}
+
+.ficha-migas,
+.ficha-migas span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ficha-migas span {
+  flex: none;
+}
+
+.ficha-migas {
+  color: var(--texto-suave);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.ficha-migas svg {
+  flex: none;
+}
+
+.ficha-migas a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ficha-migas a:hover {
+  color: var(--texto);
+}
+
+.ficha-migas [aria-current] {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--texto);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.ficha-titulo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin: 14px 0 20px;
+}
+
+.ficha h1 {
+  font-size: var(--txt-5);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.ficha-titulo p {
+  margin-top: 2px;
+  color: var(--texto-suave);
+}
+
+.ficha-titulo .ui-boton {
+  flex: none;
+}
+
+/* Imagen, detalles y compra. En el código la compra va antes, para el orden en celular. */
+.ficha-columnas {
+  display: grid;
+  grid-template-areas: "foto detalles lado";
+  grid-template-columns: 1.25fr 1fr 1fr;
+  align-items: start;
+  gap: 28px;
+}
+
+.ficha-foto {
+  display: grid;
+  grid-area: foto;
+  min-height: 300px;
+  padding: 20px;
+  place-items: center;
+  border-radius: var(--radio);
+  background: var(--img-fondo);
+  color: var(--texto-suave);
+}
+
+.ficha-foto img {
+  max-width: 100%;
+  height: 460px;
+  border-radius: var(--radio-carta);
+  object-fit: contain;
+}
+
+.ficha-detalles {
+  display: flex;
+  grid-area: detalles;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-5);
+}
+
+.ficha-detalles > section {
+  width: 100%;
+}
+
+.ficha-detalles h2 {
+  margin-bottom: var(--esp-2);
+  font-size: var(--txt-3);
+  font-weight: 700;
+}
+
+.ficha-detalles dl > div {
+  margin-bottom: var(--esp-2);
+  font-size: 16px;
+}
+
+.ficha-detalles :is(dt, dd) {
+  display: inline;
+}
+
+.ficha-detalles dt {
+  font-weight: 700;
+}
+
+.ficha-descripcion {
+  max-width: 65ch;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.ficha-tiendas ul {
+  list-style: none;
+}
+
+.ficha-tiendas a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  min-height: var(--alto-control);
+  border-bottom: 1px solid var(--borde);
+}
+
+.ficha-tiendas a[href]:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ficha-tiendas span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Cuadro de compra */
+.ficha-lado {
+  display: flex;
+  grid-area: lado;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ficha-compra {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.ficha-entrega {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  min-height: 42px;
+  padding: 6px var(--esp-3);
+  border-radius: 7px 7px 0 0;
+  background: var(--tono);
+  font-weight: 600;
+}
+
+.ficha-caja {
+  padding: 18px;
+}
+
+.ficha-nota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 5px;
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.ficha-nota a {
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ficha-precio {
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.ficha-precio span {
+  color: var(--texto-suave);
+  font-size: var(--txt-2);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.ficha-hay,
+.ficha-pocas {
+  color: var(--ok);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ficha-pocas {
+  color: var(--mal);
+}
+
+.ficha-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: var(--esp-4) 0 var(--esp-3);
+}
+
+.ficha-cantidad {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+}
+
+.ficha-cantidad button {
+  display: grid;
+  width: 42px;
+  height: 100%;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.ficha-cantidad button:hover:not(:disabled) {
+  background: var(--tono);
+}
+
+.ficha-cantidad button:disabled {
+  color: var(--texto-suave);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ficha-cantidad output {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ficha-agregar {
+  position: relative;
+  flex: 1;
+  min-width: 170px;
+}
+
+.ficha-agregar .ui-boton {
+  min-height: 46px;
+}
+
+.ficha-sumados {
+  position: absolute;
+  top: -6px;
+  right: 14px;
+  color: var(--ok);
+  font-size: var(--txt-3);
+  font-weight: 800;
+  pointer-events: none;
+  animation: ficha-suma 0.8s ease-out forwards;
+}
+
+@keyframes ficha-suma {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+}
+
+.ficha-corazon {
+  color: var(--mal);
+}
+
+.ficha-no-venta {
+  padding: 18px;
+  border-radius: var(--radio);
+  background: var(--tono);
+}
+
+.ficha-vacia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-3);
+  padding-top: var(--esp-7);
+  text-align: center;
+}
+
+.ficha-miniatura {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.ficha-miniatura img {
+  width: 64px;
+  border-radius: var(--radio-carta);
+}
+
+@media (max-width: 1020px) {
+  .ficha-columnas {
+    grid-template-areas:
+      "foto lado"
+      "foto detalles";
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .ficha-ancho {
+    padding: 14px var(--esp-4) 0;
+  }
+
+  .ficha h1 {
+    font-size: 25px;
+  }
+
+  .ficha-titulo {
+    flex-direction: column;
+    gap: var(--esp-3);
+    margin: 10px 0 14px;
+  }
+
+  .ficha-columnas {
+    grid-template-areas: "foto" "lado" "detalles";
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .ficha-foto {
+    min-height: 200px;
+    padding: 14px;
+  }
+
+  .ficha-foto img {
+    height: 290px;
+  }
+}

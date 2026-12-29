@@ -4,36 +4,26 @@ export default function BuyThisCard({ compra }) {
   if (!compra) return null;
 
   const tiendas = [
-    { nombre: "TCGplayer",   moneda: "USD", ...compra.tcgplayer },
-    { nombre: "Cardmarket",  moneda: "EUR", ...compra.cardmarket },
+    { nombre: "TCGplayer", moneda: "USD", ...compra.tcgplayer },
+    { nombre: "Cardmarket", moneda: "EUR", ...compra.cardmarket },
     { nombre: "Cardhoarder", moneda: "TIX", ...compra.cardhoarder },
-  ];
+  ].filter((t) => t.precio != null && t.precio !== "");
 
-  const disponibles = tiendas.filter((t) => t.precio != null && t.precio !== "");
-  if (disponibles.length === 0) return null;
+  if (tiendas.length === 0) return null;
 
   return (
-    <div className="buy-card">
-      <h4>Compra esta carta en</h4>
-      <div className="buy-lista">
-        {disponibles.map((t) => (
-          <a
-            key={t.nombre}
-            className="buy-row"
-            href={t.url ?? undefined}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <span className="buy-tienda">{t.nombre}</span>
-            <span className="buy-precio">
-              {Number(t.precio).toFixed(2)} {t.moneda}
-              <ExternalLink size={14} />
-            </span>
-          </a>
+    <section className="ficha-tiendas">
+      <h2>Compra esta carta en</h2>
+      <ul>
+        {tiendas.map((t) => (
+          <li key={t.nombre}>
+            <a href={t.url ?? undefined} target="_blank" rel="noreferrer">
+              {t.nombre}
+              <span>{Number(t.precio).toFixed(2)} {t.moneda}{t.url && <ExternalLink size={16} aria-hidden="true" />}</span>
+            </a>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }
-
-

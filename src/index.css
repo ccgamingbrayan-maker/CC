@@ -405,79 +405,6 @@ img {
    caja más panorámica para que la imagen no quede gigante ni con bandas. */
 
 /* ---------- Detalle de carta ---------- */
-.detalle-carta {
-  display: flex;
-  gap: 40px;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  padding: 32px 20px;
-  background: var(--t03);
-  border: 1px solid var(--t08);
-  border-radius: var(--radio);
-  box-shadow: var(--sombra-3);
-}
-
-.detalle-carta>img {
-  width: 320px;
-  max-width: 100%;
-  border-radius: var(--radio);
-  background: var(--img-fondo);
-  box-shadow: var(--sombra-3);
-}
-
-.detalle-info {
-  flex: 1;
-  min-width: 260px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.detalle-info h2 {
-  font-size: 32px;
-  margin: 0;
-}
-
-.detalle-precio {
-  font-size: 28px;
-  font-weight: 800;
-  margin: 8px 0;
-  color: var(--enlace);
-}
-
-.detalle-stock {
-  display: inline-block;
-  width: fit-content;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--t06);
-  border: 1px solid var(--t10);
-  font-size: 13px;
-}
-
-.detalle-info p {
-  color: var(--texto-suave);
-  margin: 0;
-}
-
-.detalle-info button {
-  background: var(--acento);
-  color: var(--sobre-acento);
-  border: none;
-  border-radius: 999px;
-  padding: 14px 22px;
-  cursor: pointer;
-  font-size: 15px;
-  margin: 12px 0;
-  width: fit-content;
-  transition: filter 0.2s ease, transform 0.2s ease;
-}
-
-.detalle-info button:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-  box-shadow: 0 10px 22px var(--t20);
-}
 
 /* ---------- Loader / spinner de carga ---------- */
 .cargando {
@@ -513,40 +440,6 @@ img {
 }
 
 /* ---------- Wishlist en detalle de carta ---------- */
-.detalle-acciones {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.detalle-info .wishlist-btn {
-  width: 52px;
-  height: 52px;
-  padding: 0;
-  margin: 12px 0;
-  border-radius: 50%;
-  border: 1px solid var(--t14);
-  background: var(--t05);
-  color: var(--texto-suave);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
-}
-
-.detalle-info .wishlist-btn:hover {
-  border-color: var(--mal);
-  color: var(--mal);
-  filter: none;
-  transform: none;
-  box-shadow: none;
-}
-
-.detalle-info .wishlist-btn.activo {
-  background: var(--mal-fondo);
-  border-color: var(--mal);
-  color: var(--mal);
-}
 
 .wishlist-conteo {
   display: inline-flex;
@@ -565,26 +458,6 @@ img {
 }
 
 /* "+1" flotante al agregar al carrito */
-.btn-pop-wrap {
-  position: relative;
-  display: inline-flex;
-}
-
-.mas-uno {
-  position: absolute;
-  top: -8px;
-  right: -6px;
-  background: var(--acento);
-  color: var(--sobre-acento);
-  font-weight: 700;
-  font-size: 13px;
-  line-height: 1;
-  padding: 3px 9px;
-  border-radius: 999px;
-  pointer-events: none;
-  box-shadow: var(--sombra-2);
-  animation: masUno 0.8s ease-out forwards;
-}
 
 @keyframes masUno {
   0% {
@@ -1098,63 +971,6 @@ img {
 }
 
 /* ---------- Compra externa (marketplaces) ---------- */
-.buy-card {
-  margin-top: 10px;
-  border: 1px solid var(--t10);
-  border-radius: var(--radio);
-  background: var(--t04);
-  padding: 16px 18px;
-}
-
-.buy-card h4 {
-  margin: 0 0 6px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--texto-suave);
-}
-
-.buy-lista {
-  display: flex;
-  flex-direction: column;
-}
-
-.buy-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 11px 6px;
-  text-decoration: none;
-  color: var(--texto);
-  font-size: 14px;
-  border-bottom: 1px solid var(--t07);
-  transition: background 0.15s;
-}
-
-.buy-row:last-child {
-  border-bottom: none;
-}
-
-.buy-row:hover {
-  background: var(--t04);
-}
-
-.buy-tienda {
-  font-weight: 600;
-}
-
-.buy-precio {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  color: var(--enlace);
-}
-
-.buy-precio svg {
-  color: var(--texto-suave);
-}
 
 
 
@@ -2848,49 +2664,6 @@ img {
 }
 
 /* ---------- Detalle de accesorio ---------- */
-.detalle-specs {
-  list-style: none;
-  padding: 0;
-  margin: 4px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.detalle-specs li {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--t08);
-  font-size: 14px;
-}
-
-.detalle-specs li span {
-  color: var(--texto-suave);
-}
-
-.detalle-specs li strong {
-  color: var(--texto);
-  text-align: right;
-}
-
-.detalle-desc {
-  line-height: 1.55;
-  color: var(--texto-suave) !important;
-  margin: 8px 0 !important;
-}
-
-.detalle-link {
-  color: var(--enlace);
-  font-size: 14px;
-  text-decoration: none;
-  width: fit-content;
-}
-
-.detalle-link:hover {
-  text-decoration: underline;
-}
 
 /* ---------- Carrusel de relacionados (detalle) ---------- */
 .carrusel-rel {

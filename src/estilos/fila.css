@@ -1,0 +1,122 @@
+/* Fila de productos que se desliza hacia los lados */
+.fila {
+  margin-top: var(--esp-6);
+}
+
+.fila-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin-bottom: 14px;
+}
+
+.fila-cabeza h2 {
+  font-size: var(--txt-4);
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.fila-cabeza > div {
+  display: flex;
+  gap: var(--esp-2);
+}
+
+.fila ul {
+  display: grid;
+  grid-auto-columns: calc((100% - 5 * var(--esp-4)) / 6);
+  grid-auto-flow: column;
+  gap: var(--esp-4);
+  padding-bottom: var(--esp-2);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--borde) transparent;
+}
+
+.fila li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.fila a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+}
+
+.fila a:hover {
+  border-color: var(--borde-campo);
+}
+
+.fila a:hover .fila-nombre {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fila a:focus-visible {
+  outline-offset: -3px;
+}
+
+.fila-foto {
+  display: grid;
+  aspect-ratio: 1 / 1.12;
+  margin-bottom: var(--esp-3);
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radio-1);
+  background: var(--img-fondo);
+  color: var(--texto-suave);
+  font-size: var(--txt-1);
+}
+
+.fila-foto img {
+  max-width: 86%;
+  height: 90%;
+  min-height: 0;
+  border-radius: var(--radio-carta);
+  object-fit: contain;
+}
+
+.fila-nombre {
+  display: -webkit-box;
+  margin-bottom: 6px;
+  overflow: hidden;
+  font-size: var(--txt-2);
+  font-weight: 700;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.fila strong {
+  margin-top: auto;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+
+@media (max-width: 1100px) {
+  .fila ul {
+    grid-auto-columns: calc((100% - 3 * var(--esp-4)) / 4.2);
+  }
+}
+
+@media (max-width: 700px) {
+  .fila ul {
+    grid-auto-columns: 44%;
+    gap: var(--esp-3);
+  }
+
+  .fila a {
+    padding: 10px;
+  }
+}

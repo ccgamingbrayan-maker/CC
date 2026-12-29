@@ -445,3 +445,39 @@ textarea::placeholder {
   padding: var(--esp-3) var(--esp-4);
   border-top: 1px solid var(--borde);
 }
+
+.ui-cajon-derecha {
+  width: min(460px, 100vw);
+  margin-left: auto;
+  animation-name: cajon-entra-derecha;
+}
+
+@keyframes cajon-entra-derecha {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* Formularios dentro de un panel o ventana */
+.ui-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  padding: var(--esp-4);
+}
+
+.ui-dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: var(--esp-3);
+}
+
+.ui-mensaje-mal {
+  padding: 10px 14px;
+  border-radius: var(--radio);
+  background: var(--mal-fondo);
+  color: var(--mal);
+  font-size: var(--txt-2);
+  font-weight: 600;
+}

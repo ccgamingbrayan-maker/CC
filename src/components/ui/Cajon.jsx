@@ -3,8 +3,8 @@ import { X } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import Boton from "./Boton.jsx";
 
-// Panel que entra desde la izquierda. Como Modal, usa <dialog>: foco, Escape y fondo bloqueado.
-export default function Cajon({ titulo, onCerrar, pie, className, children }) {
+// Panel que entra desde un lado (izquierda o derecha). Como Modal, usa <dialog>: foco, Escape y fondo bloqueado.
+export default function Cajon({ titulo, onCerrar, pie, lado, className, children }) {
   const ref = useRef(null);
   const tituloId = useId();
 
@@ -17,7 +17,7 @@ export default function Cajon({ titulo, onCerrar, pie, className, children }) {
   return (
     <dialog
       ref={ref}
-      className={cn("ui-cajon", className)}
+      className={cn("ui-cajon", lado === "derecha" && "ui-cajon-derecha", className)}
       aria-labelledby={tituloId}
       onCancel={(e) => {
         e.preventDefault();
