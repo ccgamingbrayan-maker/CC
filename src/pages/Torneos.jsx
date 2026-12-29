@@ -1370,18 +1370,6 @@ export default function Torneos() {
               <div className="torneo-modal-header-actions">
                 <button
                   type="button"
-                  className="btn-tm-action primary"
-                  onClick={() => {
-                    setTabGestionTorneo("participantes");
-                    setMostrarFormNuevoJugador(true);
-                  }}
-                  title="Inscribir un nuevo jugador al torneo"
-                >
-                  <Plus size={14} />
-                  <span>+ Inscribir Jugador</span>
-                </button>
-                <button
-                  type="button"
                   className="btn-tm-action secondary"
                   onClick={() => abrirModalImportar(torneoDetalle)}
                   title="Importar resultados oficiales desde la tabla de Bandai TCG+"
@@ -1656,7 +1644,7 @@ export default function Torneos() {
                     <div className="tpa-left">
                       <h4 className="tpa-title">Tabla Oficial de Posiciones ({torneoDetalle.participantes?.length || 0})</h4>
                       <span className="tpa-subtitle">
-                        Cada victoria suma 1 CC Coin al Prize Wall. Marca el pago como Pagado, Abono o Debe; al elegir Abono se solicita el total abonado.
+                        Cada victoria suma 1 CC Coin. Registra aquí los pagos; asigna premios y sincroniza stock en «Premios de Tienda e Inventario».
                       </span>
                     </div>
                     <div className="tpa-actions">
@@ -1668,24 +1656,6 @@ export default function Torneos() {
                         <Plus size={14} />
                         <span>{mostrarFormNuevoJugador ? "Ocultar Formulario" : "Inscribir Jugador"}</span>
                       </button>
-                      <button
-                        type="button"
-                        className="btn-tm-action secondary"
-                        onClick={() => handleRecalcularPremiacionOficial(false)}
-                        title="Calcula la premiación oficial: Sobres al Top según cantidad de jugadores, Winner al 1° y Tournament Packs"
-                      >
-                        <Sparkles size={14} />
-                        <span>Calcular Premiación 100%</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-tm-action primary"
-                        onClick={() => handleRecalcularPremiacionOficial(true)}
-                        title="Aplica la premiación oficial y descuenta automáticamente el stock correspondiente del inventario"
-                      >
-                        <CheckCircle2 size={14} />
-                        <span>Sincronizar y Descontar Stock</span>
-                      </button>
                     </div>
                   </div>
 
@@ -1695,14 +1665,6 @@ export default function Torneos() {
                       <div className="table-empty-notice">
                         <Users size={32} className="text-muted" />
                         <p>Aún no hay jugadores inscritos en este torneo.</p>
-                        <button
-                          type="button"
-                          className="btn-tm-action primary"
-                          onClick={() => setMostrarFormNuevoJugador(true)}
-                        >
-                          <Plus size={14} />
-                          <span>Inscribir el Primer Jugador</span>
-                        </button>
                       </div>
                     ) : (
                       <table className="torneo-table">
@@ -1982,14 +1944,6 @@ export default function Torneos() {
                             <span className="tep-footer-note">
                               Total entregado a jugadores: <strong>${calculoPremios.retornoPremiosTotalCOP.toLocaleString("es-CO")} COP</strong> ({calculoPremios.porcentajeRetorno}% exacto del recaudo).
                             </span>
-                            <button
-                              type="button"
-                              className="btn-open-pw-inline"
-                              onClick={() => setModalPrizeWallAbierto(true)}
-                            >
-                              <Coins size={14} />
-                              <span>Abrir Muro de Premios (Prize Wall)</span>
-                            </button>
                           </div>
                         </div>
 
@@ -2183,24 +2137,32 @@ export default function Torneos() {
                         {/* Botones de acción de sincronización */}
                         <div className="tsip-action-bar">
                           <div className="tsip-left-actions">
-                            <button
-                              type="button"
-                              className="btn-sync-action secondary"
-                              onClick={() => handleRecalcularPremiacionOficial(false)}
-                              title="Calcula y asigna los premios a los participantes sin descontar del inventario"
-                            >
-                              <Sparkles size={14} />
-                              <span>Calcular y Asignar Premios</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-sync-action primary"
-                              onClick={() => handleRecalcularPremiacionOficial(true)}
-                              title="Asigna los premios a los participantes y descuenta automáticamente las unidades del inventario"
-                            >
-                              <CheckCircle2 size={14} />
-                              <span>⚡ Sincronizar y Descontar Inventario</span>
-                            </button>
+                            {torneoDetalle.stockPremiosDescontado ? (
+                              <span className="tsip-recalc-status">
+                                Inventario descontado. Revierte el descuento antes de recalcular.
+                              </span>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn-sync-action secondary"
+                                  onClick={() => handleRecalcularPremiacionOficial(false)}
+                                  title="Asigna los premios sin descontar unidades del inventario"
+                                >
+                                  <Sparkles size={14} />
+                                  <span>Asignar sin descontar stock</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-sync-action primary"
+                                  onClick={() => handleRecalcularPremiacionOficial(true)}
+                                  title="Asigna los premios y descuenta las unidades del inventario"
+                                >
+                                  <CheckCircle2 size={14} />
+                                  <span>Asignar y descontar stock</span>
+                                </button>
+                              </>
+                            )}
                           </div>
 
                           <div className="tsip-right-actions">

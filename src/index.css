@@ -14477,25 +14477,6 @@ img {
   color: var(--texto, #1E1E24);
 }
 
-.btn-open-pw-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: var(--acento, #5B3FD1);
-  color: #FFFFFF;
-  font-weight: 600;
-  font-size: 12.5px;
-  border: none;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-}
-
-.btn-open-pw-inline:hover {
-  opacity: 0.9;
-}
-
 /* Desglose por Posición */
 .torneo-prize-breakdown-card {
   background: var(--nav, #FFFFFF);
@@ -17075,6 +17056,13 @@ img {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.tsip-recalc-status {
+  max-width: 360px;
+  color: var(--texto-suave, #a1a1aa);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .btn-sync-action {
