@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { CheckCircle2, AlertCircle, ArrowRight, ShoppingBag } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext.jsx";
+import Acceso from "../components/Acceso.jsx";
 import Cargando from "../components/Cargando.jsx";
+import Boton from "../components/ui/Boton.jsx";
 
 export default function ConfirmarCuenta() {
   const { user, cargando } = useAuth();
-  const navigate = useNavigate();
   const [errorMensaje, setErrorMensaje] = useState("");
   const [verificando, setVerificando] = useState(true);
 
@@ -37,75 +38,29 @@ export default function ConfirmarCuenta() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (cargando || verificando) {
-    return <Cargando texto="Verificando tu cuenta..." />;
+  if (cargando || verificando) return <Cargando texto="Verificando tu cuenta…" />;
+
+  if (errorMensaje) {
+    return (
+      <Acceso Icono={AlertCircle} tono="mal" titulo="No pudimos verificar tu correo" texto={errorMensaje}>
+        <p>Si ya habías confirmado tu cuenta, entra con tu correo y contraseña.</p>
+        <Boton como={Link} ancho to="/login">Ir a iniciar sesión</Boton>
+        <Boton como={Link} variante="secundario" ancho to="/">Volver a la tienda</Boton>
+      </Acceso>
+    );
   }
 
-  const nombreUsuario =
-    user?.user_metadata?.nombre ||
-    user?.email?.split("@")[0] ||
-    "";
+  const nombre = user?.user_metadata?.nombre || user?.email?.split("@")[0];
 
   return (
-    <section className="auth">
-      <div className="auth-card" style={{ textAlign: "center" }}>
-        {errorMensaje ? (
-          <>
-            <div className="auth-icono" style={{ color: "var(--mal)", background: "var(--mal-fondo)" }}>
-              <AlertCircle size={32} />
-            </div>
-            <h2>No pudimos verificar tu correo</h2>
-            <p className="auth-subtitulo" style={{ marginBottom: "1.5rem" }}>
-              {errorMensaje}
-            </p>
-            <p style={{ fontSize: "14px", color: "var(--texto-suave)", marginBottom: "1.5rem" }}>
-              Si ya habías confirmado tu cuenta anteriormente, puedes ingresar directamente con tu correo y contraseña.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <button
-                type="button"
-                className="auth-boton"
-                onClick={() => navigate("/login")}
-              >
-                Ir a iniciar sesión
-              </button>
-              <Link className="auth-enlace" to="/">
-                Volver a la tienda
-              </Link>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="auth-icono" style={{ color: "var(--ok)", background: "var(--ok-fondo)" }}>
-              <CheckCircle2 size={32} />
-            </div>
-            <h2>¡Correo verificado con éxito!</h2>
-            <p className="auth-subtitulo" style={{ marginBottom: "1.2rem" }}>
-              {nombreUsuario
-                ? `¡Hola ${nombreUsuario}! Tu cuenta ha sido confirmada y activada.`
-                : "Tu cuenta ha sido confirmada y activada correctamente."}
-            </p>
-            <p style={{ fontSize: "14px", color: "var(--texto-suave)", marginBottom: "2rem", lineHeight: "1.5" }}>
-              Ya puedes explorar todas las cartas, accesorios y realizar compras en Capsule Corp.
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <button
-                type="button"
-                className="auth-boton"
-                onClick={() => navigate("/")}
-                style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
-              >
-                <ShoppingBag size={18} />
-                Explorar la tienda
-              </button>
-              <Link className="auth-enlace" to="/perfil" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                Ver mi perfil <ArrowRight size={14} />
-              </Link>
-            </div>
-          </>
-        )}
-      </div>
-    </section>
+    <Acceso
+      Icono={CheckCircle2}
+      tono="ok"
+      titulo="Correo verificado"
+      texto={`${nombre ? `Hola, ${nombre}. ` : ""}Tu cuenta está activa y ya puedes comprar en la tienda.`}
+    >
+      <Boton como={Link} ancho to="/">Explorar la tienda</Boton>
+      <Boton como={Link} variante="secundario" ancho to="/perfil">Ver mi perfil</Boton>
+    </Acceso>
   );
 }

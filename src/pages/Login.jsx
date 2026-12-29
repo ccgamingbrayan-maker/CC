@@ -1,7 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { LogIn, UserPlus, Mail, Lock, User, Phone, Gamepad2 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext.jsx";
+import Acceso from "../components/Acceso.jsx";
+import Boton from "../components/ui/Boton.jsx";
+import Campo from "../components/ui/Campo.jsx";
+import Pestanas from "../components/ui/Pestanas.jsx";
+
+const TITULOS = { login: "Entra a tu cuenta", registro: "Crea tu cuenta", recuperar: "Recupera tu contraseña" };
+const BOTONES = { login: "Entrar", registro: "Crear cuenta", recuperar: "Enviar enlace" };
 
 export default function Login() {
   const {
@@ -73,7 +79,7 @@ export default function Login() {
         return;
       }
       if (!nickname.trim()) {
-        setError("Ingresa tu Nickname de Bandai TCG+ (el mismo que usas en los torneos).");
+        setError("Escribe tu nickname de Bandai TCG+, el mismo que usas en los torneos.");
         return;
       }
       if (password !== confirmar) {
@@ -91,7 +97,7 @@ export default function Login() {
         setError("No se pudo crear la cuenta. " + (error.message ?? ""));
       } else {
         setMensaje(
-          "Cuenta creada con éxito. Si no entras automáticamente, revisa tu correo para confirmarla."
+          "Cuenta creada. Si no entras automáticamente, revisa tu correo para confirmarla."
         );
       }
       return;
@@ -109,165 +115,65 @@ export default function Login() {
   const esRegistro = modo === "registro";
   const esRecuperacion = modo === "recuperar";
 
+  let texto = null;
+  if (esRecuperacion) texto = "Te enviaremos un enlace para crear una contraseña nueva.";
+  else if (redirect) texto = "Entra o crea tu cuenta para completar la compra. Tu carrito no se pierde.";
+  else if (esRegistro) texto = "Con tu cuenta compras y ves tus torneos.";
+
   return (
-    <section className="auth">
-      <div className="auth-card">
-        <div className="auth-icono">
-          {esRegistro ? <UserPlus size={26} /> : <LogIn size={26} />}
-        </div>
-        <h2>
-          {esRegistro
-            ? "Crear cuenta"
-            : esRecuperacion
-              ? "Recuperar contraseña"
-              : "Bienvenido de nuevo"}
-        </h2>
-        <p className="auth-subtitulo">
-          {esRecuperacion
-            ? "Te enviaremos un enlace para crear una contraseña nueva."
-            : redirect
-              ? "Ya casi. Crea tu cuenta o inicia sesión para completar tu compra."
-              : esRegistro
-                ? "Regístrate para comprar cartas, accesorios y participar en torneos oficiales."
-                : "Ingresa con tu cuenta de CapsuleCorp Gaming."}
-        </p>
+    <Acceso titulo={TITULOS[modo]} texto={texto}>
+      {!esRecuperacion && (
+        <Pestanas
+          etiqueta="Entrar o crear cuenta"
+          opciones={[{ id: "login", texto: "Iniciar sesión" }, { id: "registro", texto: "Crear cuenta" }]}
+          activa={modo}
+          onCambiar={cambiarModo}
+        />
+      )}
+
+      <form onSubmit={onSubmit}>
+        {esRegistro && (
+          <>
+            <Campo etiqueta="Nombre completo" autoComplete="name" required value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            <Campo
+              etiqueta="Nickname de Bandai TCG+"
+              ayuda="Escríbelo igual que en Bandai TCG+ para enlazar tus torneos."
+              autoComplete="off"
+              required
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+            />
+            <Campo etiqueta="Teléfono (opcional)" type="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+          </>
+        )}
+
+        <Campo etiqueta="Correo" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
 
         {!esRecuperacion && (
-          <div className="auth-tabs">
-            <button
-              type="button"
-              className={!esRegistro ? "active" : ""}
-              onClick={() => cambiarModo("login")}
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              className={esRegistro ? "active" : ""}
-              onClick={() => cambiarModo("registro")}
-            >
-              Crear cuenta
-            </button>
-          </div>
+          <Campo
+            etiqueta="Contraseña"
+            ayuda={esRegistro ? "Mínimo 6 caracteres" : undefined}
+            type="password"
+            autoComplete={esRegistro ? "new-password" : "current-password"}
+            minLength={6}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         )}
 
-        <form onSubmit={onSubmit} className="auth-form">
-          {esRegistro && (
-            <>
-              <label>
-                <User size={16} />
-                Nombre completo
-                <input
-                  type="text"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej: Juan Pérez"
-                  required
-                />
-              </label>
-
-              <label>
-                <Gamepad2 size={16} />
-                Nickname Bandai TCG+
-                <input
-                  type="text"
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  placeholder="Ej: Mugiwara_Luffy (el mismo de Bandai)"
-                  required
-                />
-                <small className="auth-campo-ayuda">
-                  * Debe ser el mismo Nickname que tienes en Bandai TCG+ para enlazar tus torneos automáticamente.
-                </small>
-              </label>
-
-              <label>
-                <Phone size={16} />
-                Teléfono <span className="auth-opcional">(opcional)</span>
-                <input
-                  type="tel"
-                  value={telefono}
-                  onChange={(e) => setTelefono(e.target.value)}
-                  placeholder="Ej: 300 123 4567"
-                />
-              </label>
-            </>
-          )}
-
-          <label>
-            <Mail size={16} />
-            Correo
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="tucorreo@ejemplo.com"
-              required
-            />
-          </label>
-
-          {!esRecuperacion && (
-            <label>
-              <Lock size={16} />
-              Contraseña
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                minLength={6}
-                required
-              />
-            </label>
-          )}
-
-          {esRegistro && (
-            <label>
-              <Lock size={16} />
-              Confirmar contraseña
-              <input
-                type="password"
-                value={confirmar}
-                onChange={(e) => setConfirmar(e.target.value)}
-                placeholder="Repite tu contraseña"
-                minLength={6}
-                required
-              />
-            </label>
-          )}
-
-          <button type="submit" className="auth-boton" disabled={enviando}>
-            {enviando
-              ? "Un momento…"
-              : esRecuperacion
-                ? "Enviar enlace"
-                : esRegistro
-                  ? "Registrarme"
-                  : "Entrar"}
-          </button>
-        </form>
-
-        {modo === "login" && (
-          <button
-            type="button"
-            className="auth-enlace"
-            onClick={() => cambiarModo("recuperar")}
-          >
-            ¿Olvidaste tu contraseña?
-          </button>
+        {esRegistro && (
+          <Campo etiqueta="Repite la contraseña" type="password" autoComplete="new-password" minLength={6} required value={confirmar} onChange={(e) => setConfirmar(e.target.value)} />
         )}
-        {esRecuperacion && (
-          <button
-            type="button"
-            className="auth-enlace"
-            onClick={() => cambiarModo("login")}
-          >
-            Volver a iniciar sesión
-          </button>
-        )}
-        {error && <p className="auth-mensaje auth-error">{error}</p>}
-        {mensaje && <p className="auth-mensaje auth-exito">{mensaje}</p>}
-      </div>
-    </section>
+
+        {error && <p className="ui-mensaje-mal" role="alert">{error}</p>}
+        {mensaje && <p className="ui-mensaje-ok" role="status">{mensaje}</p>}
+
+        <Boton type="submit" ancho disabled={enviando}>{enviando ? "Un momento…" : BOTONES[modo]}</Boton>
+      </form>
+
+      {modo === "login" && <Boton variante="texto" onClick={() => cambiarModo("recuperar")}>¿Olvidaste tu contraseña?</Boton>}
+      {esRecuperacion && <Boton variante="texto" onClick={() => cambiarModo("login")}>Volver a iniciar sesión</Boton>}
+    </Acceso>
   );
 }

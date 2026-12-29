@@ -1,16 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { KeyRound } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext.jsx";
+import Acceso from "../components/Acceso.jsx";
 import Cargando from "../components/Cargando.jsx";
+import Boton from "../components/ui/Boton.jsx";
+import Campo from "../components/ui/Campo.jsx";
 
 export default function RestablecerClave() {
-  const {
-    cargando,
-    recuperacionPassword,
-    actualizarPassword,
-    finalizarRecuperacionPassword,
-  } = useAuth();
+  const { cargando, recuperacionPassword, actualizarPassword, finalizarRecuperacionPassword } = useAuth();
   const [nueva, setNueva] = useState("");
   const [confirmar, setConfirmar] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -20,16 +18,13 @@ export default function RestablecerClave() {
   async function cambiarPassword(e) {
     e.preventDefault();
     setError("");
-    if (nueva !== confirmar) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
+    if (nueva !== confirmar) return setError("Las contraseñas no coinciden.");
 
     setEnviando(true);
     try {
-      const { error: updateError } = await actualizarPassword(nueva);
-      if (updateError) {
-        setError("No se pudo actualizar la contraseña. " + updateError.message);
+      const { error: fallo } = await actualizarPassword(nueva);
+      if (fallo) {
+        setError("No se pudo actualizar la contraseña. " + fallo.message);
       } else {
         finalizarRecuperacionPassword();
         setActualizada(true);
@@ -43,64 +38,30 @@ export default function RestablecerClave() {
 
   if (cargando) return <Cargando texto="Verificando el enlace…" />;
 
+  if (actualizada) {
+    return (
+      <Acceso Icono={CheckCircle2} tono="ok" titulo="Contraseña actualizada" texto="Ya puedes usar tu nueva contraseña.">
+        <Boton como={Link} ancho to="/perfil">Continuar</Boton>
+      </Acceso>
+    );
+  }
+
+  if (!recuperacionPassword) {
+    return (
+      <Acceso Icono={AlertCircle} tono="mal" titulo="Enlace no válido" texto="Este enlace venció o ya se usó. Pide uno nuevo desde el inicio de sesión.">
+        <Boton como={Link} ancho to="/login">Ir a iniciar sesión</Boton>
+      </Acceso>
+    );
+  }
+
   return (
-    <section className="auth">
-      <div className="auth-card">
-        <div className="auth-icono">
-          <KeyRound size={26} />
-        </div>
-        <h2>
-          {actualizada
-            ? "Contraseña actualizada"
-            : recuperacionPassword
-              ? "Crea una contraseña nueva"
-              : "Enlace no válido"}
-        </h2>
-        <p className="auth-subtitulo">
-          {actualizada
-            ? "Ya puedes iniciar sesión con tu nueva contraseña."
-            : recuperacionPassword
-              ? "Elige una contraseña segura para tu cuenta."
-              : "Este enlace expiró o ya fue utilizado. Solicita uno nuevo desde el inicio de sesión."}
-        </p>
-
-        {recuperacionPassword && !actualizada && (
-          <form onSubmit={cambiarPassword} className="auth-form">
-            <label>
-              Nueva contraseña
-              <input
-                type="password"
-                value={nueva}
-                onChange={(e) => setNueva(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                minLength={6}
-                required
-              />
-            </label>
-            <label>
-              Confirmar nueva contraseña
-              <input
-                type="password"
-                value={confirmar}
-                onChange={(e) => setConfirmar(e.target.value)}
-                placeholder="Repite tu contraseña"
-                minLength={6}
-                required
-              />
-            </label>
-            <button type="submit" className="auth-boton" disabled={enviando}>
-              {enviando ? "Guardando…" : "Cambiar contraseña"}
-            </button>
-          </form>
-        )}
-
-        {error && <p className="auth-mensaje auth-error">{error}</p>}
-        {(actualizada || !recuperacionPassword) && (
-          <Link className="auth-enlace" to={actualizada ? "/perfil" : "/login"}>
-            {actualizada ? "Continuar" : "Volver al inicio de sesión"}
-          </Link>
-        )}
-      </div>
-    </section>
+    <Acceso titulo="Crea una contraseña nueva">
+      <form onSubmit={cambiarPassword}>
+        <Campo etiqueta="Nueva contraseña" ayuda="Mínimo 6 caracteres" type="password" autoComplete="new-password" minLength={6} required value={nueva} onChange={(e) => setNueva(e.target.value)} />
+        <Campo etiqueta="Repite la contraseña" type="password" autoComplete="new-password" minLength={6} required value={confirmar} onChange={(e) => setConfirmar(e.target.value)} />
+        {error && <p className="ui-mensaje-mal" role="alert">{error}</p>}
+        <Boton type="submit" ancho disabled={enviando}>{enviando ? "Guardando…" : "Cambiar contraseña"}</Boton>
+      </form>
+    </Acceso>
   );
 }

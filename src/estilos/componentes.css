@@ -473,13 +473,19 @@ textarea::placeholder {
   gap: var(--esp-3);
 }
 
-.ui-mensaje-mal {
+.ui-mensaje-mal,
+.ui-mensaje-ok {
   padding: 10px 14px;
   border-radius: var(--radio);
   background: var(--mal-fondo);
   color: var(--mal);
   font-size: var(--txt-2);
   font-weight: 600;
+}
+
+.ui-mensaje-ok {
+  background: var(--ok-fondo);
+  color: var(--ok);
 }
 
 /* Menos, cantidad y más */

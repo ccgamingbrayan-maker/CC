@@ -1,0 +1,73 @@
+/* Iniciar sesión, registro, contraseña y avisos de página completa */
+.acceso {
+  display: grid;
+  min-height: 56vh;
+  padding: var(--esp-6) var(--esp-4) var(--esp-7);
+  align-items: start;
+  justify-items: center;
+}
+
+.acceso > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  width: 100%;
+  max-width: 440px;
+  padding: 28px;
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.acceso h1 {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.acceso-texto {
+  margin-top: calc(-1 * var(--esp-2));
+  color: var(--texto-suave);
+  line-height: 1.5;
+}
+
+.acceso form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.acceso-centrado {
+  align-items: center;
+  text-align: center;
+}
+
+.acceso-ok {
+  color: var(--ok);
+}
+
+.acceso-mal {
+  color: var(--mal);
+}
+
+.acceso-detalle {
+  max-width: 100%;
+  color: var(--texto-suave);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.acceso .ui-pestana {
+  flex: 1;
+}
+
+@media (max-width: 480px) {
+  .acceso {
+    padding: var(--esp-4) var(--esp-4) var(--esp-6);
+  }
+
+  .acceso > section {
+    padding: 20px;
+  }
+}
