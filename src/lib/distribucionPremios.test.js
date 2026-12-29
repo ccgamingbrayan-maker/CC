@@ -235,3 +235,30 @@ test('asigna sobres manuales con el saldo combinado aunque ningún puesto alcanc
     6
   );
 });
+
+test('no asigna ni gasta un sobre extra si la selección excede el pozo total', () => {
+  const participantes = Array.from({ length: 12 }, (_, indice) => ({
+    id: `p${indice + 1}`,
+    puesto: String(indice + 1),
+    wins: 2,
+  }));
+  const reparto = calcularReparticionPersonalizada({
+    participantes,
+    costoInscripcion: 26000,
+    productosSeleccionados: [
+      {
+        producto: { id: 'box', nombre: 'Premium Collection', categoria: 'Sobres', valorCop: 120000, divisible: true, partes: 12 },
+        cantidad: 1,
+      },
+      {
+        producto: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 21000 },
+        cantidad: 7,
+      },
+    ],
+  });
+
+  assert.equal(reparto.costoProductosCOP, 246000);
+  assert.equal(reparto.productosSinAsignar.reduce((total, producto) => total + producto.cantidad, 0), 1);
+  assert.equal(reparto.saldoRestanteCOP, 18000);
+  assert.ok(reparto.costoProductosCOP <= reparto.poolRestanteCOP);
+});

@@ -9423,6 +9423,18 @@ img {
   margin-bottom: 10px;
 }
 
+.reparto-budget-line {
+  margin: -4px 0 9px;
+  color: var(--texto-suave);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reparto-budget-line.over-budget {
+  color: #ffb4b4;
+  font-weight: 700;
+}
+
 .reparto-catalog-tools {
   display: grid;
   gap: 9px;
@@ -9563,6 +9575,15 @@ img {
   color: #b7aaff;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.reparto-product-price small {
+  display: block;
+  margin-top: 3px;
+  color: #ffd58a;
+  font-size: 9px;
+  font-weight: 500;
+  white-space: normal;
 }
 
 .reparto-quantity-control,

@@ -122,6 +122,7 @@ export default function Torneos() {
   const [productoBaseRepartoId, setProductoBaseRepartoId] = useState("");
   const [busquedaProductosReparto, setBusquedaProductosReparto] = useState("");
   const [categoriaProductosReparto, setCategoriaProductosReparto] = useState("todos");
+  const [errorSeleccionReparto, setErrorSeleccionReparto] = useState("");
   const [guardandoReparto, setGuardandoReparto] = useState(false);
   const [saldosPremios, setSaldosPremios] = useState([]);
   const [errorSaldosPremios, setErrorSaldosPremios] = useState("");
@@ -422,6 +423,7 @@ export default function Torneos() {
     setProductoBaseRepartoId(sobre?.id || "");
     setBusquedaProductosReparto("");
     setCategoriaProductosReparto("todos");
+    setErrorSeleccionReparto("");
 
     const seleccionInicial = {};
     for (const producto of torneoDetalle.productosPremios || []) {
@@ -451,15 +453,45 @@ export default function Torneos() {
 
   function cambiarCantidadProductoReparto(producto, incremento) {
     const maximo = Math.max(0, Math.floor(Number(producto.stock) || 0));
+    const presupuestoDisponible = previsualizacionReparto?.reparto?.presupuestoPremios;
+    const valorSeleccionActual = productosSeleccionadosReparto.reduce(
+      (total, seleccion) => total + (Number(seleccion.producto.valorCop) || 0) * seleccion.cantidad,
+      0
+    );
+    if (
+      incremento > 0
+      && Number.isFinite(presupuestoDisponible)
+      && valorSeleccionActual + Number(producto.valorCop) > presupuestoDisponible + 1e-7
+    ) {
+      setErrorSeleccionReparto(
+        `No alcanza el pozo para agregar otro ${producto.nombre}. Quedan $${Math.max(0, presupuestoDisponible - valorSeleccionActual).toLocaleString("es-CO")} disponibles.`
+      );
+      return;
+    }
+
+    setErrorSeleccionReparto("");
     setSeleccionProductosReparto((actual) => {
-      const cantidadActual = Math.max(0, Math.floor(Number(actual[producto.id]) || 0));
-      const cantidad = Math.min(maximo, Math.max(0, cantidadActual + incremento));
+      const cantidadActualizada = Math.max(0, Math.floor(Number(actual[producto.id]) || 0));
+      const cantidad = Math.min(maximo, Math.max(0, cantidadActualizada + incremento));
       return { ...actual, [producto.id]: cantidad };
     });
   }
 
   async function handleGuardarReparticion() {
     if (!torneoDetalle || !previsualizacionReparto?.reparto) return;
+    const reparto = previsualizacionReparto.reparto;
+    const valorSeleccionado = productosSeleccionadosReparto.reduce(
+      (total, seleccion) => total + (Number(seleccion.producto.valorCop) || 0) * seleccion.cantidad,
+      0
+    );
+    if (
+      reparto.productosSinAsignar.length > 0
+      || valorSeleccionado > reparto.presupuestoPremios + 1e-7
+    ) {
+      window.alert("Reduce los productos seleccionados para que todos quepan en el presupuesto disponible.");
+      return;
+    }
+
     setGuardandoReparto(true);
     try {
       const resultado = await guardarReparticionPersonalizadaTorneo(
@@ -2457,6 +2489,8 @@ export default function Torneos() {
                 resultado.set(producto.id, (resultado.get(producto.id) || 0) + producto.cantidad);
                 return resultado;
               }, new Map());
+              const seExcedePresupuesto = reparto
+                && montoSeleccionado > reparto.presupuestoPremios + 1e-7;
 
               return (
                 <>
@@ -2521,6 +2555,13 @@ export default function Torneos() {
                             </span>
                           </div>
                         </div>
+                        {reparto && (
+                          <p className={`reparto-budget-line ${seExcedePresupuesto ? "over-budget" : ""}`}>
+                            {seExcedePresupuesto
+                              ? `La selección supera el pozo por $${(montoSeleccionado - reparto.presupuestoPremios).toLocaleString("es-CO")}.`
+                              : `Selección $${montoSeleccionado.toLocaleString("es-CO")} · quedan $${(reparto.presupuestoPremios - montoSeleccionado).toLocaleString("es-CO")} para productos.`}
+                          </p>
+                        )}
 
                         <div className="reparto-catalog-tools">
                           <label className="reparto-search">
@@ -2553,6 +2594,8 @@ export default function Torneos() {
                             const cantidad = Number(seleccionProductosReparto[producto.id]) || 0;
                             const sinPrecio = Number(producto.valorCop) <= 0;
                             const stockAgotado = Number(producto.stock) <= 0;
+                            const superaPresupuesto = reparto
+                              && montoSeleccionado + Number(producto.valorCop) > reparto.presupuestoPremios + 1e-7;
                             return (
                               <div key={producto.id} className={`reparto-product-row ${cantidad > 0 ? "selected" : ""}`}>
                                 <div className="reparto-product-image">
@@ -2563,7 +2606,16 @@ export default function Torneos() {
                                   <span>{producto.categoria || "Sin categoría"} · Stock {producto.stock}{producto.divisible ? ` · ${producto.partes} piezas por caja` : ""}</span>
                                 </div>
                                 <div className="reparto-product-price">
-                                  {sinPrecio ? <span>Sin valor</span> : `$${Number(producto.valorCop).toLocaleString("es-CO")}`}
+                                  {sinPrecio ? <span>Sin valor</span> : (
+                                    <>
+                                      <span>${Number(producto.valorCop).toLocaleString("es-CO")}</span>
+                                      {superaPresupuesto && reparto && (
+                                        <small>
+                                          Faltan ${(Number(producto.valorCop) - Math.max(0, reparto.presupuestoPremios - montoSeleccionado)).toLocaleString("es-CO")} para agregar otro.
+                                        </small>
+                                      )}
+                                    </>
+                                  )}
                                 </div>
                                 {cantidad > 0 ? (
                                   <div className="reparto-quantity-control" aria-label={`Cantidad de ${producto.nombre}`}>
@@ -2578,7 +2630,8 @@ export default function Torneos() {
                                     <button
                                       type="button"
                                       aria-label={`Agregar una unidad de ${producto.nombre}`}
-                                      disabled={sinPrecio || stockAgotado || cantidad >= Number(producto.stock)}
+                                      disabled={sinPrecio || stockAgotado || cantidad >= Number(producto.stock) || superaPresupuesto}
+                                      title={superaPresupuesto ? "Supera el presupuesto disponible para productos." : undefined}
                                       onClick={() => cambiarCantidadProductoReparto(producto, 1)}
                                     >
                                       <Plus size={14} />
@@ -2588,7 +2641,8 @@ export default function Torneos() {
                                   <button
                                     type="button"
                                     className="reparto-add-product"
-                                    disabled={sinPrecio || stockAgotado}
+                                    disabled={sinPrecio || stockAgotado || superaPresupuesto}
+                                    title={superaPresupuesto ? "Supera el presupuesto disponible para productos." : undefined}
                                     onClick={() => cambiarCantidadProductoReparto(producto, 1)}
                                   >
                                     <Plus size={15} />
@@ -2625,6 +2679,7 @@ export default function Torneos() {
                               {montoSeleccionado > reparto.costoProductosCOP && (
                                 <div><dt>Productos no asignados</dt><dd>${(montoSeleccionado - reparto.costoProductosCOP).toLocaleString("es-CO")}</dd></div>
                               )}
+                              <div><dt>Disponible para productos</dt><dd>${reparto.presupuestoPremios.toLocaleString("es-CO")}</dd></div>
                               <div><dt>Sobre base</dt><dd>{productoBaseReparto ? `$${Number(productoBaseReparto.valorCop).toLocaleString("es-CO")}` : "No elegido"}</dd></div>
                               <div><dt>Sobres base para puestos</dt><dd>{Object.values(reparto.sobresPorPuesto).reduce((a, b) => a + b, 0)}</dd></div>
                               <div><dt>Sobres manuales asignados</dt><dd>{sobresManualesAsignados}</dd></div>
@@ -2683,6 +2738,16 @@ export default function Torneos() {
                       </aside>
                     </div>
 
+                    {seExcedePresupuesto && (
+                      <div className="reparto-error" role="alert">
+                        La selección supera el presupuesto para productos. Reduce las unidades; no se guardará una premiación incompleta.
+                      </div>
+                    )}
+                    {errorSeleccionReparto && (
+                      <div className="reparto-error" role="alert">
+                        {errorSeleccionReparto}
+                      </div>
+                    )}
                     {noAsignadosPorProducto.size > 0 && (
                       <div className="reparto-warning">
                         <AlertCircle size={16} />
@@ -2709,7 +2774,7 @@ export default function Torneos() {
                       type="button"
                       className="btn-reparto-save"
                       onClick={handleGuardarReparticion}
-                      disabled={guardandoReparto || !reparto || torneoDetalle.stockPremiosDescontado || !torneoDetalle.participantes?.length}
+                      disabled={guardandoReparto || !reparto || seExcedePresupuesto || noAsignadosPorProducto.size > 0 || torneoDetalle.stockPremiosDescontado || !torneoDetalle.participantes?.length}
                     >
                       <CheckCircle2 size={16} />
                       {guardandoReparto ? "Guardando..." : "Guardar reparto"}
