@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import {
-  Users, Search, Trophy, Package, Layers, Phone, Mail, Copy, Check, Calendar,
+  Search, Phone, Mail, Copy, Check, Calendar,
   MessageCircle, Tag, X, Camera, MapPin, Award, Sparkles, Pencil,
 } from "lucide-react";
 import {
@@ -164,17 +163,7 @@ export default function Clientes() {
 
   return (
     <div className="crm-page-view">
-      <div className="crm-header-banner">
-        <div className="crm-header-left">
-          <h1 className="crm-main-title">Clientes</h1>
-        </div>
-        <div className="admin-segmented-nav">
-          <Link to="/admin/agregar" className="admin-nav-tab"><Layers size={15} /><span>Cartas TCG</span></Link>
-          <Link to="/admin/agregar?tab=accesorios" className="admin-nav-tab"><Package size={15} /><span>Accesorios</span></Link>
-          <Link to="/admin/torneos" className="admin-nav-tab"><Trophy size={15} /><span>Torneos</span></Link>
-          <button type="button" className="admin-nav-tab active"><Users size={15} /><span>Clientes</span></button>
-        </div>
-      </div>
+      <h1>Clientes</h1>
 
       <div className="cg-search">
         <Search size={15} />

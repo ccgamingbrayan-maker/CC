@@ -6,7 +6,6 @@ import {
   Minus,
   Moon,
   Plus,
-  ShoppingBag,
   ShoppingCart,
   Sun,
   Trash2,
@@ -17,7 +16,6 @@ import {
   ShieldCheck,
   ChevronDown,
   Trophy,
-  Users,
   Layers,
 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext.jsx";
@@ -99,32 +97,13 @@ export default function Navbar() {
             <span>Pre-Ventas</span>
           </Link>
           {esAdmin && (
-            <>
-              <Link
-                to="/admin/agregar"
-                className={`nav-pill nav-pill-admin ${location.pathname.startsWith("/admin/agregar") ? "active" : ""}`}
-                title="Admin"
-              >
-                <ShieldCheck size={15} />
-                <span>Admin</span>
-              </Link>
-              <Link
-                to="/admin/pedidos"
-                className={`nav-pill nav-pill-clientes ${location.pathname.startsWith("/admin/pedidos") ? "active" : ""}`}
-                title="Pedidos de la tienda"
-              >
-                <ShoppingBag size={15} />
-                <span>Pedidos</span>
-              </Link>
-              <Link
-                to="/admin/clientes"
-                className={`nav-pill nav-pill-clientes ${location.pathname.startsWith("/admin/clientes") || location.pathname === "/clientes" ? "active" : ""}`}
-                title="Clientes"
-              >
-                <Users size={15} />
-                <span>Clientes</span>
-              </Link>
-            </>
+            <Link
+              to="/admin/pedidos"
+              className={`nav-pill ${location.pathname.startsWith("/admin") ? "active" : ""}`}
+            >
+              <ShieldCheck size={15} />
+              <span>Administrar</span>
+            </Link>
           )}
         </div>
 
@@ -178,32 +157,12 @@ export default function Navbar() {
                       </Link>
                       <Link to="/perfil?tab=coleccion" onClick={() => setMenuAbierto(false)}>
                         <Layers size={15} />
-                        <span>Mi Colección (Escáner)</span>
+                        <span>Mi colección</span>
                       </Link>
                       <Link to="/perfil?tab=torneos" onClick={() => setMenuAbierto(false)}>
                         <Trophy size={15} />
-                        <span>Mis Torneos Jugados</span>
+                        <span>Mis torneos</span>
                       </Link>
-                      {esAdmin && (
-                        <>
-                          <Link to="/admin/agregar" onClick={() => setMenuAbierto(false)}>
-                            <ShieldCheck size={15} />
-                            <span>Panel Admin</span>
-                          </Link>
-                          <Link to="/admin/pedidos" onClick={() => setMenuAbierto(false)}>
-                            <ShoppingBag size={15} />
-                            <span>Pedidos de la Tienda</span>
-                          </Link>
-                          <Link to="/admin/torneos" onClick={() => setMenuAbierto(false)}>
-                            <Trophy size={15} />
-                            <span>Gestión de Torneos</span>
-                          </Link>
-                          <Link to="/admin/clientes" onClick={() => setMenuAbierto(false)}>
-                            <Users size={15} />
-                            <span>Directorio Clientes</span>
-                          </Link>
-                        </>
-                      )}
                     </div>
                     <div className="usuario-menu-footer">
                       <button type="button" className="usuario-btn-logout" onClick={salir}>

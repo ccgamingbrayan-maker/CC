@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { MessageCircle, Layers, Package, Trophy, Users, ShoppingBag } from 'lucide-react';
+import { MessageCircle, ShoppingBag } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
 import Cargando from '../components/Cargando.jsx';
 
@@ -92,16 +91,8 @@ export default function PedidosAdmin() {
 
   return (
     <section className='juegos'>
-      <div className='contenedor' style={{ maxWidth: '980px', margin: '24px auto', padding: '0 16px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-          <h1 style={{ fontSize: '26px', fontWeight: 800, margin: 0 }}>Pedidos</h1>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            <Link to='/admin/agregar' className='admin-nav-tab'><Layers size={15} /> <span>Cartas TCG</span></Link>
-            <Link to='/admin/agregar?tab=accesorios' className='admin-nav-tab'><Package size={15} /> <span>Accesorios</span></Link>
-            <Link to='/admin/torneos' className='admin-nav-tab'><Trophy size={15} /> <span>Torneos</span></Link>
-            <Link to='/admin/clientes' className='admin-nav-tab'><Users size={15} /> <span>Clientes</span></Link>
-          </div>
-        </div>
+      <div className='contenedor' style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
+        <h1>Pedidos</h1>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
           <div style={{ border: BORDE, borderRadius: '12px', padding: '14px' }}>

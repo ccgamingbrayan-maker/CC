@@ -171,26 +171,6 @@ export default function Perfil() {
                 <span className="perfil-tab-badge-notif">{noLeidasTotal}</span>
               )}
             </button>
-            {esAdmin && (
-              <Link
-                to="/admin/torneos"
-                className="perfil-tab-btn perfil-tab-admin-torneos"
-                style={{
-                  background: "rgba(234, 179, 8, 0.08)",
-                  borderColor: "rgba(234, 179, 8, 0.4)",
-                  color: "#fbbf24",
-                  fontWeight: 700,
-                  textDecoration: "none",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                }}
-                title="Ir al panel completo de administración de torneos, premios e importador"
-              >
-                <Trophy size={16} />
-                <span>Panel Torneos (Admin)</span>
-              </Link>
-            )}
           </div>
         </nav>
 

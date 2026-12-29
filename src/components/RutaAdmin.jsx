@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext.jsx";
+import AdminNav from "./AdminNav.jsx";
 import Cargando from "./Cargando.jsx";
 
 // Envuelve rutas que solo el admin puede ver.
@@ -12,5 +13,10 @@ export default function RutaAdmin({ children }) {
     return <Navigate to="/login" replace />;
   }
 
-  return children;
+  return (
+    <>
+      <AdminNav />
+      {children}
+    </>
+  );
 }

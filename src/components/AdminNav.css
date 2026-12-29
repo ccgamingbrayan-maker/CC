@@ -1,0 +1,79 @@
+.admin-nav {
+  background: var(--fondo-panel);
+  border-bottom: 1px solid var(--borde);
+}
+
+.admin-nav-inner {
+  display: flex;
+  gap: 26px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+  overflow-x: auto;
+  box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+.admin-nav a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  color: var(--texto-suave);
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-nav a:hover,
+.admin-nav a[aria-current] {
+  color: var(--texto);
+}
+
+.admin-nav a[aria-current] {
+  border-bottom-color: var(--texto);
+}
+
+.admin-nav a:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: -3px;
+}
+
+/* Mismo ancho, espacio y título en todas las páginas de administración */
+.admin-nav ~ .juegos {
+  padding: 30px 0 72px;
+  background: none;
+}
+
+.admin-nav ~ .juegos > .contenedor,
+.admin-nav ~ .crm-page-view {
+  max-width: 1200px;
+}
+
+.admin-nav ~ .juegos > .admin-view {
+  padding: 0 24px;
+}
+
+.admin-nav ~ :is(.juegos, .crm-page-view) h1 {
+  margin: 0 0 24px !important;
+  color: var(--texto);
+  font-size: 30px !important;
+  font-weight: 700 !important;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+/* En celular van sin íconos para que quepan todas las secciones. */
+@media (max-width: 640px) {
+  .admin-nav-inner {
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 14px;
+  }
+
+  .admin-nav a svg {
+    display: none;
+  }
+}

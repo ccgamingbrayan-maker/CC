@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   Search,
   Grid2X2,
@@ -7,13 +7,9 @@ import {
   Maximize2,
   Check,
   X,
-  Layers,
-  Package,
   Loader2,
   RotateCcw,
   Plus,
-  Trophy,
-  Users,
 } from "lucide-react";
 import { buscarCartaScryfall, buscarPrintsDesdeUri } from "../lib/scryfall.js";
 import { buscarPrintsRiftbound } from "../lib/riftbound.js";
@@ -44,17 +40,9 @@ const FUENTES_JUEGOS = [
 ];
 
 export default function AgregarCarta() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const pestana = searchParams.get("tab") === "accesorios" ? "accesorios" : "cartas";
 
-  function setPestana(nuevaPestana) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (nuevaPestana === "accesorios") next.set("tab", "accesorios");
-      else next.delete("tab");
-      return next;
-    });
-  }
   const [fuenteActiva, setFuenteActiva] = useState("onepiece");
   const [nombre, setNombre] = useState("");
   const [datosApi, setDatosApi] = useState(null);
@@ -463,46 +451,7 @@ export default function AgregarCarta() {
     return (
       <section className="juegos">
         <div className="contenedor agregar-carta admin-view">
-          {/* ENCABEZADO PRINCIPAL DE ADMINISTRACIÓN */}
-          <div className="admin-header-row">
-            <div>
-              <h2 className="admin-titulo">Panel de Administración</h2>
-            </div>
-
-            {/* PESTAÑAS PRINCIPALES: CARTAS VS ACCESORIOS */}
-            <div className="admin-segmented-nav">
-              <button
-                type="button"
-                className={`admin-nav-tab ${pestana === "cartas" ? "active" : ""}`}
-                onClick={() => { setPestana("cartas"); setMensaje(""); }}
-              >
-                <Layers size={16} />
-                <span>Cartas TCG</span>
-              </button>
-              <button
-                type="button"
-                className={`admin-nav-tab ${pestana === "accesorios" ? "active" : ""}`}
-                onClick={() => { setPestana("accesorios"); setMensaje(""); }}
-              >
-                <Package size={16} />
-                <span>Accesorios</span>
-              </button>
-              <Link
-                to="/admin/torneos"
-                className="admin-nav-tab"
-              >
-                <Trophy size={16} />
-                <span>Torneos</span>
-              </Link>
-              <Link
-                to="/admin/clientes"
-                className="admin-nav-tab"
-              >
-                <Users size={16} />
-                <span>Clientes</span>
-              </Link>
-            </div>
-          </div>
+          <h1>{pestana === "accesorios" ? "Accesorios" : "Cartas"}</h1>
 
           {pestana === "accesorios" ? (
             <AgregarAccesorio />

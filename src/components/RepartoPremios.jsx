@@ -350,7 +350,7 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                 <span>
                   {numJugadores === 0
                     ? "Este torneo aún no tiene jugadores."
-                    : `Falta saber quién quedó en el top ${top}. Cierra esta ventana y escribe los puestos en «Jugadores & Posiciones».`}
+                    : `Falta saber quién quedó en el top ${top}. Cierra esta ventana y escribe los puestos en «Jugadores».`}
                 </span>
               </p>
             ) : (

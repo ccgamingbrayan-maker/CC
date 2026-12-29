@@ -1,11 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import Cargando from "../components/Cargando.jsx";
 import RepartoPremios from "../components/RepartoPremios.jsx";
 import {
   Trophy,
-  Calendar,
-  MapPin,
   Users,
   Plus,
   Clock,
@@ -16,11 +14,8 @@ import {
   Edit2,
   Trash2,
   X,
-  Layers,
   MessageCircle,
   Check,
-  TrendingUp,
-  CreditCard,
   Award,
   Coins,
   Mail,
@@ -30,6 +25,7 @@ import {
   Gift,
   Package,
   Minus,
+  Upload,
 } from "lucide-react";
 import {
   listarTorneos,
@@ -63,23 +59,23 @@ import {
 } from "../lib/torneos.js";
 import {
   parsearTextoBandai,
-  EJEMPLO_BANDAI_TEXTO,
 } from "../lib/bandaiParser.js";
 import {
   calcularReparto,
   describirPremio,
-  etiquetaPuesto,
   numeroPuesto,
   repartoDesactualizado,
   seleccionarSobreBase,
 } from "../lib/distribucionPremios.js";
-import { WHATSAPP_TIENDA } from "../lib/tienda.js";
 import { useAuth } from "../lib/AuthContext.jsx";
+import "./Torneos.css";
+
+const ESTADOS_TEXTO = { proximo: "Próximo", en_curso: "En curso", finalizado: "Finalizado", cancelado: "Cancelado" };
 
 const JUEGOS_FILTRO = [
-  { id: "todos", label: "Todos los juegos", badge: "ALL" },
-  { id: "One Piece TCG", label: "One Piece TCG", badge: "OP TCG" },
-  { id: "Riftbound TCG", label: "Riftbound TCG", badge: "RIFT" },
+  { id: "todos", label: "Todos los juegos" },
+  { id: "One Piece TCG", label: "One Piece" },
+  { id: "Riftbound TCG", label: "Riftbound" },
 ];
 
 function obtenerPremiosFisicos(participante) {
@@ -305,7 +301,7 @@ export default function Torneos() {
   const [modalImportarAbierto, setModalImportarAbierto] = useState(false);
   const [importTexto, setImportTexto] = useState("");
   const [importJuego, setImportJuego] = useState("One Piece TCG");
-  const [importNombre, setImportNombre] = useState("Torneo Store Championship OP-09 (Bandai TCG+)");
+  const [importNombre, setImportNombre] = useState("");
   const importFormato = "Estándar Suizo (4 Rondas)";
   const [importFecha, setImportFecha] = useState(fechaLocalAhora);
   const [importCosto, setImportCosto] = useState("26000");
@@ -331,19 +327,12 @@ export default function Torneos() {
       setImportJuego(torneoExistente.juego || "One Piece TCG");
       setImportCosto(String(torneoExistente.costoInscripcion ?? COSTO_INSCRIPCION_DEFECTO));
     } else {
-      setImportNombre("Torneo Store Championship OP-09 (Bandai TCG+)");
+      setImportNombre("");
       setImportJuego("One Piece TCG");
       setImportCosto("26000");
     }
     setImportTexto("");
     setModalImportarAbierto(true);
-  }
-
-  function cargarEjemploBandai() {
-    setImportTexto(EJEMPLO_BANDAI_TEXTO);
-    setImportNombre("Torneo Store Championship OP-09 (Bandai TCG+)");
-    setImportJuego("One Piece TCG");
-    setImportCosto("26000");
   }
 
   function handleConfirmarImportacion(e) {
@@ -954,11 +943,10 @@ export default function Torneos() {
       acc.totalJugadores += m.totalInscritos;
       acc.totalRecaudado += m.totalRecaudado;
       acc.totalDeuda += m.totalDeuda;
-      acc.totalGanancia += m.gananciaNeta;
       if (t.estado === "proximo" || t.estado === "en_curso") acc.torneosActivos++;
       return acc;
     },
-    { torneosActivos: 0, totalJugadores: 0, totalRecaudado: 0, totalDeuda: 0, totalGanancia: 0 }
+    { torneosActivos: 0, totalJugadores: 0, totalRecaudado: 0, totalDeuda: 0 }
   );
   const saldoActualTorneo = saldosPremios.find((saldo) => saldo.torneoId === torneoDetalle?.id);
   const repartoVencido = !!saldoActualTorneo && !!torneoDetalle
@@ -984,12 +972,6 @@ export default function Torneos() {
     }
   }
 
-  function getJuegoBadge(juego) {
-    if (!juego) return "OP TCG";
-    if (juego.includes("Riftbound")) return "RIFT";
-    return "OP TCG";
-  }
-
   // Verificación de autenticación y permisos de Administrador tras inicializar todos los hooks
   if (cargandoAuth) {
     return <Cargando texto="Verificando permisos de administrador..." />;
@@ -1000,393 +982,151 @@ export default function Torneos() {
   }
 
   return (
-    <div className="torneos-page-view">
-      {/* HEADER DE MÓDULO */}
-      <div className="torneos-header-banner">
-        <div className="torneos-header-left">
-          <h1 className="torneos-main-title">Torneos</h1>
-        </div>
-
-        <div className="torneos-header-actions">
-          <Link
-            to="/admin/agregar"
-            className="btn-ver-clientes"
-            title="Ir al panel de administración de cartas y catálogo"
-          >
-            <Layers size={16} />
-            <span>Admin Cartas</span>
-          </Link>
-          <Link
-            to="/admin/clientes"
-            className="btn-ver-clientes"
-          >
-            <Users size={16} />
-            <span>Clientes</span>
-          </Link>
-          <button
-            type="button"
-            className="btn-catalogo-premios"
-            onClick={() => setModalCatalogoAbierto(true)}
-            title="Inventario y catálogo general de premios para torneos"
-          >
-            <Package size={16} />
-            <span>Catálogo de Premios</span>
-            {catalogoPremios.length > 0 && (
-              <span className="badge-cat-count">{catalogoPremios.length}</span>
-            )}
+    <div className="tn-pagina">
+      <header className="tn-cabecera">
+        <h1>Torneos</h1>
+        <div className="tn-acciones">
+          <button type="button" className="tn-btn" onClick={() => setModalCatalogoAbierto(true)}>
+            <Package size={16} /> Catálogo de premios
           </button>
-          <button
-            type="button"
-            className="btn-prizewall-banner"
-            onClick={() => setModalPrizeWallAbierto(true)}
-            title="Muro de Premios (Prize Wall): Canjea productos exclusivos con tus CC Coins ganadas por victorias"
-          >
-            <Coins size={16} />
-            <span>Muro de Premios (Prize Wall)</span>
-            <span className="badge-prizewall-chip">1 Win = 1 CC Coin</span>
+          <button type="button" className="tn-btn" onClick={() => setModalPrizeWallAbierto(true)}>
+            <Coins size={16} /> Muro de premios
           </button>
-          <button
-            type="button"
-            className="btn-importar-bandai"
-            onClick={() => abrirModalImportar(null)}
-          >
-            <Sparkles size={16} />
-            <span>Importar Torneo</span>
-          </button>
-          <button
-            type="button"
-            className="btn-nuevo-torneo"
-            onClick={abrirModalCrear}
-          >
-            <Plus size={16} />
-            <span>Crear Torneo</span>
-          </button>
+          {torneos.length > 0 && (
+            <>
+              <button type="button" className="tn-btn" onClick={() => abrirModalImportar(null)}>
+                <Upload size={16} /> Importar
+              </button>
+              <button type="button" className="tn-btn principal" onClick={abrirModalCrear}>
+                <Plus size={16} /> Crear torneo
+              </button>
+            </>
+          )}
         </div>
-      </div>
+      </header>
 
-      {/* METRIC CARDS SUPERIORES */}
-      <div className="torneos-kpi-grid">
-        <div className="torneo-kpi-card">
-          <div className="kpi-icon-wrap">
-            <Calendar size={20} />
-          </div>
-          <div className="kpi-info">
-            <span className="kpi-label">Eventos Activos</span>
-            <strong className="kpi-val">{metricasGlobales.torneosActivos}</strong>
-          </div>
-        </div>
+      {errorSaldosPremios && <p className="tn-error">No se pudo cargar la caja de saldos: {errorSaldosPremios}</p>}
 
-        <div className="torneo-kpi-card">
-          <div className="kpi-icon-wrap">
-            <Users size={20} />
-          </div>
-          <div className="kpi-info">
-            <span className="kpi-label">Jugadores Inscritos</span>
-            <strong className="kpi-val">{metricasGlobales.totalJugadores}</strong>
-          </div>
-        </div>
-
-        <div className="torneo-kpi-card">
-          <div className="kpi-icon-wrap">
-            <CreditCard size={20} />
-          </div>
-          <div className="kpi-info">
-            <span className="kpi-label">Total Recaudado</span>
-            <strong className="kpi-val">${metricasGlobales.totalRecaudado.toLocaleString("es-CO")} COP</strong>
-          </div>
-        </div>
-
-        <div className="torneo-kpi-card">
-          <div className="kpi-icon-wrap">
-            <TrendingUp size={20} />
-          </div>
-          <div className="kpi-info">
-            <span className="kpi-label">Ganancia Neta Est.</span>
-            <strong className="kpi-val">${metricasGlobales.totalGanancia.toLocaleString("es-CO")} COP</strong>
-          </div>
-        </div>
-      </div>
-
-      <section className="torneo-saldos-caja" aria-labelledby="torneo-saldos-title">
-        <div className="tsc-heading">
+      {(torneos.length > 0 || saldosPremios.length > 0) && (
+        <dl className="tn-resumen">
+          <div><dt>Activos</dt><dd>{metricasGlobales.torneosActivos}</dd></div>
+          <div><dt>Jugadores</dt><dd>{metricasGlobales.totalJugadores}</dd></div>
+          <div><dt>Recaudado</dt><dd>${metricasGlobales.totalRecaudado.toLocaleString("es-CO")}</dd></div>
+          <div><dt>Por cobrar</dt><dd>${metricasGlobales.totalDeuda.toLocaleString("es-CO")}</dd></div>
           <div>
-            <h2 id="torneo-saldos-title">Caja de saldos</h2>
-            <p>Remanentes de premiaciones guardados entre todos los torneos.</p>
+            <dt>Caja de saldos</dt>
+            <dd>${totalCajaSaldos.toLocaleString("es-CO")}</dd>
+            {saldosPremios.length > 0 && (
+              <dd className="tn-detalle-caja">
+                <details>
+                  <summary>Ver por torneo</summary>
+                  <ul>
+                    {saldosPremios.map((saldo) => (
+                      <li key={saldo.id}>
+                        <span>{saldo.nombreTorneo}</span>
+                        <strong>${saldo.montoCop.toLocaleString("es-CO")}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </dd>
+            )}
           </div>
-          <strong>${totalCajaSaldos.toLocaleString("es-CO")} COP</strong>
-        </div>
-        {errorSaldosPremios ? (
-          <p className="tsc-error">No se pudo cargar la caja: {errorSaldosPremios}</p>
-        ) : saldosPremios.length === 0 ? (
-          <p className="tsc-empty">Aún no hay saldos registrados.</p>
-        ) : (
-          <div className="tsc-entries">
-            {saldosPremios.map((saldo) => (
-              <div key={saldo.id} className="tsc-entry">
-                <span>{saldo.nombreTorneo}</span>
-                <strong>${saldo.montoCop.toLocaleString("es-CO")}</strong>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+        </dl>
+      )}
 
-      {/* TOOLBAR DE FILTROS */}
-      <div className="torneos-filter-toolbar">
-        {/* Filtro por juego */}
-        <div className="torneos-game-chips">
-          {JUEGOS_FILTRO.map((j) => (
-            <button
-              key={j.id}
-              type="button"
-              className={`chip-game-btn ${filtroJuego === j.id ? "active" : ""}`}
-              onClick={() => setFiltroJuego(j.id)}
-            >
-              <span className="chip-badge">{j.badge}</span>
-              <span>{j.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Filtro por estado y buscador */}
-        <div className="torneos-toolbar-controls">
-          <div className="torneo-search-box">
-            <Search size={14} className="search-icon" />
+      {torneos.length > 0 && (
+        <div className="tn-filtros">
+          <label className="tn-buscar">
+            <Search size={16} aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Buscar torneo por nombre, formato o sede..."
+              type="search"
+              placeholder="Buscar torneo"
+              aria-label="Buscar torneo"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
-            {busqueda && (
-              <button
-                type="button"
-                className="btn-clear"
-                onClick={() => setBusqueda("")}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          <div className="torneo-status-tabs">
-            <button
-              type="button"
-              className={`status-tab ${filtroEstado === "todos" ? "active" : ""}`}
-              onClick={() => setFiltroEstado("todos")}
-            >
-              Todos
-            </button>
-            <button
-              type="button"
-              className={`status-tab ${filtroEstado === "proximo" ? "active" : ""}`}
-              onClick={() => setFiltroEstado("proximo")}
-            >
-              Próximos
-            </button>
-            <button
-              type="button"
-              className={`status-tab ${filtroEstado === "en_curso" ? "active" : ""}`}
-              onClick={() => setFiltroEstado("en_curso")}
-            >
-              En Curso
-            </button>
-            <button
-              type="button"
-              className={`status-tab ${filtroEstado === "finalizado" ? "active" : ""}`}
-              onClick={() => setFiltroEstado("finalizado")}
-            >
-              Finalizados
-            </button>
+          </label>
+          <select aria-label="Juego" value={filtroJuego} onChange={(e) => setFiltroJuego(e.target.value)}>
+            {JUEGOS_FILTRO.map((j) => <option key={j.id} value={j.id}>{j.label}</option>)}
+          </select>
+          <div className="tn-estados" role="group" aria-label="Estado">
+            {[["todos", "Todos"], ["proximo", "Próximos"], ["en_curso", "En curso"], ["finalizado", "Finalizados"]].map(([id, texto]) => (
+              <button key={id} type="button" aria-pressed={filtroEstado === id} onClick={() => setFiltroEstado(id)}>{texto}</button>
+            ))}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* LISTA / GRID DE TORNEOS */}
-      {cargando ? (
-        <div className="torneos-empty-state">
-          <p>Cargando torneos y eventos...</p>
-        </div>
+      {cargando && torneos.length === 0 ? (
+        <p className="tn-cargando">Cargando torneos…</p>
       ) : errorCarga ? (
-        <div className="torneos-empty-state">
-          <AlertCircle size={42} className="empty-icon" />
-          <h3>No se pudieron cargar los torneos</h3>
+        <div className="tn-vacio">
+          <AlertCircle size={36} aria-hidden="true" />
+          <h2>No se pudieron cargar los torneos</h2>
           <p>{errorCarga}</p>
-          <button type="button" className="btn-nuevo-torneo" onClick={cargarDatos}>
-            <RefreshCw size={15} />
-            <span>Reintentar</span>
-          </button>
+          <button type="button" className="tn-btn principal" onClick={cargarDatos}><RefreshCw size={16} /> Reintentar</button>
+        </div>
+      ) : torneos.length === 0 ? (
+        <div className="tn-vacio">
+          <Trophy size={36} aria-hidden="true" />
+          <h2>Crea tu primer torneo</h2>
+          <div className="tn-acciones">
+            <button type="button" className="tn-btn principal" onClick={abrirModalCrear}><Plus size={16} /> Crear torneo</button>
+            <button type="button" className="tn-btn" onClick={() => abrirModalImportar(null)}><Upload size={16} /> Importar de Bandai</button>
+          </div>
         </div>
       ) : torneosFiltrados.length === 0 ? (
-        <div className="torneos-empty-state">
-          <Trophy size={42} className="empty-icon" />
-          <h3>No se encontraron torneos</h3>
-          <p>No hay eventos registrados para los filtros seleccionados.</p>
+        <div className="tn-vacio">
+          <h2>Ningún torneo coincide</h2>
           <button
             type="button"
-            className="btn-nuevo-torneo"
-            onClick={abrirModalCrear}
+            className="tn-btn"
+            onClick={() => { setBusqueda(""); setFiltroJuego("todos"); setFiltroEstado("todos"); }}
           >
-            <Plus size={15} />
-            <span>Crear el primer torneo</span>
+            Quitar filtros
           </button>
         </div>
       ) : (
-        <div className="torneos-grid">
+        <ul className="tn-lista">
           {torneosFiltrados.map((t) => {
             const m = calcularMetricasTorneo(t);
-            const badge = getJuegoBadge(t.juego);
-            const inscripcionCop = (t.costoInscripcion || 0).toLocaleString("es-CO");
-
+            const fecha = t.fecha ? new Date(t.fecha) : null;
+            const gestionar = () => {
+              setTorneoDetalle(t);
+              setTabGestionTorneo("participantes");
+            };
             return (
-              <div key={t.id} className="torneo-card">
-                {/* Cabecera de la tarjeta */}
-                <div className="torneo-card-header">
-                  <div className="torneo-badges-row">
-                    <span className="badge-franchise">{badge}</span>
-                    <span className={`badge-status status-${t.estado}`}>
-                      {t.estado === "proximo"
-                        ? "Próximo"
-                        : t.estado === "en_curso"
-                        ? "En Curso"
-                        : t.estado === "finalizado"
-                        ? "Finalizado"
-                        : "Cancelado"}
-                    </span>
-                  </div>
-
-                  {/* Acciones de administración en tarjeta */}
-                  <div className="torneo-card-admin-actions">
-                    <button
-                      type="button"
-                      className="btn-icon-action"
-                      onClick={() => abrirModalEditar(t)}
-                      title="Editar torneo"
-                    >
-                      <Edit2 size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-icon-action delete"
-                      onClick={() => handleEliminarTorneo(t.id)}
-                      title="Eliminar torneo"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Título y formato */}
-                <h3 className="torneo-card-title">{t.nombre}</h3>
-                <p className="torneo-card-format">
-                  <Sparkles size={13} />
-                  <span>{t.formato || "Formato oficial"}</span>
-                </p>
-
-                {/* Info de Fecha y Lugar */}
-                <div className="torneo-info-rows">
-                  <div className="info-row">
-                    <Calendar size={14} className="info-icon" />
-                    <span>{formatearFecha(t.fecha)}</span>
-                  </div>
-                  <div className="info-row">
-                    <MapPin size={14} className="info-icon" />
-                    <span className="truncate">{t.lugar || "Capsule Corp Gaming - Cali"}</span>
-                  </div>
-                </div>
-
-                {/* Barra de Cupos */}
-                <div className="torneo-cupos-section">
-                  <div className="cupos-labels">
-                    <span>
-                      <strong>{m.totalInscritos}</strong> / {t.cupoMaximo} participantes
-                    </span>
-                    <span className="cupos-left">
-                      {m.cuposDisponibles > 0 ? `${m.cuposDisponibles} disponibles` : "Cupos llenos"}
-                    </span>
-                  </div>
-                  <div className="cupos-bar-track">
-                    <div
-                      className="cupos-bar-fill"
-                      style={{ width: `${m.porcentajeLleno}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Premios y costo */}
-                <div className="torneo-pricing-footer">
-                  <div className="pricing-box">
-                    <span className="pricing-label">Inscripción</span>
-                    <span className="pricing-val">${inscripcionCop} COP</span>
-                  </div>
-
-                  <div className="recaudo-box">
-                    <span className="pricing-label">Recaudado</span>
-                    <span className="recaudo-val">${m.totalRecaudado.toLocaleString("es-CO")} COP</span>
-                  </div>
-                </div>
-
-                {t.premios && (
-                  <div className="torneo-premios-snippet">
-                    <strong>Premios:</strong> {t.premios}
-                  </div>
-                )}
-
-                {t.productosPremios && t.productosPremios.length > 0 && (
-                  <div className="torneo-card-prize-prods">
-                    <span className="tcpp-title">
-                      <Gift size={12} />
-                      <span>Premios en Producto:</span>
-                    </span>
-                    <div className="tcpp-chips">
-                      {t.productosPremios.slice(0, 3).map((pr) => (
-                        <span key={pr.id} className="tcpp-chip" title={`${pr.nombre} (${etiquetaPuesto(pr.puesto)})`}>
-                          {pr.imagen ? (
-                            <img src={pr.imagen} alt={pr.nombre} className="tcpp-thumb" />
-                          ) : (
-                            <Package size={11} />
-                          )}
-                          <span>{etiquetaPuesto(pr.puesto)}: {pr.cantidad > 1 ? `${pr.cantidad}x ` : ""}{pr.nombre}</span>
-                        </span>
-                      ))}
-                      {t.productosPremios.length > 3 && (
-                        <span className="tcpp-more">+{t.productosPremios.length - 3} más</span>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Botones de Acción */}
-                <div className="torneo-card-actions">
-                  <button
-                    type="button"
-                    className="btn-torneo-manage"
-                    onClick={() => {
-                      setTorneoDetalle(t);
-                      setTabGestionTorneo("participantes");
-                    }}
-                  >
-                    <Users size={15} />
-                    <span>Gestionar Jugadores ({m.totalInscritos})</span>
-                  </button>
-
-                  <a
-                    href={`https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(
-                      `¡Hola Capsule Corp Gaming! Quisiera inscribirme al torneo "${t.nombre}" del ${formatearFecha(t.fecha)}.`
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-torneo-whatsapp"
-                    title="Inscribirme por WhatsApp"
-                  >
-                    <MessageCircle size={15} />
-                    <span>Inscribir</span>
-                  </a>
-                </div>
-              </div>
+              <li key={t.id} className="tn-torneo">
+                <button type="button" className="tn-abrir" onClick={gestionar} aria-label={`Gestionar ${t.nombre}`}>
+                  <span className="tn-fecha">
+                    <strong>{fecha ? fecha.getDate() : "–"}</strong>
+                    {fecha ? fecha.toLocaleDateString("es-CO", { month: "short" }).replace(".", "") : "sin fecha"}
+                  </span>
+                  <span className="tn-nombre">
+                    <strong>{t.nombre}</strong>
+                    <small>
+                      {[t.juego, t.formato, fecha?.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ")}
+                    </small>
+                  </span>
+                  <span className={`tn-estado ${t.estado}`}>{ESTADOS_TEXTO[t.estado] || t.estado}</span>
+                  <span className="tn-dato">
+                    <strong>{m.totalInscritos}/{t.cupoMaximo}</strong>
+                    <small>jugadores</small>
+                  </span>
+                  <span className="tn-dato">
+                    <strong>${m.totalRecaudado.toLocaleString("es-CO")}</strong>
+                    {m.totalDeuda > 0 ? <small className="debe">deben ${m.totalDeuda.toLocaleString("es-CO")}</small> : <small>recaudado</small>}
+                  </span>
+                </button>
+                <span className="tn-herramientas">
+                  <button type="button" onClick={() => abrirModalEditar(t)} title="Editar" aria-label={`Editar ${t.nombre}`}><Edit2 size={16} /></button>
+                  <button type="button" onClick={() => handleEliminarTorneo(t.id)} title="Eliminar" aria-label={`Eliminar ${t.nombre}`}><Trash2 size={16} /></button>
+                </span>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
       {/* ========================================================= */}
@@ -1414,20 +1154,10 @@ export default function Torneos() {
                 <button
                   type="button"
                   className="btn-tm-action secondary"
-                  onClick={() => abrirModalImportar(torneoDetalle)}
-                  title="Importar resultados oficiales desde la tabla de Bandai TCG+"
+                  onClick={() => abrirModalImportar(torneoDetalle)} title="Importar resultados" aria-label="Importar resultados"
                 >
-                  <Sparkles size={14} />
-                  <span>Importar Bandai</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn-tm-action secondary"
-                  onClick={() => setModalPrizeWallAbierto(true)}
-                  title="Abrir el Muro de Premios (Prize Wall)"
-                >
-                  <Coins size={14} />
-                  <span>Prize Wall</span>
+                  <Upload size={14} />
+                  <span>Importar resultados</span>
                 </button>
                 <button
                   type="button"
@@ -1465,19 +1195,19 @@ export default function Torneos() {
                     </div>
                     <div className="tck-pill">
                       <span className="tck-label">Inscritos</span>
-                      <strong className="tck-val text-accent">{calculoPremios.numJugadores} Jugadores</strong>
+                      <strong className="tck-val text-accent">{calculoPremios.numJugadores}</strong>
                     </div>
                     <div className="tck-pill">
                       <span className="tck-label">Recaudo total</span>
                       <strong className="tck-val text-green">${calculoPremios.totalInscripcionCOP.toLocaleString("es-CO")}</strong>
                     </div>
                     <div className="tck-pill">
-                      <span className="tck-label">Bolsa CC Coins</span>
-                      <strong className="tck-val text-gold">🪙 {calculoPremios.totalWins} Coins (${calculoPremios.montoCcCoinsCOP.toLocaleString("es-CO")})</strong>
+                      <span className="tck-label">CC Coins</span>
+                      <strong className="tck-val text-gold">{calculoPremios.totalWins} (${calculoPremios.montoCcCoinsCOP.toLocaleString("es-CO")})</strong>
                     </div>
                     <div className="tck-pill">
                       <span className="tck-label">Sobres</span>
-                      <strong className="tck-val text-cyan">📦 {sobresAsignados} sobres</strong>
+                      <strong className="tck-val text-cyan">{sobresAsignados}</strong>
                     </div>
                     <div className="tck-pill tck-guarantee">
                       {repartoVencido ? <AlertCircle size={13} /> : repartoGuardado ? <CheckCircle2 size={13} className="text-green" /> : <Clock size={13} />}
@@ -1491,13 +1221,19 @@ export default function Torneos() {
                 <div className="reparto-warning" role="status">
                   <AlertCircle size={16} />
                   <span>
-                    Los jugadores, puestos, victorias o costo cambiaron después de guardar el reparto. Los premios y el saldo
-                    en caja ya no coinciden: vuelve a repartir la premiación.
+                    El torneo cambió después de repartir: vuelve a repartir la premiación.
                   </span>
                 </div>
               )}
 
-              {/* Pestañas de Gestión del Torneo (3 pestañas limpias) */}
+              {mensajeProdPremio && (
+                <div className="pp-success-toast">
+                  <CheckCircle2 size={16} />
+                  <span>{mensajeProdPremio}</span>
+                </div>
+              )}
+
+              {/* Pestañas de Gestión del Torneo */}
               <div className="torneo-modal-tabs">
                 <button
                   type="button"
@@ -1505,7 +1241,7 @@ export default function Torneos() {
                   onClick={() => setTabGestionTorneo("participantes")}
                 >
                   <Users size={15} />
-                  <span>Jugadores & Posiciones ({torneoDetalle.participantes?.length || 0})</span>
+                  <span>Jugadores ({torneoDetalle.participantes?.length || 0})</span>
                 </button>
 
                 <button
@@ -1513,8 +1249,8 @@ export default function Torneos() {
                   className={`torneo-tab-btn ${tabGestionTorneo === "economia" ? "active" : ""}`}
                   onClick={() => setTabGestionTorneo("economia")}
                 >
-                  <Coins size={15} />
-                  <span>Economía y rifa</span>
+                  <Gift size={15} />
+                  <span>Premios y rifa</span>
                 </button>
 
                 <button
@@ -1522,13 +1258,8 @@ export default function Torneos() {
                   className={`torneo-tab-btn ${tabGestionTorneo === "productos_premios" ? "active" : ""}`}
                   onClick={() => setTabGestionTorneo("productos_premios")}
                 >
-                  <Gift size={15} />
-                  <span>
-                    Premios de Tienda & Inventario
-                    {torneoDetalle.productosPremios?.length > 0 && (
-                      <span className="tab-counter-badge">{torneoDetalle.productosPremios.length}</span>
-                    )}
-                  </span>
+                  <Package size={15} />
+                  <span>Inventario</span>
                 </button>
               </div>
 
@@ -1544,8 +1275,7 @@ export default function Torneos() {
                         <div className="tpa-drawer-title">
                           <Plus size={16} className="text-accent" />
                           <div>
-                            <strong>Inscribir Nuevo Participante</strong>
-                            <span>Ingresa los datos del jugador. Se vinculará su mazo, Bandai ID y victorias.</span>
+                            <strong>Inscribir jugador</strong>
                           </div>
                         </div>
                         <button
@@ -1702,10 +1432,7 @@ export default function Torneos() {
                   {/* Barra de acción de la tabla de posiciones */}
                   <div className="torneo-players-action-bar">
                     <div className="tpa-left">
-                      <h4 className="tpa-title">Tabla Oficial de Posiciones ({torneoDetalle.participantes?.length || 0})</h4>
-                      <span className="tpa-subtitle">
-                        Escribe el puesto y las victorias de cada jugador (1 victoria = 1 CC Coin). Registra aquí los pagos; asigna premios y sincroniza stock en «Premios de Tienda e Inventario».
-                      </span>
+                      <h4 className="tpa-title">Tabla de posiciones</h4>
                     </div>
                     <div className="tpa-actions">
                       <button
@@ -1714,7 +1441,7 @@ export default function Torneos() {
                         onClick={() => setMostrarFormNuevoJugador(!mostrarFormNuevoJugador)}
                       >
                         <Plus size={14} />
-                        <span>{mostrarFormNuevoJugador ? "Ocultar Formulario" : "Inscribir Jugador"}</span>
+                        <span>{mostrarFormNuevoJugador ? "Cerrar" : "Inscribir jugador"}</span>
                       </button>
                     </div>
                   </div>
@@ -1724,7 +1451,7 @@ export default function Torneos() {
                     {(!torneoDetalle.participantes || torneoDetalle.participantes.length === 0) ? (
                       <div className="table-empty-notice">
                         <Users size={32} className="text-muted" />
-                        <p>Aún no hay jugadores inscritos en este torneo.</p>
+                        <p>Aún no hay jugadores inscritos.</p>
                       </div>
                     ) : (
                       <table className="torneo-table">
@@ -1796,7 +1523,6 @@ export default function Torneos() {
                                 <td className="col-cc-coins" style={{ textAlign: "center" }}>
                                   <div className="cc-coins-cell">
                                     <span className="coin-chip">
-                                      🪙
                                       <CeldaNumero
                                         valor={playerCoins}
                                         etiqueta={`Victorias de ${p.nombre}`}
@@ -1863,7 +1589,7 @@ export default function Torneos() {
                                             setTextoPremioEdicion("");
                                           }}
                                         >
-                                          + Asignar premio físico
+                                          + Agregar premio
                                         </button>
                                       )}
                                     </div>
@@ -1975,15 +1701,8 @@ export default function Torneos() {
                               </div>
                               <div>
                                 <div className="tep-title-row">
-                                  <strong>Reparto del recaudo</strong>
-                                  <span className="badge-tep-guarantee">
-                                    <CheckCircle2 size={13} />
-                                    <span>CC Coins, premios y saldo</span>
-                                  </span>
+                                  <strong>Premiación</strong>
                                 </div>
-                                <p>
-                                  Cada victoria genera 1 CC Coin. Con el resto se premia al top 2 (4 jugadores), top 3 (de 5 a 7), top 4 (de 8 a 13) o top 5 (desde 14), más un sobre de rifa desde 5 jugadores. Lo que no complete otro sobre queda en la caja de saldos.
-                                </p>
                               </div>
                             </div>
                             <button
@@ -1998,43 +1717,25 @@ export default function Torneos() {
                           </div>
 
                           <div className="tep-grid">
-                            <div className="tep-col">
-                              <span className="tep-label">Recaudo Total ({calculoPremios.numJugadores} jugadores)</span>
-                              <strong className="tep-value">${calculoPremios.totalInscripcionCOP.toLocaleString("es-CO")} COP</strong>
-                              <small className="tep-sub">${(torneoDetalle.costoInscripcion || 0).toLocaleString("es-CO")} COP por jugador</small>
-                            </div>
-
-                            <div className="tep-col highlight-coins">
-                              <span className="tep-label">Asignado a CC Coins (Prize Wall)</span>
-                              <strong className="tep-value">${calculoPremios.montoCcCoinsCOP.toLocaleString("es-CO")} COP</strong>
-                              <small className="tep-sub">🪙 {calculoPremios.totalWins} Wins acumuladas ($2.000 COP/win)</small>
-                            </div>
-
                             <div className="tep-col highlight-packs">
-                              <span className="tep-label">Pozo después de CC Coins</span>
+                              <span className="tep-label">Pozo para premios</span>
                               <strong className="tep-value">${calculoPremios.poolRestanteCOP.toLocaleString("es-CO")} COP</strong>
-                              <small className="tep-sub">{repartoGuardado ? `$${valorProductos.toLocaleString("es-CO")} en productos asignados` : "Pendiente de asignar desde el catálogo"}</small>
+                              {repartoGuardado && <small className="tep-sub">${valorProductos.toLocaleString("es-CO")} en premios</small>}
                             </div>
 
                             <div className="tep-col">
                               <span className="tep-label">{repartoGuardado ? "Saldo en caja" : "Saldo estimado"}</span>
                               <strong className="tep-value">${saldoCaja.toLocaleString("es-CO")} COP</strong>
-                              <small className="tep-sub">{repartoGuardado ? "Acumulado con los demás torneos" : "Se guarda al confirmar el reparto"}</small>
                             </div>
                           </div>
 
-                          <div className="tep-footer-bar">
-                            <span className="tep-footer-note">
-                              {!repartoGuardado && <>Estimado con <strong>{nombreSobre}</strong> a <strong>${calculoPremios.precioSobre.toLocaleString("es-CO")} COP</strong> · </>}El inventario se descuenta por separado.
-                            </span>
-                          </div>
                         </div>
 
                         {/* Desglose de Premios por Puesto */}
                         <div className="torneo-prize-breakdown-card">
                           <h4 className="tpb-title">
                             <Trophy size={16} className="text-accent" />
-                            <span>{repartoGuardado ? "Premios asignados" : "Estimación por puesto"} ({calculoPremios.numJugadores} jugadores)</span>
+                            <span>{repartoGuardado ? "Premios asignados" : "Estimación por puesto"}</span>
                           </h4>
                           <div className="tpb-grid">
                             {Array.from({ length: calculoPremios.puestosPremiados }, (_, i) => i + 1).map((puesto) => {
@@ -2048,9 +1749,8 @@ export default function Torneos() {
                                 : `${sobresPorPuesto[puesto] ?? 0}x ${nombreSobre}`;
                               return (
                                 <div key={puesto} className={`tpb-col ${["tpb-gold", "tpb-silver", "tpb-bronze"][puesto - 1] || "tpb-star"}`}>
-                                  <span className="tpb-pos">{["🏆", "🥈", "🥉"][puesto - 1] || "⭐"} {puesto}° Lugar</span>
+                                  <span className="tpb-pos">{puesto}° lugar</span>
                                   <strong>{descripcion || "Sin premio asignado"}</strong>
-                                  <p>CC Coins por victorias se registran aparte.</p>
                                 </div>
                               );
                             })}
@@ -2060,15 +1760,15 @@ export default function Torneos() {
                         {calculoPremios.numJugadores < 5 ? (
                           <div className="torneo-rifa-nota">
                             <Gift size={18} />
-                            <span>{calculoPremios.numJugadores === 4 ? "No aplica rifa para torneos de 4 participantes." : "La rifa está disponible desde 5 participantes."}</span>
+                            <span>La rifa es desde 5 jugadores.</span>
                           </div>
                         ) : sobresRifa > 0 ? (
                           <div className="torneo-rifa-bar">
                             <div className="trb-info">
                               <Gift size={22} className="text-accent" />
                               <div>
-                                <strong>Sobre reservado para la rifa ({sobresRifa})</strong>
-                                <p>Elegibles: participantes que recibieron máximo 1 sobre de tienda. Se habilita desde 5 jugadores.</p>
+                                <strong>Rifa de {sobresRifa === 1 ? "1 sobre" : `${sobresRifa} sobres`}</strong>
+                                <p>Participan quienes recibieron máximo 1 sobre.</p>
                               </div>
                             </div>
 
@@ -2105,7 +1805,7 @@ export default function Torneos() {
                         ) : (
                           <div className="torneo-rifa-nota">
                             <Gift size={18} />
-                            <span>No hay un sobre reservado. Reparte la premiación para calcular si el pozo alcanza.</span>
+                            <span>El pozo no alcanza para el sobre de la rifa.</span>
                           </div>
                         )}
 
@@ -2129,9 +1829,6 @@ export default function Torneos() {
                   {/* PANEL DE CONTROL DE SINCRONIZACIÓN DE STOCK Y PRODUCTOS DE TORNEO */}
                   {(() => {
                     const resumenStock = obtenerResumenStockTorneo(torneoDetalle);
-                    const productoBase = catalogoPremios.find(
-                      (producto) => producto.id === torneoDetalle.productoBasePremioId
-                    );
 
                     return (
                       <div className="torneo-sync-inventory-panel">
@@ -2142,50 +1839,31 @@ export default function Torneos() {
                             </div>
                             <div>
                               <div className="tsip-title-row">
-                                <h4 className="tsip-title">Sincronización de Premios con Inventario</h4>
-                                <span className="badge-tep-guarantee">
-                                  <Sparkles size={13} />
-                                  <span>Descuento independiente</span>
-                                </span>
+                                <h4 className="tsip-title">Inventario del torneo</h4>
                               </div>
-                              <p className="tsip-sub">
-                                Guarda la distribución sin tocar el inventario. Cuando confirmes la entrega, descuenta aquí las unidades asignadas.
-                              </p>
                             </div>
                           </div>
 
                           <div className="tsip-status-badge">
                             {torneoDetalle.stockPremiosDescontado ? (
                               <span className="badge-stock-descontado-ok">
-                                <Check size={13} /> Stock Descontado en Inventario
+                                <Check size={13} /> Descontado
                               </span>
                             ) : (
                               <span className="badge-stock-pendiente">
-                                <Clock size={13} /> Pendiente por Descontar
+                                <Clock size={13} /> Sin descontar
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <div className="tsip-booster-select-row">
-                          <div className="tsip-bs-info">
-                            <strong className="tsip-bs-label">Sobre de la rifa:</strong>
-                            <span className="tsip-bs-desc">
-                              {productoBase
-                                ? `${productoBase.nombre} • $${Number(productoBase.valorCop || 0).toLocaleString("es-CO")} COP`
-                                : "Se elige dentro de Repartir premiación."}
-                            </span>
+
+                        {!torneoDetalle.productosPremios?.length && (
+                          <div className="pp-empty-state">
+                            <Package size={34} />
+                            <p>Primero reparte la premiación.</p>
                           </div>
-                          <button
-                            type="button"
-                            className="btn-sync-action secondary"
-                            onClick={abrirModalRepartirPremios}
-                            disabled={torneoDetalle.stockPremiosDescontado}
-                          >
-                            <Gift size={14} />
-                            <span>Repartir premiación</span>
-                          </button>
-                        </div>
+                        )}
 
                         {/* Checklist de disponibilidad en tiempo real */}
                         {resumenStock && (
@@ -2203,12 +1881,12 @@ export default function Torneos() {
                                   <div className="tsip-card-title-row">
                                     <strong className="tsip-item-name" title={reqItem.nombre}>{reqItem.nombre}</strong>
                                     <span className={`tsip-status-pill ${reqItem.suficiente ? "pill-ok" : "pill-warn"}`}>
-                                      {reqItem.suficiente ? "✅ Stock Disponible" : "⚠️ Stock Insuficiente"}
+                                      {reqItem.suficiente ? "Alcanza" : "No alcanza"}
                                     </span>
                                   </div>
                                   <div className="tsip-card-metric-row">
                                     <span>Necesarios: <strong>{reqItem.requerido} uds</strong></span>
-                                    <span>En Inventario: <strong className={reqItem.suficiente ? "text-success" : "text-danger"}>{reqItem.stockActual} uds</strong></span>
+                                    <span>En inventario: <strong className={reqItem.suficiente ? "text-success" : "text-danger"}>{reqItem.stockActual} uds</strong></span>
                                   </div>
                                   <span className="tsip-card-detail">{reqItem.detalle}</span>
                                 </div>
@@ -2221,7 +1899,7 @@ export default function Torneos() {
                           <div className="tsip-left-actions">
                             {torneoDetalle.stockPremiosDescontado ? (
                               <span className="tsip-recalc-status">
-                                Inventario descontado. Revierte el descuento para cambiar la premiación.
+                                Para cambiar la premiación, revierte el descuento.
                               </span>
                             ) : (
                               <button
@@ -2229,7 +1907,6 @@ export default function Torneos() {
                                 className="btn-sync-action primary"
                                 onClick={handleDescontarStockPremios}
                                 disabled={descontandoStock || !torneoDetalle.productosPremios?.length || !resumenStock?.todoSuficiente}
-                                title="Descuenta las unidades asignadas del inventario"
                               >
                                 <CheckCircle2 size={14} />
                                 <span>{descontandoStock ? "Descontando..." : "Descontar inventario"}</span>
@@ -2243,139 +1920,16 @@ export default function Torneos() {
                                 type="button"
                                 className="btn-sync-action danger"
                                 onClick={handleRevertirStock}
-                                title="Devuelve al inventario del catálogo los productos descontados para este torneo"
                               >
                                 <RefreshCw size={14} />
-                                <span>Revertir Descuento</span>
+                                <span>Revertir descuento</span>
                               </button>
                             )}
-                            <button
-                              type="button"
-                              className="btn-sync-action neutral"
-                              onClick={() => setModalCatalogoAbierto(true)}
-                              title="Abrir catálogo para añadir stock o nuevos productos"
-                            >
-                              <Package size={14} />
-                              <span>Catálogo ({catalogoPremios.length})</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-sync-action neutral"
-                              onClick={handleCargarKitsMensuales}
-                              title="Reponer inventario de kits mensuales Bandai (7 Winner + 56 Tournament Packs)"
-                            >
-                              <Gift size={14} />
-                              <span>Cargar Kits Mensuales</span>
-                            </button>
                           </div>
                         </div>
                       </div>
                     );
                   })()}
-
-                  <div className="prize-products-header-row" style={{ marginTop: "24px" }}>
-                    <div>
-                      <div className="pp-title-with-badge">
-                        <h4 className="pp-title">Productos configurados</h4>
-                      </div>
-                      <p className="pp-subtitle">
-                        Asignación por puesto y unidades que se descontarán del inventario.
-                      </p>
-                    </div>
-
-                    <div className="pp-header-actions">
-                      <button
-                        type="button"
-                        className="btn-abrir-cat-modal"
-                        onClick={() => setModalCatalogoAbierto(true)}
-                        title="Abrir el catálogo general para agregar productos o ajustar stock"
-                      >
-                        <Package size={15} />
-                        <span>Abrir Catálogo ({catalogoPremios.length})</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {mensajeProdPremio && (
-                    <div className="pp-success-toast">
-                      <CheckCircle2 size={16} />
-                      <span>{mensajeProdPremio}</span>
-                    </div>
-                  )}
-
-                  {/* Grilla de productos ya vinculados a este torneo */}
-                  <div className="prize-products-list-wrapper">
-                    <div className="pp-list-header">
-                      <h5>Premios del torneo ({torneoDetalle.productosPremios?.length || 0})</h5>
-                      <span className="pp-list-counter">
-                        {torneoDetalle.participantes?.length || 0} jugadores inscritos
-                      </span>
-                    </div>
-
-                    {(!torneoDetalle.productosPremios || torneoDetalle.productosPremios.length === 0) ? (
-                      <div className="pp-empty-state">
-                        <Package size={34} />
-                        <p>La premiación todavía no está repartida.</p>
-                        <small>Elige productos del catálogo y revisa cómo se asignan antes de guardar.</small>
-                        <button type="button" className="btn-repartir-premios" onClick={abrirModalRepartirPremios}>
-                          <Gift size={15} />
-                          <span>Repartir premiación</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="prize-products-grid">
-                        {torneoDetalle.productosPremios.map((prod) => {
-                          const puestoLabel =
-                            prod.puesto === "1" ? "🏆 1° Lugar" :
-                            prod.puesto === "2" ? "🥈 2° Lugar" :
-                            prod.puesto === "3" ? "🥉 3° Lugar" :
-                            prod.puesto === "4" ? "⭐ 4° Lugar" :
-                            prod.puesto === "top4" ? "🎖️ Top 4" :
-                            prod.puesto === "top8" ? "🎖️ Top 8" :
-                            prod.puesto === "todos" ? "🎁 Todos los participantes" :
-                            prod.puesto === "rifa" ? "🎲 Rifa" :
-                            prod.puesto === "divisible" ? "Producto divisible" :
-                            `Puesto ${prod.puesto}`;
-
-                          const catProd = catalogoPremios.find(
-                            (c) => c.id === prod.catalogoId || c.nombre.toLowerCase().trim() === prod.nombre.toLowerCase().trim()
-                          );
-
-                          return (
-                            <div key={prod.id} className="prize-product-card">
-                              <div className="pp-card-thumb-wrap">
-                                {prod.imagen ? (
-                                  <img src={prod.imagen} alt={prod.nombre} className="pp-card-thumb-img" />
-                                ) : (
-                                  <div className="pp-card-thumb-fallback">
-                                    <Package size={22} />
-                                  </div>
-                                )}
-                                <span className="pp-card-qty-badge">{prod.cantidad}x</span>
-                              </div>
-
-                              <div className="pp-card-details">
-                                <span className="pp-card-puesto-tag">{puestoLabel}</span>
-                                <strong className="pp-card-name" title={prod.nombre}>{prod.nombre}</strong>
-                                <div className="pp-card-meta-row">
-                                  {catProd ? (
-                                    <span className="pp-card-cat-stock">
-                                      Stock en catálogo: <strong>{catProd.stock}</strong>
-                                    </span>
-                                  ) : null}
-                                  {Number(prod.valorCop) > 0 && (
-                                    <span className="pp-card-valor">
-                                      ${Number(prod.valorCop).toLocaleString("es-CO")} COP
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
             </div>
@@ -2406,8 +1960,7 @@ export default function Torneos() {
           >
             <div className="torneo-modal-header">
               <div>
-                <span className="modal-badge">{torneoEditando ? "Edición" : "Nuevo Evento"}</span>
-                <h2 className="modal-title">{torneoEditando ? "Editar Torneo" : "Crear Nuevo Torneo"}</h2>
+                <h2 className="modal-title">{torneoEditando ? "Editar torneo" : "Crear torneo"}</h2>
               </div>
               <button
                 type="button"
@@ -2514,15 +2067,6 @@ export default function Torneos() {
                 </label>
               </div>
 
-              <div className="torneo-form-premiacion-banner">
-                <Package size={18} />
-                <div>
-                  <strong>Premiación en Productos de la Tienda (Catálogo)</strong>
-                  <p>
-                    No se entrega premiación en efectivo. Todos los premios (Displays, Sobres Oficiales, Tournament Packs y Cartas Winner) se vinculan directamente desde el <em>Catálogo de Premios</em> de la tienda y se descuentan del inventario físico en automático.
-                  </p>
-                </div>
-              </div>
 
               <div className="form-cols-row">
                 <label className="form-field">
@@ -2556,7 +2100,7 @@ export default function Torneos() {
                 </button>
                 <button type="submit" className="btn-save-torneo">
                   <Check size={16} />
-                  <span>{torneoEditando ? "Guardar Cambios" : "Crear Torneo"}</span>
+                  <span>{torneoEditando ? "Guardar cambios" : "Crear torneo"}</span>
                 </button>
               </div>
             </form>
@@ -2575,18 +2119,11 @@ export default function Torneos() {
           >
             <div className="torneo-modal-header">
               <div>
-                <span className="modal-badge badge-sparkles">
-                  <Sparkles size={12} /> Auto-Importador Bandai / Riftbound
-                </span>
                 <h2 className="modal-title">
                   {torneoDestinoImportacion
-                    ? `Importar Resultados a: ${torneoDestinoImportacion.nombre}`
-                    : "Crear Torneo desde Tabla Bandai TCG+ / Riftbound"}
+                    ? `Importar resultados a ${torneoDestinoImportacion.nombre}`
+                    : "Importar torneo"}
                 </h2>
-                <p className="modal-subtitle">
-                  Pega el texto copiado de la tabla de Bandai TCG+. Detectaremos automáticamente los Nicknames,
-                  IDs de Bandai, puestos y asignaremos los premios.
-                </p>
               </div>
               <button
                 type="button"
@@ -2598,23 +2135,10 @@ export default function Torneos() {
             </div>
 
             <form onSubmit={handleConfirmarImportacion} className="torneo-modal-body form-body">
-              {/* Ejemplo y tabla de resultados */}
-              <div className="import-source-toolbar">
-                <button
-                  type="button"
-                  className="btn-import-sample"
-                  onClick={cargarEjemploBandai}
-                  title="Cargar la tabla de ejemplo de Bandai"
-                >
-                  <Sparkles size={14} />
-                  <span>Cargar Ejemplo</span>
-                </button>
-              </div>
-
               <div className="import-text-box">
                 <label className="form-field full-width">
                   <span className="import-label-flex">
-                    <span>Pega aquí la tabla de posiciones copiada de Bandai TCG+</span>
+                    <span>Pega la tabla de posiciones de Bandai TCG+</span>
                     <small>Formato: Posición | Membership Number | Nickname | Puntos | OMW %</small>
                   </span>
                   <textarea
@@ -2630,12 +2154,13 @@ export default function Torneos() {
               {/* Datos Generales del Torneo */}
               {!torneoDestinoImportacion && (
                 <div className="import-tournament-fields">
-                  <h4 className="import-section-heading">Configuración del Evento</h4>
+                  <h4 className="import-section-heading">Datos del torneo</h4>
                   <div className="form-cols-row">
                     <label className="form-field">
                       <span>Nombre del Torneo *</span>
                       <input
                         type="text"
+                        placeholder="Ej: Torneo semanal"
                         value={importNombre}
                         onChange={(e) => setImportNombre(e.target.value)}
                         required
@@ -2675,40 +2200,19 @@ export default function Torneos() {
                     </label>
                   </div>
 
-                  <div className="import-premiacion-cat-info">
-                    <div className="ipci-icon">
-                      <Package size={18} />
-                    </div>
-                    <div className="ipci-text">
-                      <strong>Productos pendientes de repartir</strong>
-                      <p>
-                        El torneo se crea con las CC Coins por victorias. Después eliges los premios del catálogo y revisas la asignación; el inventario no se descuenta al guardar.
-                      </p>
-                    </div>
-                  </div>
                 </div>
               )}
 
               {/* Vista Previa de Participantes Detectados */}
+              {participantesParseados.length > 0 && (
               <div className="parsed-preview-box">
                 <div className="parsed-preview-header">
                   <div className="pp-count-wrap">
                     <UserCheck size={18} className="text-cyan" />
-                    <strong>{participantesParseados.length} Jugadores Detectados</strong>
+                    <strong>{participantesParseados.length === 1 ? "1 jugador detectado" : `${participantesParseados.length} jugadores detectados`}</strong>
                   </div>
-                  {participantesParseados.length > 0 && (
-                    <span className="parsed-pool-calc">
-                      <Sparkles size={13} /> Productos físicos pendientes de asignar
-                    </span>
-                  )}
                 </div>
 
-                {participantesParseados.length === 0 ? (
-                  <div className="parsed-empty-state">
-                    <AlertCircle size={20} className="text-amber" />
-                    <p>Aún no se han detectado jugadores. Haz clic en "Cargar Ejemplo" o pega el texto arriba.</p>
-                  </div>
-                ) : (
                   <div className="parsed-table-wrap">
                     {/* Resumen Económico del Torneo a Importar */}
                     {(() => {
@@ -2720,18 +2224,12 @@ export default function Torneos() {
                             <strong>${calculoPrev.totalInscripcionCOP.toLocaleString("es-CO")} COP</strong>
                           </div>
                           <div className="ies-item highlight-coins">
-                            <span>🪙 CC Coins Prize Wall</span>
+                            <span>CC Coins</span>
                             <strong>${calculoPrev.montoCcCoinsCOP.toLocaleString("es-CO")} COP ({calculoPrev.totalWins} Wins)</strong>
                           </div>
                           <div className="ies-item highlight-packs">
-                            <span>Pozo después de CC Coins</span>
+                            <span>Pozo para premios</span>
                             <strong>${calculoPrev.poolRestanteCOP.toLocaleString("es-CO")} COP</strong>
-                          </div>
-                          <div className="ies-item highlight-payout">
-                            <span>Rifa al repartir</span>
-                            <strong className="text-green">
-                              {calculoPrev.sobresRifa ? "1 sobre reservado" : participantesParseados.length === 4 ? "No aplica con 4" : participantesParseados.length < 5 ? "Disponible desde 5" : "Pozo insuficiente"}
-                            </strong>
                           </div>
                         </div>
                       );
@@ -2745,9 +2243,8 @@ export default function Torneos() {
                           <th>Nickname / Usuario</th>
                           <th>Puntos</th>
                           <th>Victorias</th>
-                          <th>🪙 CC Coins</th>
+                          <th>CC Coins</th>
                           <th>OMW %</th>
-                          <th>Premios de tienda</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2781,37 +2278,18 @@ export default function Torneos() {
                                   </span>
                                 </td>
                                 <td className="cell-coins">
-                                  <span className="coin-chip">🪙 <strong>{ccCoins}</strong></span>
+                                  <span className="coin-chip"><strong>{ccCoins}</strong></span>
                                 </td>
                                 <td className="cell-omw">{p.omw || "-"}</td>
-                                <td className="cell-prize">
-                                  <span className="prize-preview-badge">
-                                    Se asignan al repartir
-                                  </span>
-                                </td>
                               </tr>
                             );
                           });
                         })()}
                       </tbody>
                     </table>
-                    {participantesParseados.length >= 5 && (
-                      <div className="import-rifa-note">
-                        <Gift size={15} />
-                        <span>
-                          <strong>Rifa:</strong> se reserva un sobre al guardar el reparto; participan quienes reciban máximo 1 sobre de tienda.
-                        </span>
-                      </div>
-                    )}
-                    {participantesParseados.length === 4 && (
-                      <div className="import-rifa-note">
-                        <Gift size={15} />
-                        <span>No aplica rifa para torneos de 4 participantes.</span>
-                      </div>
-                    )}
                   </div>
-                )}
               </div>
+              )}
 
               {/* Botones de acción modal */}
               <div className="modal-form-actions">
@@ -2827,11 +2305,11 @@ export default function Torneos() {
                   className="btn-confirm-import"
                   disabled={participantesParseados.length === 0 || ocupado}
                 >
-                  <Sparkles size={16} />
+                  <Check size={16} />
                   <span>
                     {ocupado ? "Guardando..." : torneoDestinoImportacion
-                      ? `Actualizar Torneo con ${participantesParseados.length} Jugadores`
-                      : `Crear Torneo Automático (${participantesParseados.length} Jugadores)`}
+                      ? "Actualizar torneo"
+                      : "Crear torneo"}
                   </span>
                 </button>
               </div>
@@ -2851,19 +2329,13 @@ export default function Torneos() {
           >
             <div className="torneo-modal-header">
               <div className="torneo-modal-header-info">
-                <div className="modal-badge-row">
-                  <span className="modal-badge">Inventario General</span>
-                </div>
-                <h2 className="modal-title">Catálogo de Premios & Inventario</h2>
-                <p className="modal-subtitle">
-                  Gestiona los productos disponibles para torneos. Su stock se descuenta en automático al asignar las premiaciones.
-                </p>
+                <h2 className="modal-title">Catálogo de premios</h2>
               </div>
               <button
                 type="button"
                 className="btn-modal-close"
                 onClick={() => setModalCatalogoAbierto(false)}
-                title="Cerrar Catálogo"
+                title="Cerrar"
               >
                 <X size={18} />
               </button>
@@ -2912,7 +2384,7 @@ export default function Torneos() {
                     title="Cargar o reponer los 7 Kits Mensuales de Bandai (7 Sobres Winner + 56 Tournament Packs)"
                   >
                     <Package size={14} />
-                    <span>Cargar 7 Kits Bandai</span>
+                    <span>Reponer kits de Bandai</span>
                   </button>
 
                   <button
@@ -2927,7 +2399,7 @@ export default function Torneos() {
                     }}
                   >
                     <Plus size={15} />
-                    <span>{mostrarFormNuevoCat ? "Cerrar Formulario" : "Nuevo Producto"}</span>
+                    <span>{mostrarFormNuevoCat ? "Cerrar" : "Nuevo producto"}</span>
                   </button>
                 </div>
               </div>
@@ -3122,7 +2594,7 @@ export default function Torneos() {
                       <div className="cat-empty-view">
                         <Package size={36} />
                         <p>No se encontraron productos en el catálogo.</p>
-                        <small>Haz clic en "Nuevo Producto" para registrar premios en el inventario.</small>
+                        <small>Agrega el primero con «Nuevo producto».</small>
                       </div>
                     );
                   }
@@ -3198,21 +2670,6 @@ export default function Torneos() {
                 })()}
               </div>
             </div>
-
-            <div className="modal-footer cat-modal-footer">
-              <div className="cat-footer-summary">
-                <span>Total de productos: <strong>{catalogoPremios.length}</strong></span>
-                <span>•</span>
-                <span>Unidades en inventario: <strong>{catalogoPremios.reduce((acc, p) => acc + (Number(p.stock) || 0), 0)}</strong></span>
-              </div>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => setModalCatalogoAbierto(false)}
-              >
-                Cerrar Catálogo
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -3228,19 +2685,13 @@ export default function Torneos() {
           >
             <div className="torneo-modal-header">
               <div className="torneo-modal-header-info">
-                <div className="modal-badge-row">
-                  <span className="modal-badge pw-coin-badge">🪙 CC Coins & Prize Wall</span>
-                </div>
-                <h2 className="modal-title">Muro de Premios Oficial • Prize Wall</h2>
-                <p className="modal-subtitle">
-                  1 Victoria en torneo = 1 CC Coin ($2.000 COP) • Acumula tus CC Coins y reclama productos exclusivos que no se venden en tienda.
-                </p>
+                <h2 className="modal-title">Muro de premios</h2>
               </div>
               <button
                 type="button"
                 className="btn-modal-close"
                 onClick={() => setModalPrizeWallAbierto(false)}
-                title="Cerrar Prize Wall"
+                title="Cerrar"
               >
                 <X size={18} />
               </button>
@@ -3264,7 +2715,7 @@ export default function Torneos() {
                     onClick={() => setSubTabPrizeWall("items")}
                   >
                     <Package size={15} />
-                    <span>Artículos del Prize Wall ({itemsPrizeWall.length})</span>
+                    <span>Artículos ({itemsPrizeWall.length})</span>
                   </button>
                   <button
                     type="button"
@@ -3272,7 +2723,7 @@ export default function Torneos() {
                     onClick={() => setSubTabPrizeWall("jugadores")}
                   >
                     <Users size={15} />
-                    <span>Saldos de CC Coins ({saldosCcCoins.length})</span>
+                    <span>Saldos ({saldosCcCoins.length})</span>
                   </button>
                   <button
                     type="button"
@@ -3280,7 +2731,7 @@ export default function Torneos() {
                     onClick={() => setSubTabPrizeWall("historial")}
                   >
                     <Award size={15} />
-                    <span>Historial de Canjes ({canjesPrizeWall.length})</span>
+                    <span>Canjes ({canjesPrizeWall.length})</span>
                   </button>
                 </div>
 
@@ -3289,7 +2740,7 @@ export default function Torneos() {
                     <Search size={14} />
                     <input
                       type="text"
-                      placeholder="Buscar en el Prize Wall..."
+                      placeholder="Buscar..."
                       value={busquedaPW}
                       onChange={(e) => setBusquedaPW(e.target.value)}
                     />
@@ -3306,7 +2757,7 @@ export default function Torneos() {
                     onClick={() => setMostrarFormNuevoPW(!mostrarFormNuevoPW)}
                   >
                     <Plus size={15} />
-                    <span>{mostrarFormNuevoPW ? "✕ Cancelar" : "+ Agregar Artículo al Prize Wall"}</span>
+                    <span>{mostrarFormNuevoPW ? "Cerrar" : "Nuevo artículo"}</span>
                   </button>
                 </div>
               </div>
@@ -3339,7 +2790,7 @@ export default function Torneos() {
                     </label>
 
                     <label className="form-field">
-                      <span>Costo en 🪙 CC Coins *</span>
+                      <span>Costo en CC Coins *</span>
                       <input
                         type="number"
                         min="1"
@@ -3391,7 +2842,7 @@ export default function Torneos() {
                         disabled={guardandoPWItem}
                       >
                         <Check size={14} />
-                        <span>{guardandoPWItem ? "Guardando..." : "Guardar en Prize Wall"}</span>
+                        <span>{guardandoPWItem ? "Guardando..." : "Guardar"}</span>
                       </button>
                     </div>
                   </div>
@@ -3409,7 +2860,7 @@ export default function Torneos() {
                         <div>
                           <strong>Canjear: {canjeItemActivo.nombre}</strong>
                           <span className="pw-rm-cost">
-                            Costo: 🪙 <strong>{canjeItemActivo.costoCcCoins} CC Coins</strong> c/u (Equiv. ${(canjeItemActivo.costoCcCoins * 2000).toLocaleString("es-CO")} COP)
+                            Costo: <strong>{canjeItemActivo.costoCcCoins} CC Coins</strong> c/u (Equiv. ${(canjeItemActivo.costoCcCoins * 2000).toLocaleString("es-CO")} COP)
                           </span>
                         </div>
                         <button
@@ -3437,7 +2888,7 @@ export default function Torneos() {
                                   value={j.key}
                                   disabled={j.saldoActualCoins < canjeItemActivo.costoCcCoins * (Number(canjeCantidad) || 1)}
                                 >
-                                  {j.nombre} ({j.nickname}) — Saldo: 🪙 {j.saldoActualCoins} CC Coins (${j.saldoActualCOP.toLocaleString("es-CO")} COP)
+                                  {j.nombre} ({j.nickname}) — Saldo: {j.saldoActualCoins} CC Coins (${j.saldoActualCOP.toLocaleString("es-CO")} COP)
                                   {j.saldoActualCoins < canjeItemActivo.costoCcCoins * (Number(canjeCantidad) || 1) ? " [Insuficiente]" : ""}
                                 </option>
                               ))}
@@ -3462,7 +2913,7 @@ export default function Torneos() {
                             disabled={canjeando || !canjeJugadorKey}
                           >
                             <Sparkles size={14} />
-                            <span>{canjeando ? "Procesando..." : `Confirmar Canje (🪙 ${canjeItemActivo.costoCcCoins * (Number(canjeCantidad) || 1)} Coins)`}</span>
+                            <span>{canjeando ? "Procesando..." : `Confirmar Canje (${canjeItemActivo.costoCcCoins * (Number(canjeCantidad) || 1)} Coins)`}</span>
                           </button>
                         </div>
                       </form>
@@ -3566,9 +3017,9 @@ export default function Torneos() {
                 <div className="pw-players-section">
                   <div className="pw-players-summary-bar">
                     <div>
-                      <strong>Bolsa de CC Coins de la Comunidad</strong>
+                      <strong>CC Coins</strong>
                       <p>
-                        Total ganado por victorias: <strong>🪙 {saldosCcCoins.reduce((a, b) => a + b.totalGanadoCoins, 0)} CC Coins</strong> (${(saldosCcCoins.reduce((a, b) => a + b.totalGanadoCoins, 0) * 2000).toLocaleString("es-CO")} COP) • Saldo actual disponible: <strong>🪙 {saldosCcCoins.reduce((a, b) => a + b.saldoActualCoins, 0)} CC Coins</strong>.
+                        Total ganado por victorias: <strong>{saldosCcCoins.reduce((a, b) => a + b.totalGanadoCoins, 0)} CC Coins</strong> (${(saldosCcCoins.reduce((a, b) => a + b.totalGanadoCoins, 0) * 2000).toLocaleString("es-CO")} COP) • Saldo actual disponible: <strong>{saldosCcCoins.reduce((a, b) => a + b.saldoActualCoins, 0)} CC Coins</strong>.
                       </p>
                     </div>
                   </div>
@@ -3620,7 +3071,7 @@ export default function Torneos() {
                             </td>
                             <td>
                               <span className="coin-chip">
-                                🪙 {j.totalGanadoCoins}
+                                {j.totalGanadoCoins}
                               </span>
                             </td>
                             <td>
@@ -3631,7 +3082,7 @@ export default function Torneos() {
                             <td>
                               <div className="cc-coins-cell">
                                 <span className="coin-chip highlight">
-                                  🪙 <strong>{j.saldoActualCoins} CC Coins</strong>
+                                  <strong>{j.saldoActualCoins} CC Coins</strong>
                                 </span>
                                 <small className="coin-fiat-eq">${j.saldoActualCOP.toLocaleString("es-CO")} COP</small>
                               </div>
@@ -3661,8 +3112,7 @@ export default function Torneos() {
                   {canjesPrizeWall.length === 0 ? (
                     <div className="pw-empty-state">
                       <Award size={36} />
-                      <p>Aún no se han realizado canjes en el Prize Wall.</p>
-                      <small>Cuando un jugador canjee sus CC Coins acumuladas por playmats, fundas o promos, el registro aparecerá aquí.</small>
+                      <p>Aún no hay canjes.</p>
                     </div>
                   ) : (
                     <table className="torneo-table pw-history-table">
@@ -3694,7 +3144,7 @@ export default function Torneos() {
                             <td>{c.cantidad}x</td>
                             <td>
                               <span className="coin-chip">
-                                🪙 <strong>{c.costoTotalCoins}</strong> Coins
+                                <strong>{c.costoTotalCoins}</strong> Coins
                               </span>
                             </td>
                             <td>${Number(c.equivalenteTotalCOP || c.costoTotalCoins * 2000).toLocaleString("es-CO")} COP</td>
@@ -3705,21 +3155,6 @@ export default function Torneos() {
                   )}
                 </div>
               )}
-            </div>
-
-            <div className="modal-footer cat-modal-footer">
-              <div className="cat-footer-summary">
-                <span>Total de artículos en Prize Wall: <strong>{itemsPrizeWall.length}</strong></span>
-                <span>•</span>
-                <span>Saldos de jugadores: <strong>{saldosCcCoins.length}</strong></span>
-              </div>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => setModalPrizeWallAbierto(false)}
-              >
-                Cerrar Prize Wall
-              </button>
             </div>
           </div>
         </div>

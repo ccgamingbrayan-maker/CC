@@ -91,14 +91,7 @@ export default function App() {
             </RutaAdmin>
           }
         />
-        <Route
-          path='/clientes'
-          element={
-            <RutaAdmin>
-              <Clientes />
-            </RutaAdmin>
-          }
-        />
+        <Route path='/clientes' element={<Navigate to='/admin/clientes' replace />} />
         <Route path='*' element={<NotFound />} />
       </Routes>
     </>
