@@ -1,0 +1,757 @@
+/* Ventana "Repartir premios" */
+.rp-dialogo {
+  --rp-peligro: #ff9d9d;
+  --rp-oro: #f2c14e;
+  --rp-oro-fondo: rgba(242, 193, 78, 0.12);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1120px;
+  max-height: 94vh;
+  overflow: hidden;
+  color: var(--texto);
+  text-align: left;
+  background: var(--fondo-panel);
+  border-radius: 22px;
+  outline: none;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-tema="claro"] .rp-dialogo {
+  --rp-peligro: #b42318;
+  --rp-oro: #d99a00;
+  --rp-oro-fondo: #fdf5e0;
+}
+
+.rp-dialogo :is(h2, h3, h4, p, ul, ol) {
+  margin: 0;
+  padding: 0;
+}
+
+.rp-dialogo :is(ul, ol) {
+  list-style: none;
+}
+
+.rp-dialogo button {
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.rp-dialogo button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.rp-dialogo button:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+
+.rp-dialogo small {
+  color: var(--texto-suave);
+  font-size: 12px;
+}
+
+.rp-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 28px 18px;
+}
+
+.rp-cabecera h2 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.rp-cabecera p {
+  margin-top: 5px;
+  color: var(--texto-suave);
+  font-size: 15px;
+}
+
+.rp-cerrar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--t06);
+  border: 0;
+  border-radius: 50%;
+}
+
+.rp-cerrar:hover {
+  background: var(--t12);
+}
+
+.rp-cuerpo {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--t10);
+}
+
+.rp-cuerpo > section {
+  min-width: 0;
+  padding: 20px 28px 24px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--t20) transparent;
+}
+
+.rp-cuerpo > .rp-elegir {
+  padding-right: 20px;
+  background: var(--t03);
+  border-right: 1px solid var(--t10);
+}
+
+.rp-cuerpo h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rp-ayuda {
+  color: var(--texto-suave);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Elegir premios */
+.rp-pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 10px 0 12px;
+  border-bottom: 1px solid var(--t12);
+}
+
+.rp-pestanas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin-bottom: -1px;
+  padding: 0;
+  color: var(--texto-suave);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rp-pestanas button:hover,
+.rp-pestanas button[aria-pressed="true"] {
+  color: var(--texto);
+}
+
+.rp-pestanas button[aria-pressed="true"] {
+  border-bottom-color: var(--texto);
+}
+
+.rp-pestanas b {
+  min-width: 18px;
+  padding: 1px 5px;
+  color: var(--fondo-panel);
+  background: var(--texto);
+  border-radius: 9px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.rp-buscar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 0 14px;
+  color: var(--texto-suave);
+  background: var(--t06);
+  border-radius: 99px;
+}
+
+.rp-buscar:focus-within {
+  outline: 2px solid var(--texto);
+}
+
+.rp-buscar input {
+  width: 100%;
+  padding: 10px 0;
+  color: var(--texto);
+  background: none;
+  border: 0;
+  outline: none;
+  font-size: 14px;
+}
+
+.rp-catalogo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 14px;
+  margin-top: 16px;
+}
+
+.rp-ficha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 14px;
+}
+
+.rp-imagen {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  color: var(--texto-suave);
+}
+
+.rp-imagen img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rp-foto {
+  position: relative;
+  width: 100%;
+  margin-bottom: 7px;
+  background: var(--t06);
+  border-radius: 14px;
+  transition: background 0.15s;
+}
+
+.rp-foto .rp-imagen {
+  width: 100%;
+  height: 158px;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.rp-foto img {
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.25));
+}
+
+button.rp-ficha:hover:not(:disabled) .rp-foto {
+  background: var(--t12);
+}
+
+.rp-ficha.elegida .rp-foto {
+  box-shadow: 0 0 0 2px var(--texto);
+}
+
+.rp-ficha.bloqueada .rp-foto {
+  opacity: 0.45;
+}
+
+.rp-marca {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--fondo-panel);
+  background: var(--texto);
+  border-radius: 50%;
+}
+
+.rp-producto {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rp-precio {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-ficha .rp-contador,
+.rp-no-alcanza {
+  margin-top: 6px;
+}
+
+.rp-dialogo .rp-no-alcanza {
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.rp-contador {
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: 32px 24px 32px;
+  align-items: center;
+  overflow: hidden;
+  background: var(--t08);
+  border-radius: 99px;
+}
+
+.rp-contador button {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+
+.rp-contador button:hover:not(:disabled) {
+  background: var(--t15);
+}
+
+.rp-contador button:focus-visible {
+  outline-offset: -2px;
+}
+
+.rp-contador output {
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabla de posiciones */
+.rp-dialogo .rp-aviso {
+  display: flex;
+  gap: 9px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  background: var(--rp-oro-fondo);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.rp-aviso svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.rp-dialogo .rp-tabla {
+  margin-top: 10px;
+}
+
+.rp-fila {
+  display: grid;
+  grid-template-columns: 50px minmax(100px, 150px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+}
+
+.rp-fila + .rp-fila {
+  border-top: 1px solid var(--t10);
+}
+
+.rp-fila.p1 {
+  padding-block: 18px;
+  background: var(--rp-oro-fondo);
+  border-radius: 16px;
+}
+
+.rp-fila.p1 + .rp-fila {
+  border-top: 0;
+}
+
+.rp-puesto {
+  display: grid;
+  color: var(--texto-suave);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.p1 .rp-puesto {
+  color: var(--rp-oro);
+  font-size: 42px;
+}
+
+.rp-quien {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rp-quien strong {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rp-quien span {
+  color: var(--texto-suave);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.p1 .rp-quien strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.p1 .rp-quien span {
+  color: var(--texto);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rp-botin {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.varios .rp-botin {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 10px 16px;
+}
+
+.rp-lote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.rp-lote > small:first-child {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rp-pila {
+  display: flex;
+  min-width: 0;
+  min-height: 60px;
+}
+
+.rp-pila .rp-imagen {
+  flex: 0 1 25px;
+  min-width: 0;
+  overflow: visible;
+}
+
+.rp-pila .rp-imagen:last-child {
+  flex: none;
+}
+
+.rp-pila .rp-imagen > * {
+  justify-self: start;
+  max-width: none;
+  width: 37px;
+  height: 60px;
+  filter: drop-shadow(-2px 2px 2px rgba(0, 0, 0, 0.3));
+}
+
+.p1 .rp-pila .rp-imagen {
+  flex-basis: 32px;
+}
+
+.p1 .rp-pila .rp-imagen:last-child {
+  flex: none;
+}
+
+.p1 .rp-pila .rp-imagen > * {
+  width: 48px;
+  height: 78px;
+}
+
+.rp-fijo {
+  min-width: 58px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rp-lote-pieza {
+  grid-template-columns: 34px minmax(0, 1fr);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rp-lote-pieza .rp-imagen {
+  width: 34px;
+  height: 44px;
+}
+
+.rp-lote-pieza small {
+  display: block;
+  font-weight: 400;
+}
+
+.rp-demas {
+  margin: 14px 0;
+  padding: 16px 14px 0;
+  border-top: 1px solid var(--t10);
+}
+
+.rp-dialogo .rp-demas h4 {
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rp-demas ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px 16px;
+}
+
+.rp-demas li {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.rp-demas b {
+  min-width: 28px;
+  color: var(--texto-suave);
+}
+
+.rp-demas small {
+  display: block;
+}
+
+.rp-resultado > .rp-ayuda {
+  padding: 12px 14px 0;
+}
+
+.rp-vacio {
+  grid-column: 1 / -1;
+  color: var(--texto-suave);
+  font-size: 13px;
+}
+
+/* Pie */
+.rp-pie {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 28px;
+  border-top: 1px solid var(--t10);
+}
+
+.rp-cuentas {
+  flex: 0 1 310px;
+  color: var(--texto-suave);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-cuentas strong {
+  color: var(--texto);
+  font-size: 17px;
+}
+
+.rp-medidor {
+  height: 6px;
+  margin: 6px 0 5px;
+  overflow: hidden;
+  background: var(--t12);
+  border-radius: 3px;
+}
+
+.rp-medidor i {
+  display: block;
+  height: 100%;
+  background: var(--rp-oro);
+  border-radius: 3px;
+  transition: width 0.2s;
+}
+
+.rp-negativo .rp-medidor i {
+  background: var(--rp-peligro);
+}
+
+.rp-negativo .rp-saldo,
+.rp-error {
+  color: var(--rp-peligro);
+  font-weight: 600;
+}
+
+.rp-estado {
+  flex: 1;
+  min-width: 0;
+  max-height: 76px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rp-estado p {
+  display: flex;
+  gap: 7px;
+}
+
+.rp-estado svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.rp-acciones {
+  display: flex;
+  gap: 8px;
+}
+
+.rp-acciones button {
+  min-height: 46px;
+  padding: 0 22px;
+  background: none;
+  border: 0;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rp-cancelar:hover:not(:disabled) {
+  background: var(--t08);
+}
+
+.rp-dialogo .rp-guardar {
+  color: var(--fondo-panel);
+  background: var(--texto);
+}
+
+.rp-guardar:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-dialogo * {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 960px) {
+  .rp-cuerpo {
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+
+  .rp-cuerpo > section {
+    padding-inline: 20px;
+  }
+
+  .rp-fila {
+    grid-template-columns: 44px 92px minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 760px) {
+  .rp-dialogo {
+    max-height: 94dvh;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .rp-cabecera {
+    padding: 18px 16px 14px;
+  }
+
+  .rp-cabecera h2 {
+    font-size: 22px;
+  }
+
+  .rp-cabecera p {
+    font-size: 14px;
+  }
+
+  .rp-cuerpo {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .rp-cuerpo > section,
+  .rp-cuerpo > .rp-elegir {
+    padding: 16px;
+    overflow: visible;
+    border-right: 0;
+  }
+
+  /* Los productos pasan de lado para que el reparto quede cerca. */
+  .rp-catalogo {
+    display: flex;
+    gap: 12px;
+    margin: 12px -16px 0;
+    padding: 3px 16px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .rp-ficha {
+    flex: 0 0 128px;
+  }
+
+  .rp-foto .rp-imagen {
+    height: 132px;
+  }
+
+  .rp-fila {
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 14px 8px;
+  }
+
+  .rp-fila.p1 {
+    padding: 16px 12px;
+  }
+
+  .rp-botin {
+    grid-column: 1 / -1;
+  }
+
+  .rp-contador {
+    grid-template-columns: 42px 26px 42px;
+  }
+
+  .rp-contador button {
+    height: 42px;
+  }
+
+  .rp-pie {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .rp-cuentas,
+  .rp-estado:not(:empty),
+  .rp-acciones {
+    flex: 1 0 100%;
+  }
+
+  .rp-estado:empty {
+    display: none;
+  }
+
+  .rp-guardar {
+    flex: 1;
+  }
+}

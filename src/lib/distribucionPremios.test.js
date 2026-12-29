@@ -1,55 +1,159 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  calcularReparticionPersonalizada,
+  alcanzaParaCarpeta,
+  asignacionesDesdePremios,
+  calcularReparto,
   describirPremio,
   formatearPicks,
   kitsParaTorneo,
   ordenarParticipantesPorPuesto,
-  repartirPicksDivisibles,
+  puestosQuePremia,
+  repartirPiezas,
   repartoDesactualizado,
   seleccionarSobreBase,
 } from './distribucionPremios.js';
 
+const EB05 = { id: 'eb05', nombre: 'EB05', categoria: 'Sobres', valorCop: 21000, stock: 144 };
+const OP18 = { id: 'op18', nombre: 'OP18', categoria: 'Sobres', valorCop: 20000, stock: 288 };
+const CAJA = { id: 'caja', nombre: 'Caja', categoria: 'Sobres', valorCop: 120000, stock: 4, divisible: true, partes: 12 };
+const PLAYMAT = { id: 'pm', nombre: 'Playmat', categoria: 'Accesorios', valorCop: 60000, stock: 2 };
+
+const jugadoresDe = (cantidad, wins = [4, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1]) => Array.from({ length: cantidad }, (_, i) => ({
+  id: `j${i + 1}`, nombre: `J${i + 1}`, puesto: String(i + 1), wins: wins[i] ?? 0,
+}));
+const unidades = (r, id) => r.premiados.map((j) => r.premiosPorParticipante.get(j.id)
+  .filter((x) => !id || x.catalogoId === id).reduce((n, x) => n + x.cantidad, 0));
+
 test('ordena por puesto, desempata por wins y deja puestos vacíos al final', () => {
-  const jugadores = [
-    { id: 'sin-puesto-ganador', puesto: 'Participante', wins: 9 },
+  const ids = ordenarParticipantesPorPuesto([
+    { id: 'sin-puesto', puesto: 'Participante', wins: 9 },
     { id: 'segundo', puesto: '2', wins: 2 },
-    { id: 'primero-menos-wins', puesto: '1', wins: 1 },
-    { id: 'primero-mas-wins', puesto: '1', wins: 3 },
-    { id: 'sin-puesto', puesto: '', wins: 0 },
-  ];
-
-  const picks = repartirPicksDivisibles(jugadores, 5);
-
-  assert.deepEqual([...picks.entries()], [
-    ['primero-mas-wins', [1]],
-    ['primero-menos-wins', [2]],
-    ['segundo', [3]],
-    ['sin-puesto-ganador', [4]],
-    ['sin-puesto', [5]],
-  ]);
+    { id: 'primero-menos', puesto: '1', wins: 1 },
+    { id: 'primero-mas', puesto: '1', wins: 3 },
+  ]).map((j) => j.id);
+  assert.deepEqual(ids, ['primero-mas', 'primero-menos', 'segundo', 'sin-puesto']);
 });
 
-test('reparte en round-robin y reinicia al llegar al último jugador', () => {
-  const jugadores = [
-    { id: 'primero', puesto: '1', wins: 4 },
-    { id: 'segundo', puesto: '2', wins: 3 },
-    { id: 'tercero', puesto: '3', wins: 2 },
-  ];
-
-  const picks = repartirPicksDivisibles(jugadores, 8);
-
-  assert.deepEqual([...picks.entries()], [
-    ['primero', [1, 4, 7]],
-    ['segundo', [2, 5, 8]],
-    ['tercero', [3, 6]],
-  ]);
-  assert.equal(formatearPicks(picks.get('segundo')), '2, 5 y 8');
+test('premia top 2, 3, 4 o 5 según los jugadores', () => {
+  assert.deepEqual([5, 7, 8, 12, 13, 14, 30].map(puestosQuePremia), [3, 3, 4, 4, 4, 5, 5]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(puestosQuePremia), [0, 1, 2, 2, 2]);
 });
 
-test('rechaza número de partes inválido', () => {
-  assert.throws(() => repartirPicksDivisibles([{ id: 'p1', puesto: '1' }], 1), /al menos 2 partes enteras/);
+test('siempre reserva un sobre de rifa desde 5 jugadores y nunca con 4', () => {
+  for (let n = 1; n <= 30; n += 1) {
+    const r = calcularReparto({ participantes: jugadoresDe(n), costoInscripcion: 26000, sobres: [EB05] });
+    assert.equal(r.sobresRifa, n >= 5 ? 1 : 0, `${n} jugadores`);
+  }
+});
+
+test('ganar vale más: el primero supera al último, nadie supera al de arriba y todo el top recibe', () => {
+  const combinaciones = [
+    { sobres: [EB05] },
+    { sobres: [OP18] },
+    { sobres: [EB05, OP18] },
+    { sobres: [OP18], productos: [{ producto: CAJA, cantidad: 1 }] },
+    { sobres: [EB05, OP18], productos: [{ producto: CAJA, cantidad: 1 }, { producto: PLAYMAT, cantidad: 1 }] },
+  ];
+  for (let n = 5; n <= 40; n += 1) {
+    for (const combinacion of combinaciones) {
+      const r = calcularReparto({ participantes: jugadoresDe(n), costoInscripcion: 26000, ...combinacion });
+      const valores = r.valorPorPremiado;
+      const caso = `${n} jugadores: ${valores}`;
+      assert.equal(r.premiados.length, puestosQuePremia(n), caso);
+      if (r.productosSinAsignar.length > 0) continue;
+      for (let i = 1; i < valores.length; i += 1) assert.ok(valores[i] <= valores[i - 1] + 1e-6, caso);
+      // Si las cajas se llevan todo el pozo no quedan sobres con qué diferenciar al primero.
+      const quedaronSobres = r.totalSobresTienda > r.sobresRifa;
+      if (!combinacion.productos || quedaronSobres) assert.ok(valores[0] > valores[1], caso);
+      // Las piezas son parejas: la diferencia por ganar la dan los sobres.
+      if (!combinacion.productos) assert.ok(valores[0] >= valores.at(-1) * 2, caso);
+      if (!combinacion.productos && r.totalSobresTienda - r.sobresRifa > r.premiados.length) assert.ok(valores.at(-1) > 0, caso);
+      const entregado = r.productosConfigurados.reduce((t, x) => t + x.valorCop * x.cantidad, 0);
+      assert.equal(r.montoCcCoinsCOP + entregado + r.saldoRestanteCOP, r.totalInscripcionCOP, caso);
+    }
+  }
+});
+
+test('las piezas de una caja van una por jugador y la ronda vuelve al primero', () => {
+  assert.deepEqual(repartirPiezas(5, 12), [[1, 6, 11], [2, 7, 12], [3, 8], [4, 9], [5, 10]]);
+  assert.equal(formatearPicks([2, 7, 12]), '2, 7 y 12');
+  const piezasCon = (n, cantidad = 1) => {
+    const r = calcularReparto({
+      participantes: jugadoresDe(n), costoInscripcion: 40000, sobres: [OP18], productos: [{ producto: CAJA, cantidad }],
+    });
+    return jugadoresDe(n).map((j) => r.premiosPorParticipante.get(j.id)
+      .filter((x) => x.divisible).reduce((t, x) => t + x.cantidad, 0));
+  };
+  assert.deepEqual(piezasCon(12), Array(12).fill(1));
+  assert.deepEqual(piezasCon(10), [2, 2, 1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(piezasCon(14), [...Array(12).fill(1), 0, 0]);
+  assert.deepEqual(piezasCon(14, 2), [...Array(10).fill(2), ...Array(4).fill(1)].sort((a, b) => b - a));
+  const r = calcularReparto({
+    participantes: jugadoresDe(12), costoInscripcion: 26000, sobres: [OP18], productos: [{ producto: CAJA, cantidad: 1 }],
+  });
+  const conSobres = Object.keys(r.sobresPorPuesto).map(Number);
+  assert.ok(conSobres.every((puesto) => puesto <= 4));
+  assert.ok(r.sobresPorPuesto[1] > r.sobresPorPuesto[2]);
+  assert.equal(r.productosConfigurados.find((x) => x.catalogoId === 'caja').cantidad, 1);
+});
+
+test('con varias expansiones alterna los sobres', () => {
+  const r = calcularReparto({ participantes: jugadoresDe(12), costoInscripcion: 26000, sobres: [EB05, OP18] });
+  const total = (id) => unidades(r, id).reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(total('eb05') - total('op18')) <= 1);
+  assert.equal(r.productosConfigurados.find((x) => x.puesto === 'rifa').catalogoId, 'eb05');
+});
+
+test('no entrega más de lo que hay ni más de lo que alcanza el pozo', () => {
+  const poco = calcularReparto({
+    participantes: jugadoresDe(12), costoInscripcion: 26000, sobres: [{ ...EB05, stock: 5 }],
+  });
+  assert.equal(poco.totalSobresTienda, 5);
+  const caro = calcularReparto({
+    participantes: jugadoresDe(5), costoInscripcion: 26000, sobres: [EB05], productos: [{ producto: CAJA, cantidad: 1 }],
+  });
+  assert.equal(caro.productosSinAsignar.length, 1);
+  assert.equal(caro.costoProductosCOP, 0);
+});
+
+test('sin puestos no reparte nada y lo informa', () => {
+  const r = calcularReparto({
+    participantes: jugadoresDe(8).map((j) => ({ ...j, puesto: '' })), costoInscripcion: 26000, sobres: [EB05],
+  });
+  assert.equal(r.premiados.length, 0);
+  assert.equal(r.puestosSinJugador.length, 4);
+  assert.equal(r.costoSobresCOP, 0);
+});
+
+test('pasar del automático a mano conserva los premios, el saldo y no queda desactualizado', () => {
+  const participantes = jugadoresDe(14);
+  const comun = {
+    participantes, costoInscripcion: 26000, sobres: [EB05, OP18],
+    productos: [{ producto: PLAYMAT, cantidad: 1 }, { producto: CAJA, cantidad: 1 }],
+  };
+  const auto = calcularReparto(comun);
+  const manual = calcularReparto({ ...comun, asignaciones: asignacionesDesdePremios(auto.premiosPorParticipante) });
+  const textos = (r) => participantes.map((p) => r.premiosPorParticipante.get(p.id).map(describirPremio).sort());
+  assert.deepEqual(textos(manual), textos(auto));
+  assert.equal(manual.saldoRestanteCOP, auto.saldoRestanteCOP);
+  const torneo = {
+    costoInscripcion: 26000,
+    productosPremios: manual.productosConfigurados,
+    participantes: participantes.map((p) => ({ ...p, productosPremios: manual.premiosPorParticipante.get(p.id) })),
+  };
+  assert.equal(repartoDesactualizado(torneo, manual.saldoRestanteCOP), false);
+  assert.equal(repartoDesactualizado({ ...torneo, costoInscripcion: 30000 }, manual.saldoRestanteCOP), true);
+  const cambiado = torneo.participantes.map((p, i) => (i < 2 ? { ...p, puesto: String(2 - i) } : p));
+  assert.equal(repartoDesactualizado({ ...torneo, participantes: cambiado }, manual.saldoRestanteCOP), true);
+});
+
+test('a mano avisa si se pasa del pozo o del inventario', () => {
+  const r = calcularReparto({
+    participantes: jugadoresDe(5, []), costoInscripcion: 20000, sobres: [{ ...EB05, stock: 4 }], asignaciones: { j1: { eb05: 5 } },
+  });
+  assert.equal(r.faltanteCOP, 26000);
+  assert.deepEqual(r.sinStock.map((x) => [x.necesarios, x.stock]), [[6, 4]]);
 });
 
 test('elige el sobre de precio unitario más cercano cuando no hay base seleccionada', () => {
@@ -63,248 +167,6 @@ test('elige el sobre de precio unitario más cercano cuando no hay base seleccio
   assert.equal(seleccionarSobreBase(catalogo, null, 'One Piece TCG').id, 'eb05');
   assert.equal(seleccionarSobreBase(catalogo, 'premium-box', 'One Piece TCG').id, 'eb05');
   assert.equal(seleccionarSobreBase(catalogo, 'box', 'One Piece TCG').id, 'eb05');
-});
-
-test('reserva la rifa desde cinco jugadores y deja el efectivo incompleto en saldo', () => {
-  const participantes = Array.from({ length: 12 }, (_, indice) => ({
-    id: `p${indice + 1}`,
-    puesto: String(indice + 1),
-    wins: 2,
-  }));
-  const reparto = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 27000,
-    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 22000 },
-    productosSeleccionados: [
-      { producto: { id: 'binder', nombre: 'Carpeta', categoria: 'Accesorios', valorCop: 100000 }, cantidad: 1 },
-    ],
-  });
-
-  assert.equal(reparto.totalInscripcionCOP, 324000);
-  assert.equal(reparto.montoCcCoinsCOP, 48000);
-  assert.equal(reparto.poolRestanteCOP, 276000);
-  assert.equal(reparto.sobresRifa, 1);
-  assert.equal(reparto.costoProductosCOP, 100000);
-  assert.equal(reparto.saldoRestanteCOP, 0);
-  assert.equal(reparto.productosConfigurados.find((producto) => producto.puesto === 'rifa').cantidad, 1);
-  assert.ok(reparto.premiosPorParticipante.get('p1').some((premio) => premio.catalogoId === 'binder'));
-});
-
-test('no reserva rifa en torneos de cuatro participantes y no fuerza premios sobre el presupuesto', () => {
-  const participantes = Array.from({ length: 4 }, (_, indice) => ({
-    id: `p${indice + 1}`,
-    puesto: String(indice + 1),
-    wins: 1,
-  }));
-  const reparto = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 27000,
-    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 22000 },
-    productosSeleccionados: [
-      { producto: { id: 'box', nombre: 'Caja', categoria: 'Cajas', valorCop: 200000 }, cantidad: 1 },
-    ],
-  });
-
-  assert.equal(reparto.sobresRifa, 0);
-  assert.equal(reparto.productosSinAsignar.length, 1);
-  assert.equal(reparto.costoProductosCOP, 0);
-  assert.equal(reparto.saldoRestanteCOP, 12000);
-});
-
-test('divide un producto entre participantes y cuenta una unidad de stock', () => {
-  const participantes = Array.from({ length: 4 }, (_, indice) => ({
-    id: `p${indice + 1}`,
-    puesto: String(indice + 1),
-    wins: 0,
-  }));
-  const reparto = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 25000,
-    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 20000 },
-    productosSeleccionados: [
-      {
-        producto: { id: 'carpeta', nombre: 'Carpeta', categoria: 'Accesorios', valorCop: 40000, divisible: true, partes: 4 },
-        cantidad: 1,
-      },
-    ],
-  });
-
-  assert.equal(reparto.productosConfigurados.find((producto) => producto.catalogoId === 'carpeta').cantidad, 1);
-  assert.equal(
-    [...reparto.premiosPorParticipante.values()].flat()
-      .filter((premio) => premio.catalogoId === 'carpeta')
-      .reduce((total, premio) => total + premio.cantidad, 0),
-    4
-  );
-  assert.deepEqual(
-    [...reparto.premiosPorParticipante.values()].map((premios) => (
-      premios.find((premio) => premio.catalogoId === 'carpeta')?.cantidad || 0
-    )),
-    [1, 1, 1, 1]
-  );
-  assert.equal(reparto.costoProductosCOP, 40000);
-});
-
-test('distribuye las partes divisibles a todos por puesto y solo repite al completar la ronda', () => {
-  const participantes = Array.from({ length: 12 }, (_, indice) => ({
-    id: `p${indice + 1}`,
-    nombre: `Jugador ${indice + 1}`,
-    puesto: String(indice + 1),
-    wins: 1,
-  }));
-  const reparto = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 27000,
-    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 21000 },
-    productosSeleccionados: [
-      {
-        producto: { id: 'box', nombre: 'Premium Collection', categoria: 'Sobres', valorCop: 140000, divisible: true, partes: 14 },
-        cantidad: 1,
-      },
-    ],
-  });
-
-  const cantidades = participantes.map((jugador) => (
-    reparto.premiosPorParticipante.get(jugador.id)
-      .filter((premio) => premio.catalogoId === 'box')
-      .reduce((total, premio) => total + premio.cantidad, 0)
-  ));
-  assert.deepEqual(cantidades, [2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
-  assert.deepEqual(
-    reparto.premiosPorParticipante.get('p1').find((premio) => premio.catalogoId === 'box').picks,
-    [1, 13]
-  );
-  assert.deepEqual(
-    ordenarParticipantesPorPuesto(participantes).map((jugador) => jugador.id),
-    participantes.map((jugador) => jugador.id)
-  );
-  assert.deepEqual(
-    reparto.productosConfigurados.find((producto) => producto.catalogoId === 'box').repartoPorPuesto,
-    { 1: 2, 2: 2, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 }
-  );
-});
-
-test('usa el saldo combinado de los puestos para asignar otro sobre antes de dejarlo en caja', () => {
-  const participantes = Array.from({ length: 12 }, (_, indice) => ({
-    id: `p${indice + 1}`,
-    puesto: String(indice + 1),
-    wins: 2,
-  }));
-  const reparto = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 26000,
-    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 21000 },
-    productosSeleccionados: [
-      {
-        producto: { id: 'box', nombre: 'Premium Collection', categoria: 'Sobres', valorCop: 120000, divisible: true, partes: 12 },
-        cantidad: 1,
-      },
-    ],
-  });
-
-  assert.equal(reparto.poolRestanteCOP, 264000);
-  assert.equal(reparto.montoCcCoinsCOP, 48000);
-  assert.equal(Object.values(reparto.sobresPorPuesto).reduce((total, cantidad) => total + cantidad, 0), 5);
-  assert.equal(reparto.costoSobresCOP, 105000);
-  assert.equal(reparto.saldoRestanteCOP, 18000);
-});
-
-test('asigna sobres manuales con el saldo combinado aunque ningún puesto alcance el precio individual', () => {
-  const participantes = Array.from({ length: 12 }, (_, indice) => ({
-    id: `p${indice + 1}`,
-    puesto: String(indice + 1),
-    wins: 2,
-  }));
-  const reparto = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 26000,
-    productosSeleccionados: [
-      {
-        producto: { id: 'box', nombre: 'Premium Collection', categoria: 'Sobres', valorCop: 120000, divisible: true, partes: 12 },
-        cantidad: 1,
-      },
-      {
-        producto: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 21000 },
-        cantidad: 6,
-      },
-    ],
-  });
-
-  assert.equal(reparto.costoProductosCOP, 246000);
-  assert.equal(reparto.productosSinAsignar.length, 0);
-  assert.equal(reparto.saldoRestanteCOP, 18000);
-  assert.equal(
-    reparto.productosConfigurados.filter((producto) => producto.catalogoId === 'eb05').length,
-    6
-  );
-});
-
-test('no asigna ni gasta un sobre extra si la selección excede el pozo total', () => {
-  const participantes = Array.from({ length: 12 }, (_, indice) => ({
-    id: `p${indice + 1}`,
-    puesto: String(indice + 1),
-    wins: 2,
-  }));
-  const reparto = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 26000,
-    productosSeleccionados: [
-      {
-        producto: { id: 'box', nombre: 'Premium Collection', categoria: 'Sobres', valorCop: 120000, divisible: true, partes: 12 },
-        cantidad: 1,
-      },
-      {
-        producto: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 21000 },
-        cantidad: 7,
-      },
-    ],
-  });
-
-  assert.equal(reparto.costoProductosCOP, 246000);
-  assert.equal(reparto.productosSinAsignar.reduce((total, producto) => total + producto.cantidad, 0), 1);
-  assert.equal(reparto.saldoRestanteCOP, 18000);
-  assert.ok(reparto.costoProductosCOP <= reparto.poolRestanteCOP);
-});
-
-const jugadoresDe = (cantidad, winsPorPuesto = []) => Array.from({ length: cantidad }, (_, i) => ({
-  id: `j${i + 1}`, nombre: `J${i + 1}`, puesto: String(i + 1), wins: winsPorPuesto[i] ?? 0,
-}));
-
-test('ningún puesto recibe más sobres que el puesto anterior y el dinero cuadra', () => {
-  for (let jugadores = 1; jugadores <= 40; jugadores += 1) {
-    for (const valorCop of [9000, 16000, 21000, 22000, 35000]) {
-      const r = calcularReparticionPersonalizada({
-        participantes: jugadoresDe(jugadores, [4, 3, 3, 2, 2, 2]),
-        costoInscripcion: 26000,
-        productoSobre: { id: 's', nombre: 'Sobre', valorCop },
-      });
-      const cantidades = Array.from({ length: r.puestosPremiados }, (_, i) => r.sobresPorPuesto[i + 1] || 0);
-      for (let i = 1; i < cantidades.length; i += 1) {
-        assert.ok(cantidades[i] <= cantidades[i - 1], `${jugadores} jugadores a $${valorCop}: ${cantidades}`);
-      }
-      assert.equal(r.montoCcCoinsCOP + r.totalSobresTienda * valorCop + r.saldoRestanteCOP, r.totalInscripcionCOP);
-      assert.ok(r.saldoRestanteCOP < valorCop);
-    }
-  }
-});
-
-test('no reparte más sobres base que los disponibles en el inventario', () => {
-  const r = calcularReparticionPersonalizada({
-    participantes: jugadoresDe(12),
-    costoInscripcion: 26000,
-    productoSobre: { id: 's', nombre: 'Sobre', valorCop: 21000, stock: 5 },
-  });
-  assert.equal(r.totalSobresTienda, 5);
-  assert.equal(r.saldoRestanteCOP, 12 * 26000 - 5 * 21000);
-});
-
-test('informa cuando ningún jugador tiene puesto', () => {
-  const r = calcularReparticionPersonalizada({
-    participantes: jugadoresDe(8).map((j) => ({ ...j, puesto: '' })),
-    costoInscripcion: 26000,
-    productoSobre: { id: 's', nombre: 'Sobre', valorCop: 21000 },
-  });
-  assert.equal(r.puestosSinJugador.length, r.puestosPremiados);
 });
 
 test('describe piezas en vez de la caja completa', () => {
@@ -325,21 +187,21 @@ test('los kits gratuitos solo se incluyen si alcanza el stock', () => {
   assert.equal(kitsParaTorneo(kits(8), 'Riftbound TCG', jugadoresDe(8)).productos.length, 0);
 });
 
-test('detecta un reparto que ya no corresponde a los resultados', () => {
-  const participantes = jugadoresDe(8, [3, 2, 2, 2, 1, 1, 1, 0]);
-  const r = calcularReparticionPersonalizada({
-    participantes,
-    costoInscripcion: 26000,
-    productoSobre: { id: 's', nombre: 'Sobre', valorCop: 21000 },
-    productosSeleccionados: [{ producto: { id: 'c', nombre: 'Caja', valorCop: 60000, divisible: true, partes: 12 }, cantidad: 1 }],
-  });
-  const torneo = {
-    costoInscripcion: 26000,
-    productosPremios: r.productosConfigurados,
-    participantes: participantes.map((p) => ({ ...p, productosPremios: r.premiosPorParticipante.get(p.id) })),
+test('la carpeta solo cabe cuando la asistencia deja sobres para todo el top', () => {
+  const cabe = (n) => {
+    const r = calcularReparto({ participantes: jugadoresDe(n), costoInscripcion: 26000, sobres: [OP18] });
+    const si = alcanzaParaCarpeta({
+      numJugadores: n, disponibleCOP: r.saldoRestanteCOP + r.costoSobresCOP, precioCarpeta: 120000, precioSobre: 20000,
+    });
+    if (si) {
+      const con = calcularReparto({
+        participantes: jugadoresDe(n), costoInscripcion: 26000, sobres: [OP18], productos: [{ producto: CAJA, cantidad: 1 }],
+      });
+      assert.equal(Object.keys(con.sobresPorPuesto).length, puestosQuePremia(n), `${n} jugadores`);
+      assert.ok(con.sobresPorPuesto[1] > con.sobresPorPuesto[2], `${n} jugadores`);
+    }
+    return si;
   };
-  assert.equal(repartoDesactualizado(torneo, r.saldoRestanteCOP), false);
-  assert.equal(repartoDesactualizado({ ...torneo, costoInscripcion: 30000 }, r.saldoRestanteCOP), true);
-  const cambiado = torneo.participantes.map((p, i) => (i < 2 ? { ...p, puesto: String(2 - i) } : p));
-  assert.equal(repartoDesactualizado({ ...torneo, participantes: cambiado }, r.saldoRestanteCOP), true);
+  for (const n of [2, 4, 5, 6, 7, 8, 9]) assert.equal(cabe(n), false, `${n} jugadores`);
+  for (const n of [12, 14, 16, 24]) assert.equal(cabe(n), true, `${n} jugadores`);
 });

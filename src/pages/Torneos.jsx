@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Cargando from "../components/Cargando.jsx";
+import RepartoPremios from "../components/RepartoPremios.jsx";
 import {
   Trophy,
   Calendar,
@@ -65,13 +66,10 @@ import {
   EJEMPLO_BANDAI_TEXTO,
 } from "../lib/bandaiParser.js";
 import {
-  calcularReparticionPersonalizada,
+  calcularReparto,
   describirPremio,
-  esSobreBaseElegible,
   etiquetaPuesto,
-  kitsParaTorneo,
   numeroPuesto,
-  ordenarParticipantesPorPuesto,
   repartoDesactualizado,
   seleccionarSobreBase,
 } from "../lib/distribucionPremios.js";
@@ -106,12 +104,16 @@ function enlaceWhatsapp(telefono) {
   return `https://wa.me/${digitos.length === 10 ? `57${digitos}` : digitos}`;
 }
 
+// Unidades de sobres de expansión de un reparto guardado (las carpetas por piezas no cuentan).
+const esSobreEntregado = (producto) => producto.divisible !== true && Number(producto.valorCop) > 0
+  && String(producto.categoria || "").trim().toLowerCase() === "sobres";
+
 // Mismo cálculo del reparto real, sin productos elegidos: así la estimación coincide.
 function estimarReparto(participantes, catalogo, juego, costo, sobreBaseId = null) {
   const sobre = seleccionarSobreBase(catalogo, sobreBaseId, juego, PRECIO_SOBRE_DEFECTO);
-  return calcularReparticionPersonalizada({
+  return calcularReparto({
     participantes,
-    productoSobre: sobre || { id: "sobre-estimado", nombre: "Sobre de tienda", valorCop: PRECIO_SOBRE_DEFECTO },
+    sobres: [sobre || { id: "sobre-estimado", nombre: "Sobre de tienda", valorCop: PRECIO_SOBRE_DEFECTO }],
     costoInscripcion: costo,
   });
 }
@@ -203,13 +205,6 @@ export default function Torneos() {
   const [torneoEditando, setTorneoEditando] = useState(null);
   const [torneoDetalle, setTorneoDetalle] = useState(null);
   const [modalRepartirPremiosAbierto, setModalRepartirPremiosAbierto] = useState(false);
-  const [seleccionProductosReparto, setSeleccionProductosReparto] = useState({});
-  const [productoBaseRepartoId, setProductoBaseRepartoId] = useState("");
-  const [busquedaProductosReparto, setBusquedaProductosReparto] = useState("");
-  const [categoriaProductosReparto, setCategoriaProductosReparto] = useState("todos");
-  const [errorSeleccionReparto, setErrorSeleccionReparto] = useState("");
-  const [guardandoReparto, setGuardandoReparto] = useState(false);
-  const [incluirKitsReparto, setIncluirKitsReparto] = useState(true);
   const [saldosPremios, setSaldosPremios] = useState([]);
   const [errorSaldosPremios, setErrorSaldosPremios] = useState("");
 
@@ -450,118 +445,20 @@ export default function Torneos() {
       return;
     }
 
-    const sobresConStock = catalogoPremios.filter(
-      (producto) => esSobreBaseElegible(producto, PRECIO_SOBRE_DEFECTO)
-        && Number(producto.stock) > 0
-    );
-    // Con un reparto ya guardado se respeta lo elegido, incluso "guardar el restante en caja".
-    const sobre = saldoActualTorneo
-      ? sobresConStock.find((producto) => producto.id === torneoDetalle.productoBasePremioId) || null
-      : seleccionarSobreBase(
-        sobresConStock,
-        torneoDetalle.productoBasePremioId,
-        torneoDetalle.juego,
-        PRECIO_SOBRE_DEFECTO
-      );
-    setProductoBaseRepartoId(sobre?.id || "");
-    setBusquedaProductosReparto("");
-    setCategoriaProductosReparto("todos");
-    setErrorSeleccionReparto("");
-    setIncluirKitsReparto(true);
-
-    const seleccionInicial = {};
-    for (const producto of torneoDetalle.productosPremios || []) {
-      const catalogoId = producto.catalogoId || producto.id;
-      if (
-        !catalogoId
-        || catalogoId === sobre?.id
-        || producto.puesto === "rifa"
-        || Number(producto.valorCop) <= 0
-      ) continue;
-      seleccionInicial[catalogoId] = (seleccionInicial[catalogoId] || 0) + (Number(producto.cantidad) || 0);
-    }
-    setSeleccionProductosReparto(seleccionInicial);
     setModalRepartirPremiosAbierto(true);
   }
 
-  function seleccionarSobreBaseReparto(productoId) {
-    setProductoBaseRepartoId(productoId);
-    if (productoId) {
-      setSeleccionProductosReparto((actual) => {
-        const siguiente = { ...actual };
-        delete siguiente[productoId];
-        return siguiente;
-      });
-    }
-  }
-
-  function cambiarCantidadProductoReparto(producto, incremento) {
-    const maximo = Math.max(0, Math.floor(Number(producto.stock) || 0));
-    const presupuestoDisponible = previsualizacionReparto?.reparto?.presupuestoPremios;
-    const valorSeleccionActual = productosSeleccionadosReparto.reduce(
-      (total, seleccion) => total + (Number(seleccion.producto.valorCop) || 0) * seleccion.cantidad,
-      0
-    );
-    if (
-      incremento > 0
-      && Number.isFinite(presupuestoDisponible)
-      && valorSeleccionActual + Number(producto.valorCop) > presupuestoDisponible + 1e-7
-    ) {
-      setErrorSeleccionReparto(
-        `No alcanza el pozo para agregar otro ${producto.nombre}. Quedan $${Math.max(0, presupuestoDisponible - valorSeleccionActual).toLocaleString("es-CO")} disponibles.`
-      );
-      return;
-    }
-
-    setErrorSeleccionReparto("");
-    setSeleccionProductosReparto((actual) => {
-      const cantidadActualizada = Math.max(0, Math.floor(Number(actual[producto.id]) || 0));
-      const cantidad = Math.min(maximo, Math.max(0, cantidadActualizada + incremento));
-      return { ...actual, [producto.id]: cantidad };
-    });
-  }
-
-  async function handleGuardarReparticion() {
-    if (!torneoDetalle || !previsualizacionReparto?.reparto) return;
-    const reparto = previsualizacionReparto.reparto;
-    const valorSeleccionado = productosSeleccionadosReparto.reduce(
-      (total, seleccion) => total + (Number(seleccion.producto.valorCop) || 0) * seleccion.cantidad,
-      0
-    );
-    if (
-      reparto.productosSinAsignar.length > 0
-      || valorSeleccionado > reparto.presupuestoPremios + 1e-7
-    ) {
-      window.alert("Reduce los productos seleccionados para que todos quepan en el presupuesto disponible.");
-      return;
-    }
-
-    if (torneoDetalle.ganadorRifa && !window.confirm(
-      "Este torneo ya tiene ganador de la rifa. Si guardas un reparto nuevo, tendrás que sortearla otra vez. ¿Continuar?"
-    )) return;
-
-    setGuardandoReparto(true);
-    try {
-      const resultado = await guardarReparticionPersonalizadaTorneo(
-        torneoDetalle.id,
-        previsualizacionReparto.reparto,
-        productoBaseRepartoId || null,
-        { incluirKits: incluirKitsReparto }
-      );
-      setTorneoDetalle(resultado.torneo);
-      setTorneos((prev) => prev.map((torneo) => (
-        torneo.id === resultado.torneo.id ? resultado.torneo : torneo
-      )));
-      setSaldosPremios(resultado.saldos);
-      setErrorSaldosPremios("");
-      setModalRepartirPremiosAbierto(false);
-      setMensajeProdPremio("Premiación guardada. El inventario sigue sin descontar.");
-      setTimeout(() => setMensajeProdPremio(""), 6000);
-    } catch (error) {
-      window.alert(error?.message || "No se pudo guardar la distribución de premios.");
-    } finally {
-      setGuardandoReparto(false);
-    }
+  async function handleGuardarReparticion(reparto, productoBaseId) {
+    const resultado = await guardarReparticionPersonalizadaTorneo(torneoDetalle.id, reparto, productoBaseId);
+    setTorneoDetalle(resultado.torneo);
+    setTorneos((prev) => prev.map((torneo) => (
+      torneo.id === resultado.torneo.id ? resultado.torneo : torneo
+    )));
+    setSaldosPremios(resultado.saldos);
+    setErrorSaldosPremios("");
+    setModalRepartirPremiosAbierto(false);
+    setMensajeProdPremio("Premiación guardada. El inventario sigue sin descontar.");
+    setTimeout(() => setMensajeProdPremio(""), 6000);
   }
 
   async function handleDescontarStockPremios() {
@@ -1063,61 +960,9 @@ export default function Torneos() {
     },
     { torneosActivos: 0, totalJugadores: 0, totalRecaudado: 0, totalDeuda: 0, totalGanancia: 0 }
   );
-  const productoBaseReparto = catalogoPremios.find(
-    (producto) => producto.id === productoBaseRepartoId
-  ) || null;
-  const productosSeleccionadosReparto = catalogoPremios.flatMap((producto) => {
-    const cantidad = Math.max(0, Math.floor(Number(seleccionProductosReparto[producto.id]) || 0));
-    if (cantidad === 0 || producto.id === productoBaseRepartoId || Number(producto.valorCop) <= 0) return [];
-    return [{ producto, cantidad }];
-  }).sort((a, b) => (
-    Number(b.producto.valorCop) - Number(a.producto.valorCop)
-      || a.producto.nombre.localeCompare(b.producto.nombre, "es")
-  ));
-  const previsualizacionReparto = useMemo(() => {
-    if (!torneoDetalle) return null;
-    try {
-      return {
-        reparto: calcularReparticionPersonalizada({
-          participantes: torneoDetalle.participantes || [],
-          productosSeleccionados: productosSeleccionadosReparto,
-          productoSobre: productoBaseReparto,
-          costoInscripcion: torneoDetalle.costoInscripcion || 0,
-        }),
-        error: "",
-      };
-    } catch (error) {
-      return { reparto: null, error: error?.message || "No se pudo calcular la distribución." };
-    }
-  }, [torneoDetalle, productosSeleccionadosReparto, productoBaseReparto]);
-  const sobresDisponiblesReparto = catalogoPremios.filter(
-    (producto) => esSobreBaseElegible(producto, PRECIO_SOBRE_DEFECTO)
-  );
-  const productosDisponiblesReparto = catalogoPremios.filter(
-    (producto) => producto.id !== productoBaseRepartoId
-  );
-  const categoriasDisponiblesReparto = [
-    "todos",
-    ...new Set(productosDisponiblesReparto.map((producto) => producto.categoria || "Sin categoría")),
-  ];
-  const busquedaNormalizadaReparto = busquedaProductosReparto.trim().toLocaleLowerCase("es");
-  const productosFiltradosReparto = productosDisponiblesReparto
-    .filter((producto) => {
-      const coincideCategoria = categoriaProductosReparto === "todos"
-        || (producto.categoria || "Sin categoría") === categoriaProductosReparto;
-      const textoProducto = `${producto.nombre} ${producto.categoria || ""}`.toLocaleLowerCase("es");
-      return coincideCategoria && textoProducto.includes(busquedaNormalizadaReparto);
-    })
-    .sort((a, b) => {
-      const seleccionA = Number(seleccionProductosReparto[a.id]) || 0;
-      const seleccionB = Number(seleccionProductosReparto[b.id]) || 0;
-      return Number(seleccionB > 0) - Number(seleccionA > 0) || a.nombre.localeCompare(b.nombre, "es");
-    });
-  const participantesOrdenadosReparto = ordenarParticipantesPorPuesto(torneoDetalle?.participantes || []);
   const saldoActualTorneo = saldosPremios.find((saldo) => saldo.torneoId === torneoDetalle?.id);
   const repartoVencido = !!saldoActualTorneo && !!torneoDetalle
     && repartoDesactualizado(torneoDetalle, saldoActualTorneo.montoCop);
-  const kitsReparto = kitsParaTorneo(catalogoPremios, torneoDetalle?.juego, torneoDetalle?.participantes || []);
   const costoImportacion = importCosto.trim() === "" ? COSTO_INSCRIPCION_DEFECTO : Math.max(0, Number(importCosto) || 0);
   const estimacionImportacion = estimarReparto(participantesParseados, catalogoPremios, importJuego, costoImportacion);
   const totalCajaSaldos = saldosPremios.reduce((total, saldo) => total + saldo.montoCop, 0);
@@ -1609,7 +1454,7 @@ export default function Torneos() {
                 const repartoGuardado = saldoActualTorneo?.torneoId === torneoDetalle.id;
                 const sobresAsignados = repartoGuardado
                   ? (torneoDetalle.productosPremios || [])
-                    .filter((producto) => (producto.catalogoId || producto.id) === torneoDetalle.productoBasePremioId)
+                    .filter(esSobreEntregado)
                     .reduce((total, producto) => total + (Number(producto.cantidad) || 0), 0)
                   : calculoPremios.totalSobresTienda;
                 return (
@@ -1631,7 +1476,7 @@ export default function Torneos() {
                       <strong className="tck-val text-gold">🪙 {calculoPremios.totalWins} Coins (${calculoPremios.montoCcCoinsCOP.toLocaleString("es-CO")})</strong>
                     </div>
                     <div className="tck-pill">
-                      <span className="tck-label">Sobres base</span>
+                      <span className="tck-label">Sobres</span>
                       <strong className="tck-val text-cyan">📦 {sobresAsignados} sobres</strong>
                     </div>
                     <div className="tck-pill tck-guarantee">
@@ -2109,15 +1954,7 @@ export default function Torneos() {
                     const productosTorneo = torneoDetalle.productosPremios || [];
                     const repartoGuardado = saldoActualTorneo?.torneoId === torneoDetalle.id;
                     const baseId = torneoDetalle.productoBasePremioId;
-                    const sobresPorPuesto = repartoGuardado
-                      ? productosTorneo
-                        .filter((producto) => (producto.catalogoId || producto.id) === baseId && /^\d+$/.test(String(producto.puesto)))
-                        .reduce((resultado, producto) => {
-                          const puesto = Number(producto.puesto);
-                          resultado[puesto] = (resultado[puesto] || 0) + (Number(producto.cantidad) || 0);
-                          return resultado;
-                        }, {})
-                      : calculoPremios.sobresPorPuesto;
+                    const sobresPorPuesto = calculoPremios.sobresPorPuesto;
                     const sobresRifa = repartoGuardado
                       ? productosTorneo
                         .filter((producto) => (producto.catalogoId || producto.id) === baseId && producto.puesto === "rifa")
@@ -2145,7 +1982,7 @@ export default function Torneos() {
                                   </span>
                                 </div>
                                 <p>
-                                  Cada victoria genera 1 CC Coin. El resto del pozo se reparte en productos del catálogo según el porcentaje de cada puesto; lo que no complete otro producto queda en la caja de saldos.
+                                  Cada victoria genera 1 CC Coin. Con el resto se premia al top 2 (4 jugadores), top 3 (de 5 a 7), top 4 (de 8 a 13) o top 5 (desde 14), más un sobre de rifa desde 5 jugadores. Lo que no complete otro sobre queda en la caja de saldos.
                                 </p>
                               </div>
                             </div>
@@ -2188,7 +2025,7 @@ export default function Torneos() {
 
                           <div className="tep-footer-bar">
                             <span className="tep-footer-note">
-                              Sobre base: <strong>{nombreSobre}</strong> · Valor unitario: <strong>${calculoPremios.precioSobre.toLocaleString("es-CO")} COP</strong> · El inventario se descuenta por separado.
+                              {!repartoGuardado && <>Estimado con <strong>{nombreSobre}</strong> a <strong>${calculoPremios.precioSobre.toLocaleString("es-CO")} COP</strong> · </>}El inventario se descuenta por separado.
                             </span>
                           </div>
                         </div>
@@ -2200,7 +2037,7 @@ export default function Torneos() {
                             <span>{repartoGuardado ? "Premios asignados" : "Estimación por puesto"} ({calculoPremios.numJugadores} jugadores)</span>
                           </h4>
                           <div className="tpb-grid">
-                            {Array.from({ length: calculoPremios.puestosPremiados || 4 }, (_, i) => i + 1).map((puesto) => {
+                            {Array.from({ length: calculoPremios.puestosPremiados }, (_, i) => i + 1).map((puesto) => {
                               const premiosPuesto = repartoGuardado
                                 ? (torneoDetalle.participantes || []).flatMap((participante) => {
                                   return numeroPuesto(participante.puesto) === puesto ? participante.productosPremios || [] : [];
@@ -2332,7 +2169,7 @@ export default function Torneos() {
 
                         <div className="tsip-booster-select-row">
                           <div className="tsip-bs-info">
-                            <strong className="tsip-bs-label">Sobre base:</strong>
+                            <strong className="tsip-bs-label">Sobre de la rifa:</strong>
                             <span className="tsip-bs-desc">
                               {productoBase
                                 ? `${productoBase.nombre} • $${Number(productoBase.valorCop || 0).toLocaleString("es-CO")} COP`
@@ -2547,376 +2384,15 @@ export default function Torneos() {
       )}
 
       {modalRepartirPremiosAbierto && torneoDetalle && (
-        <div
-          className="torneo-modal-backdrop reparto-modal-backdrop"
-          onClick={() => setModalRepartirPremiosAbierto(false)}
-        >
-          <div
-            className="torneo-modal-dialog modal-large reparto-modal-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reparto-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="torneo-modal-header">
-              <div className="torneo-modal-header-info">
-                <div className="modal-badge-row">
-                  <span className="modal-badge">Reparto personalizado</span>
-                  <span className="modal-state-badge">{torneoDetalle.participantes?.length || 0} participantes</span>
-                </div>
-                <h2 id="reparto-modal-title" className="modal-title">Repartir premiación</h2>
-                <p className="modal-subtitle">Elige productos; el resto se completa en sobres y el efectivo incompleto va a la caja.</p>
-              </div>
-              <button
-                type="button"
-                className="btn-modal-close"
-                onClick={() => setModalRepartirPremiosAbierto(false)}
-                aria-label="Cerrar reparto"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {(() => {
-              const reparto = previsualizacionReparto?.reparto;
-              const montoSeleccionado = productosSeleccionadosReparto.reduce(
-                (total, seleccion) => total + (Number(seleccion.producto.valorCop) || 0) * seleccion.cantidad,
-                0
-              );
-              const cantidadSeleccionada = productosSeleccionadosReparto.reduce(
-                (total, seleccion) => total + seleccion.cantidad,
-                0
-              );
-              const idsSobresManuales = new Set(
-                productosSeleccionadosReparto
-                  .filter(({ producto }) => String(producto.categoria || "").trim().toLowerCase() === "sobres"
-                    && producto.divisible !== true)
-                  .map(({ producto }) => producto.id)
-              );
-              const sobresManualesAsignados = (reparto?.productosConfigurados || [])
-                .filter((producto) => idsSobresManuales.has(producto.catalogoId))
-                .reduce((total, producto) => total + (Number(producto.cantidad) || 0), 0);
-              const noAsignadosPorProducto = (reparto?.productosSinAsignar || []).reduce((resultado, producto) => {
-                resultado.set(producto.id, (resultado.get(producto.id) || 0) + producto.cantidad);
-                return resultado;
-              }, new Map());
-              const seExcedePresupuesto = reparto
-                && montoSeleccionado > reparto.presupuestoPremios + 1e-7;
-
-              return (
-                <>
-                  <div className="torneo-modal-body reparto-modal-body">
-                    <div className="reparto-layout">
-                      <div className="reparto-main">
-                        <section className="reparto-base-section">
-                          <div className="reparto-section-heading">
-                            <div>
-                              <h3>Sobre para la rifa y el remanente</h3>
-                              <p>Elige un sobre individual. Las cajas divisibles se seleccionan abajo.</p>
-                            </div>
-                            <span className="reparto-section-count">{productoBaseReparto ? "1 sobre base" : "Sin sobre base"}</span>
-                          </div>
-                          <div className="reparto-base-options">
-                            <button
-                              type="button"
-                              className={`reparto-base-option reparto-base-none ${!productoBaseRepartoId ? "selected" : ""}`}
-                              aria-pressed={!productoBaseRepartoId}
-                              onClick={() => seleccionarSobreBaseReparto("")}
-                            >
-                              <span className="reparto-base-radio" />
-                              <span className="reparto-base-option-info">
-                                <strong>Guardar el restante en caja</strong>
-                                <small>No reservar sobres ni rifa</small>
-                              </span>
-                            </button>
-                            {sobresDisponiblesReparto.map((producto) => {
-                              const sinStock = Number(producto.stock) < 1;
-                              return (
-                                <button
-                                  key={producto.id}
-                                  type="button"
-                                  className={`reparto-base-option ${productoBaseRepartoId === producto.id ? "selected" : ""}`}
-                                  aria-pressed={productoBaseRepartoId === producto.id}
-                                  disabled={sinStock}
-                                  onClick={() => seleccionarSobreBaseReparto(producto.id)}
-                                >
-                                  <span className="reparto-base-radio" />
-                                  <span className="reparto-base-option-info">
-                                    <strong>{producto.nombre}</strong>
-                                    <small>${Number(producto.valorCop).toLocaleString("es-CO")} · Stock {producto.stock}</small>
-                                  </span>
-                                  {producto.imagen && <img src={producto.imagen} alt="" />}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          <p className="reparto-base-note">
-                            Desde 5 participantes se reserva uno para la rifa. El saldo combinado compra sobres adicionales antes de dejar efectivo en caja.
-                          </p>
-                        </section>
-
-                        <div className="reparto-list-heading">
-                          <div className="reparto-section-heading">
-                            <div>
-                            <h3>Productos del catálogo</h3>
-                              <p>Agrega los premios; las cajas divisibles entregan sus piezas en orden a los participantes.</p>
-                            </div>
-                            <span className="reparto-section-count">
-                              {cantidadSeleccionada} {cantidadSeleccionada === 1 ? "unidad elegida" : "unidades elegidas"}
-                            </span>
-                          </div>
-                        </div>
-                        {reparto?.puestosSinJugador.length > 0 && (
-                          <div className="reparto-warning" role="status">
-                            <AlertCircle size={16} />
-                            <span>
-                              {reparto.puestosSinJugador.length === reparto.puestosPremiados
-                                ? "Ningún jugador tiene un puesto premiado, así que todo el pozo quedaría en caja. Escribe los puestos en «Jugadores & Posiciones» antes de repartir."
-                                : `Nadie tiene el puesto ${reparto.puestosSinJugador.join(", ")}; su parte se reparte entre los demás puestos premiados.`}
-                            </span>
-                          </div>
-                        )}
-                        {reparto && (
-                          <p className={`reparto-budget-line ${seExcedePresupuesto ? "over-budget" : ""}`}>
-                            {seExcedePresupuesto
-                              ? `La selección supera el pozo por $${(montoSeleccionado - reparto.presupuestoPremios).toLocaleString("es-CO")}.`
-                              : `Selección $${montoSeleccionado.toLocaleString("es-CO")} · quedan $${(reparto.presupuestoPremios - montoSeleccionado).toLocaleString("es-CO")} para productos.`}
-                          </p>
-                        )}
-
-                        <div className="reparto-catalog-tools">
-                          <label className="reparto-search">
-                            <Search size={16} aria-hidden="true" />
-                            <input
-                              type="search"
-                              value={busquedaProductosReparto}
-                              onChange={(evento) => setBusquedaProductosReparto(evento.target.value)}
-                              placeholder="Buscar por nombre o categoría"
-                              aria-label="Buscar productos del catálogo"
-                            />
-                          </label>
-                          <div className="reparto-category-filters" role="group" aria-label="Filtrar productos por categoría">
-                            {categoriasDisponiblesReparto.map((categoria) => (
-                              <button
-                                key={categoria}
-                                type="button"
-                                className={categoriaProductosReparto === categoria ? "active" : ""}
-                                aria-pressed={categoriaProductosReparto === categoria}
-                                onClick={() => setCategoriaProductosReparto(categoria)}
-                              >
-                                {categoria === "todos" ? "Todos" : categoria}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="reparto-product-list">
-                          {productosFiltradosReparto.map((producto) => {
-                            const cantidad = Number(seleccionProductosReparto[producto.id]) || 0;
-                            const sinPrecio = Number(producto.valorCop) <= 0;
-                            const stockAgotado = Number(producto.stock) <= 0;
-                            const superaPresupuesto = reparto
-                              && montoSeleccionado + Number(producto.valorCop) > reparto.presupuestoPremios + 1e-7;
-                            return (
-                              <div key={producto.id} className={`reparto-product-row ${cantidad > 0 ? "selected" : ""}`}>
-                                <div className="reparto-product-image">
-                                  {producto.imagen ? <img src={producto.imagen} alt="" /> : <Package size={18} />}
-                                </div>
-                                <div className="reparto-product-info">
-                                  <strong>{producto.nombre}</strong>
-                                  <span>{producto.categoria || "Sin categoría"} · Stock {producto.stock}{producto.divisible ? ` · ${producto.partes} piezas por caja` : ""}</span>
-                                </div>
-                                <div className="reparto-product-price">
-                                  {sinPrecio ? <span>Sin valor</span> : (
-                                    <>
-                                      <span>${Number(producto.valorCop).toLocaleString("es-CO")}</span>
-                                      {superaPresupuesto && reparto && (
-                                        <small>
-                                          Faltan ${(Number(producto.valorCop) - Math.max(0, reparto.presupuestoPremios - montoSeleccionado)).toLocaleString("es-CO")} para agregar otro.
-                                        </small>
-                                      )}
-                                    </>
-                                  )}
-                                </div>
-                                {cantidad > 0 ? (
-                                  <div className="reparto-quantity-control" aria-label={`Cantidad de ${producto.nombre}`}>
-                                    <button
-                                      type="button"
-                                      aria-label={`Quitar una unidad de ${producto.nombre}`}
-                                      onClick={() => cambiarCantidadProductoReparto(producto, -1)}
-                                    >
-                                      <Minus size={14} />
-                                    </button>
-                                    <span aria-live="polite">{cantidad}</span>
-                                    <button
-                                      type="button"
-                                      aria-label={`Agregar una unidad de ${producto.nombre}`}
-                                      disabled={sinPrecio || stockAgotado || cantidad >= Number(producto.stock) || superaPresupuesto}
-                                      title={superaPresupuesto ? "Supera el presupuesto disponible para productos." : undefined}
-                                      onClick={() => cambiarCantidadProductoReparto(producto, 1)}
-                                    >
-                                      <Plus size={14} />
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="reparto-add-product"
-                                    disabled={sinPrecio || stockAgotado || superaPresupuesto}
-                                    title={superaPresupuesto ? "Supera el presupuesto disponible para productos." : undefined}
-                                    onClick={() => cambiarCantidadProductoReparto(producto, 1)}
-                                  >
-                                    <Plus size={15} />
-                                    Añadir
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                          {productosFiltradosReparto.length === 0 && (
-                            <p className="reparto-empty">
-                              {productosDisponiblesReparto.length === 0
-                                ? "No hay productos disponibles en el catálogo."
-                                : "No encontramos productos con esa búsqueda o categoría."}
-                            </p>
-                          )}
-                        </div>
-                        {(kitsReparto.productos.length > 0 || kitsReparto.avisos.length > 0) && (
-                          <label className="reparto-kit-note reparto-kit-check">
-                            <input
-                              type="checkbox"
-                              checked={incluirKitsReparto && kitsReparto.productos.length > 0}
-                              disabled={kitsReparto.productos.length === 0}
-                              onChange={(e) => setIncluirKitsReparto(e.target.checked)}
-                            />
-                            <span>
-                              Incluir kits gratuitos de Bandai (no consumen el pozo)
-                              {kitsReparto.productos.length > 0 && `: ${kitsReparto.productos
-                                .map((kit) => `${kit.nombre} → ${kit.puesto === "1" ? "1° lugar" : "todos"}`).join(" · ")}`}
-                              {kitsReparto.avisos.length > 0 && `. Sin stock suficiente: ${kitsReparto.avisos.join("; ")}`}
-                            </span>
-                          </label>
-                        )}
-                      </div>
-
-                      <aside className="reparto-summary">
-                        <div className="reparto-pool-total">
-                          <span>Pozo después de CC Coins</span>
-                          <strong>${(reparto?.poolRestanteCOP || 0).toLocaleString("es-CO")}</strong>
-                          <small>Recaudo ${((reparto?.totalInscripcionCOP) || 0).toLocaleString("es-CO")} − CC Coins ${((reparto?.montoCcCoinsCOP) || 0).toLocaleString("es-CO")}</small>
-                        </div>
-
-                        {reparto ? (
-                          <>
-                            <dl className="reparto-totals">
-                              <div><dt>Productos asignados</dt><dd>${reparto.costoProductosCOP.toLocaleString("es-CO")}</dd></div>
-                              {montoSeleccionado > reparto.costoProductosCOP && (
-                                <div><dt>Productos no asignados</dt><dd>${(montoSeleccionado - reparto.costoProductosCOP).toLocaleString("es-CO")}</dd></div>
-                              )}
-                              <div><dt>Disponible para productos</dt><dd>${reparto.presupuestoPremios.toLocaleString("es-CO")}</dd></div>
-                              <div><dt>Sobre base</dt><dd>{productoBaseReparto ? `$${Number(productoBaseReparto.valorCop).toLocaleString("es-CO")}` : "No elegido"}</dd></div>
-                              <div><dt>Sobres base para puestos</dt><dd>{Object.values(reparto.sobresPorPuesto).reduce((a, b) => a + b, 0)}</dd></div>
-                              <div><dt>Sobres manuales asignados</dt><dd>{sobresManualesAsignados}</dd></div>
-                              <div><dt>Sobre de rifa</dt><dd>{reparto.sobresRifa}</dd></div>
-                              <div className="reparto-balance"><dt>Saldo efectivo en caja</dt><dd>${reparto.saldoRestanteCOP.toLocaleString("es-CO")}</dd></div>
-                            </dl>
-                            <p className="reparto-balance-note">
-                              Los CC Coins (${reparto.montoCcCoinsCOP.toLocaleString("es-CO")}) ya se descontaron. Este es el efectivo que no completa otro producto.
-                            </p>
-
-                            <div className="reparto-selected-products">
-                              <h3>Tu selección</h3>
-                              {productosSeleccionadosReparto.length > 0 ? (
-                                productosSeleccionadosReparto.map(({ producto, cantidad }) => (
-                                  <div key={producto.id}>
-                                    <span>{cantidad}× {producto.nombre}</span>
-                                    <strong>${(Number(producto.valorCop) * cantidad).toLocaleString("es-CO")}</strong>
-                                  </div>
-                                ))
-                              ) : (
-                                <p>Aún no agregas productos del catálogo.</p>
-                              )}
-                            </div>
-
-                            <div className="reparto-preview">
-                              <h3>Entrega por participante</h3>
-                              {participantesOrdenadosReparto.map((participante) => {
-                                const premios = reparto.premiosPorParticipante.get(participante.id) || [];
-                                if (premios.length === 0) return null;
-                                return (
-                                  <div key={participante.id} className="reparto-preview-row">
-                                    <span>{participante.puesto || "—"}</span>
-                                    <div>
-                                      <strong>{participante.nombre || "Participante"}</strong>
-                                      <small>
-                                        {premios.map((premio) => (
-                                          <span key={premio.id}>
-                                            {describirPremio(premio)}
-                                          </span>
-                                        ))}
-                                      </small>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                              {!participantesOrdenadosReparto.some(
-                                (participante) => (reparto.premiosPorParticipante.get(participante.id) || []).length > 0
-                              ) && <p className="reparto-empty">Elige productos para ver la entrega aquí.</p>}
-                            </div>
-                          </>
-                        ) : (
-                          <p className="reparto-error">{previsualizacionReparto?.error || "No se pudo calcular la distribución."}</p>
-                        )}
-                      </aside>
-                    </div>
-
-                    {seExcedePresupuesto && (
-                      <div className="reparto-error" role="alert">
-                        La selección supera el presupuesto para productos. Reduce las unidades; no se guardará una premiación incompleta.
-                      </div>
-                    )}
-                    {errorSeleccionReparto && (
-                      <div className="reparto-error" role="alert">
-                        {errorSeleccionReparto}
-                      </div>
-                    )}
-                    {noAsignadosPorProducto.size > 0 && (
-                      <div className="reparto-warning">
-                        <AlertCircle size={16} />
-                        <span>
-                          No caben en el saldo disponible: {[...noAsignadosPorProducto.entries()].map(([id, cantidad]) => {
-                            const producto = catalogoPremios.find((item) => item.id === id);
-                            return `${cantidad}x ${producto?.nombre || "producto"}`;
-                          }).join(", ")}. Ajusta las cantidades si quieres asignarlos; el saldo restante queda en caja.
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="reparto-modal-footer">
-                    <button
-                      type="button"
-                      className="btn-cancel"
-                      onClick={() => setModalRepartirPremiosAbierto(false)}
-                      disabled={guardandoReparto}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-reparto-save"
-                      onClick={handleGuardarReparticion}
-                      disabled={guardandoReparto || !reparto || seExcedePresupuesto || noAsignadosPorProducto.size > 0 || torneoDetalle.stockPremiosDescontado || !torneoDetalle.participantes?.length}
-                    >
-                      <CheckCircle2 size={16} />
-                      {guardandoReparto ? "Guardando..." : "Guardar reparto"}
-                    </button>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        </div>
+        <RepartoPremios
+          torneo={torneoDetalle}
+          catalogo={catalogoPremios}
+          guardado={!!saldoActualTorneo}
+          vencido={repartoVencido}
+          precioReferencia={PRECIO_SOBRE_DEFECTO}
+          onCerrar={() => setModalRepartirPremiosAbierto(false)}
+          onGuardar={handleGuardarReparticion}
+        />
       )}
 
       {/* ========================================================= */}

@@ -607,7 +607,7 @@ function resumirProductos(productos) {
   return productos.map(describirPremio).join(' + ') || null;
 }
 
-export async function guardarReparticionPersonalizadaTorneo(torneoId, reparto, productoBaseId, { incluirKits = true } = {}) {
+export async function guardarReparticionPersonalizadaTorneo(torneoId, reparto, productoBaseId) {
   const torneo = await cargarTorneo(torneoId);
   if (!torneo) throw new Error('Torneo no encontrado.');
 
@@ -629,7 +629,7 @@ export async function guardarReparticionPersonalizadaTorneo(torneoId, reparto, p
   const productosGratis = [
     ...(torneo.productosPremios || []).filter((producto) => Number(producto.valorCop) === 0 && !esKitGratuito(producto)
       && !String(producto.id).startsWith('kit-')),
-    ...(incluirKits ? kitsParaTorneo(catalogo, torneo.juego, torneo.participantes).productos : []),
+    ...kitsParaTorneo(catalogo, torneo.juego, torneo.participantes).productos,
   ];
 
   const premios = torneo.participantes.map((participante) => {
@@ -674,9 +674,12 @@ export async function sortearRifaTorneo(torneoId) {
     return { error: 'Primero reparte y guarda la premiación con un sobre reservado para la rifa.' };
   }
   const productoBaseId = torneo.productoBasePremioId || productoRifa.catalogoId || productoRifa.id;
+  // Cuentan los sobres de cualquier expansión, no solo los de la misma que se rifa.
+  const esSobreDeTienda = (producto) => producto.puesto !== 'rifa' && producto.divisible !== true
+    && Number(producto.valorCop) > 0 && String(producto.categoria || '').trim().toLowerCase() === 'sobres';
   const elegibles = participantes.filter((p) => {
     const sobresTienda = (p.productosPremios || [])
-      .filter((producto) => producto.puesto !== 'rifa' && (producto.catalogoId || producto.id) === productoBaseId)
+      .filter(esSobreDeTienda)
       .reduce((total, producto) => total + Math.max(0, entero(producto.cantidad)), 0);
     return sobresTienda <= 1;
   });

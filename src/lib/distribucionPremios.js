@@ -54,31 +54,13 @@ export function ordenarParticipantesPorPuesto(participantes = []) {
     .map(({ jugador }) => jugador);
 }
 
-export function repartirPicksDivisibles(participantes, partes) {
-  if (!Number.isInteger(partes) || partes < 2) {
-    throw new Error('Un producto divisible debe tener al menos 2 partes enteras.');
-  }
-  if (!Array.isArray(participantes) || participantes.length === 0) return new Map();
-
-  const jugadoresOrdenados = ordenarParticipantesPorPuesto(participantes);
-
-  const picksPorJugador = new Map();
-  for (let indicePick = 0; indicePick < partes; indicePick += 1) {
-    const jugador = jugadoresOrdenados[indicePick % jugadoresOrdenados.length];
-    const picks = picksPorJugador.get(jugador.id) || [];
-    picks.push(indicePick + 1);
-    picksPorJugador.set(jugador.id, picks);
-  }
-  return picksPorJugador;
-}
-
 export function formatearPicks(picks) {
   if (picks.length === 0) return '';
   if (picks.length === 1) return String(picks[0]);
   return `${picks.slice(0, -1).join(', ')} y ${picks[picks.length - 1]}`;
 }
 
-// Texto de un premio. De una caja divisible cada jugador recibe piezas, no la caja completa.
+// Texto de un premio. De una carpeta divisible cada jugador recibe piezas, no la carpeta completa.
 export function describirPremio(premio) {
   const nombre = premio?.nombre || 'Premio';
   const cantidad = Math.max(1, Number(premio?.cantidad) || 1);
@@ -151,347 +133,303 @@ export function repartoDesactualizado(torneo, saldoCop) {
   ));
 }
 
-const PORCENTAJES_PREMIO = {
-  top4: [45, 28, 18, 9],
-  top5: [40, 25, 16, 12, 7],
-  top6: [38, 22, 15, 12, 8, 5],
+const VALOR_CC_COIN = 2000;
+
+// Regla de la tienda: con 4 jugadores (o menos) se premia al top 2 y no hay rifa; de 5 a 7 al top 3,
+// de 8 a 13 al top 4 y desde 14 al top 5.
+export function puestosQuePremia(numJugadores) {
+  if (numJugadores >= 14) return 5;
+  if (numJugadores >= 8) return 4;
+  if (numJugadores >= 5) return 3;
+  return Math.min(2, numJugadores);
+}
+
+export const JUGADORES_MINIMOS_RIFA = 5;
+
+// Parte del pozo que le corresponde a cada puesto, según cuántos se premian.
+const PORCENTAJES_POR_TOP = {
+  1: [100],
+  2: [65, 35],
+  3: [50, 30, 20],
+  4: [45, 28, 18, 9],
+  5: [40, 25, 16, 12, 7],
 };
 
-function puestoMaximoPremiado(numJugadores) {
-  if (numJugadores > 12) return numJugadores >= 16 ? 6 : 5;
-  return Math.min(4, numJugadores);
+export function jugadoresPremiados(participantes = []) {
+  const top = puestosQuePremia(participantes.length);
+  return ordenarParticipantesPorPuesto(participantes)
+    .filter((jugador) => {
+      const puesto = numeroPuesto(jugador.puesto);
+      return puesto !== null && puesto <= top;
+    })
+    .slice(0, top);
 }
 
-function porcentajesParaTorneo(numJugadores) {
-  if (numJugadores >= 16) return PORCENTAJES_PREMIO.top6;
-  if (numJugadores > 12) return PORCENTAJES_PREMIO.top5;
-  return PORCENTAJES_PREMIO.top4;
+// Una carpeta es un extra para torneos con buena asistencia: solo se da si, después de pagarla,
+// queda al menos un sobre para cada premiado y uno más para que el primero siga por encima.
+export function alcanzaParaCarpeta({ numJugadores, disponibleCOP, precioCarpeta, precioSobre }) {
+  return disponibleCOP - precioCarpeta >= (puestosQuePremia(numJugadores) + 1) * precioSobre;
 }
 
-export function calcularReparticionPersonalizada({
+// Una pieza por jugador en orden de puesto; cuando todos tienen una, la ronda vuelve al primero.
+// Devuelve los turnos en que elige cada jugador.
+export function repartirPiezas(numJugadores, piezas) {
+  const turnos = Array.from({ length: numJugadores }, () => []);
+  if (numJugadores > 0) for (let i = 0; i < piezas; i += 1) turnos[i % numJugadores].push(i + 1);
+  return turnos;
+}
+
+const enteroPositivo = (valor) => Math.max(0, Math.floor(Number(valor) || 0));
+const precioDe = (producto) => Math.max(0, Number(producto?.valorCop) || 0);
+const stockDe = (producto) => (producto?.stock == null ? Infinity : enteroPositivo(producto.stock));
+
+// Reparte el pozo (recaudo menos CC Coins) entre los premiados.
+// - sobres: expansiones elegidas; se alternan hasta gastar el pozo. La primera da el sobre de rifa.
+// - productos: [{ producto, cantidad }] adicionales. Las piezas de las carpetas (divisibles) se reparten
+//   entre todos los jugadores; los sobres y productos enteros, solo entre los premiados.
+// - asignaciones: { idJugador: { idProducto: cantidad } } si el reparto se ajustó a mano; si es
+//   null se calcula solo.
+export function calcularReparto({
   participantes = [],
-  productosSeleccionados = [],
-  productoSobre = null,
   costoInscripcion = 0,
-  valorPorWinCcCoin = 2000,
+  sobres = [],
+  productos = [],
+  asignaciones = null,
 }) {
   const jugadores = Array.isArray(participantes) ? participantes : [];
   const numJugadores = jugadores.length;
-  const jugadoresOrdenados = ordenarParticipantesPorPuesto(jugadores);
-  const costo = Math.max(0, Number(costoInscripcion) || 0);
-  const totalInscripcionCOP = numJugadores * costo;
+  const totalInscripcionCOP = numJugadores * Math.max(0, Number(costoInscripcion) || 0);
   const totalWins = jugadores.reduce((total, jugador) => total + winsDe(jugador), 0);
-  const montoCcCoinsCOP = totalWins * valorPorWinCcCoin;
+  const montoCcCoinsCOP = totalWins * VALOR_CC_COIN;
   const poolRestanteCOP = Math.max(0, totalInscripcionCOP - montoCcCoinsCOP);
-  const precioSobre = Math.max(0, Number(productoSobre?.valorCop) || 0);
-  // Si se conoce el stock del sobre, nunca se reparten más de los que hay.
-  const stockSobre = productoSobre?.stock == null ? Infinity : Math.max(0, Math.floor(Number(productoSobre.stock) || 0));
-  const sobresRifa = numJugadores >= 5 && precioSobre > 0 && poolRestanteCOP >= precioSobre && stockSobre >= 1 ? 1 : 0;
-  let sobresDisponibles = stockSobre - sobresRifa;
-  const presupuestoPremios = poolRestanteCOP - sobresRifa * precioSobre;
-  const puestosPremiados = puestoMaximoPremiado(numJugadores);
-  const pesos = porcentajesParaTorneo(numJugadores).slice(0, puestosPremiados);
-  const participantesPorPuesto = new Map();
-  for (const jugador of jugadores) {
-    const puesto = numeroPuesto(jugador.puesto);
-    if (!puesto || puesto > puestosPremiados) continue;
-    const grupo = participantesPorPuesto.get(puesto) || [];
-    grupo.push(jugador);
-    participantesPorPuesto.set(puesto, grupo);
-  }
-  for (const grupo of participantesPorPuesto.values()) {
-    grupo.sort((a, b) => winsDe(b) - winsDe(a) || String(a.id).localeCompare(String(b.id)));
-  }
-  const puestosSinJugador = pesos.map((_, indice) => indice + 1).filter((puesto) => !participantesPorPuesto.has(puesto));
-  const pesosActivos = pesos
-    .map((peso, indice) => ({ puesto: indice + 1, peso }))
-    .filter(({ puesto }) => participantesPorPuesto.has(puesto));
-  const sumaPesos = pesosActivos.reduce((total, entrada) => total + entrada.peso, 0);
-  const presupuestoPorPuesto = new Map(
-    pesosActivos.map(({ puesto, peso }) => [
-      puesto,
-      sumaPesos > 0 ? (presupuestoPremios * peso) / sumaPesos : 0,
-    ])
-  );
+
+  const puestosPremiados = puestosQuePremia(numJugadores);
+  const premiados = jugadoresPremiados(jugadores);
+  const pesos = (PORCENTAJES_POR_TOP[premiados.length] || []);
+  const ocupados = new Set(premiados.map((jugador) => numeroPuesto(jugador.puesto)));
+  const puestosSinJugador = Array.from({ length: puestosPremiados }, (_, i) => i + 1)
+    .filter((puesto) => !ocupados.has(puesto));
 
   const premiosPorParticipante = new Map(jugadores.map((jugador) => [jugador.id, []]));
   const productosConfigurados = [];
   const productosSinAsignar = [];
-  const presupuestoDisponible = new Map(presupuestoPorPuesto);
-  const costoPorPuesto = new Map([...presupuestoPorPuesto.keys()].map((puesto) => [puesto, 0]));
-  const cantidadPorPuesto = new Map([...presupuestoPorPuesto.keys()].map((puesto) => [puesto, 0]));
+  const usados = new Map();
+  // Las piezas les tocan a todos, así que no cuentan para decidir los sobres de cada puesto.
+  const valores = premiados.map(() => 0);
+  const valorPiezas = new Map();
+  let gastado = 0;
+  let costoSobresCOP = 0;
   let costoProductosCOP = 0;
 
-  const agregarPremio = (jugador, producto, cantidad, puesto, extras = {}) => {
-    if (!jugador || cantidad <= 0) return;
-    const premios = premiosPorParticipante.get(jugador.id);
-    const existente = premios.find(
-      (premio) => premio.catalogoId === producto.id && premio.puesto === String(puesto)
-    );
-    if (existente) {
-      existente.cantidad += cantidad;
-      if (extras.picks) existente.picks = [...(existente.picks || []), ...extras.picks];
-    } else {
-      premios.push({
-        id: `${producto.id}-${puesto}-${premios.length}`,
-        catalogoId: producto.id,
-        nombre: producto.nombre,
-        categoria: producto.categoria,
-        imagen: producto.imagen,
-        cantidad,
-        puesto: String(puesto),
-        valorCop: Number(producto.valorCop) || 0,
-        ...extras,
-      });
-    }
+  const usar = (producto, cantidad) => {
+    const previo = usados.get(producto.id);
+    usados.set(producto.id, { producto, cantidad: (previo?.cantidad || 0) + cantidad });
+  };
+  const libres = (producto) => stockDe(producto) - (usados.get(producto.id)?.cantidad || 0);
+  const datosDe = (producto) => ({
+    catalogoId: producto.id,
+    nombre: producto.nombre,
+    categoria: producto.categoria,
+    imagen: producto.imagen,
+    valorCop: precioDe(producto),
+  });
+  const sumarA = (lista, datos, cantidad) => {
+    const existente = lista.find((x) => x.catalogoId === datos.catalogoId && x.puesto === datos.puesto && !x.divisible);
+    if (existente) existente.cantidad += cantidad;
+    else lista.push({ ...datos, cantidad });
   };
 
-  const jugadorParaPuesto = (puesto, indice) => {
-    const grupo = participantesPorPuesto.get(puesto) || [];
-    return grupo.length > 0 ? grupo[indice % grupo.length] : null;
-  };
-  const descontarCostoProporcional = (costo) => {
-    if (costo <= 1e-7) return true;
-    const totalDisponible = [...presupuestoDisponible.values()].reduce((total, disponible) => total + disponible, 0);
-    if (totalDisponible + 1e-7 < costo) return false;
+  const sobresElegidos = sobres.filter((producto) => precioDe(producto) > 0);
+  const idsSobres = new Set(sobresElegidos.map((producto) => producto.id));
 
-    let descontado = 0;
-    const puestos = [...presupuestoDisponible.entries()];
-    puestos.forEach(([puesto, disponible], indice) => {
-      const esUltimo = indice === puestos.length - 1;
-      const parte = esUltimo
-        ? Math.min(disponible, costo - descontado)
-        : Math.min(disponible, costo * (disponible / totalDisponible));
-      presupuestoDisponible.set(puesto, Math.max(0, disponible - parte));
-      costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + parte);
-      descontado += parte;
+  const sobreRifa = sobresElegidos[0] || null;
+  const precioSobre = precioDe(sobreRifa);
+  const sobresRifa = numJugadores >= JUGADORES_MINIMOS_RIFA && sobreRifa
+    && poolRestanteCOP >= precioSobre && stockDe(sobreRifa) >= 1 ? 1 : 0;
+  if (sobresRifa) {
+    usar(sobreRifa, 1);
+    gastado += precioSobre;
+  }
+
+  const entregar = (indice, producto, cantidad) => {
+    const jugador = premiados[indice];
+    const puesto = String(numeroPuesto(jugador.puesto));
+    const costo = precioDe(producto) * cantidad;
+    sumarA(premiosPorParticipante.get(jugador.id), { ...datosDe(producto), id: `${producto.id}-${puesto}`, puesto }, cantidad);
+    sumarA(productosConfigurados, { ...datosDe(producto), id: `reparto-${producto.id}-${puesto}`, puesto }, cantidad);
+    usar(producto, cantidad);
+    valores[indice] += costo;
+    gastado += costo;
+    if (idsSobres.has(producto.id)) costoSobresCOP += costo;
+    else costoProductosCOP += costo;
+  };
+
+  let objetivos = [];
+  // Al que más le falte para su parte, sin que nadie supere al puesto de arriba.
+  const siguientePuesto = (precio) => {
+    let mejor = -1;
+    objetivos.forEach((objetivo, i) => {
+      if (i > 0 && valores[i] + precio > valores[i - 1]) return;
+      // Entre el 1° y el 2° siempre queda diferencia.
+      if (i === 1 && valores[0] - (valores[1] + precio) < precio / 2) return;
+      if (mejor === -1 || objetivo - valores[i] > objetivos[mejor] - valores[mejor]) mejor = i;
     });
+    return mejor;
+  };
 
-    let faltante = Math.max(0, costo - descontado);
-    for (const [puesto, disponible] of presupuestoDisponible) {
-      if (faltante <= 1e-7) break;
-      const parte = Math.min(disponible, faltante);
-      presupuestoDisponible.set(puesto, disponible - parte);
-      costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + parte);
-      faltante -= parte;
+  const elegidos = productos
+    .map(({ producto, cantidad }) => ({ producto, cantidad: enteroPositivo(cantidad) }))
+    .filter(({ producto, cantidad }) => producto && cantidad > 0 && precioDe(producto) > 0);
+
+  for (const { producto, cantidad } of elegidos.filter((x) => x.producto.divisible === true)) {
+    const partes = Number(producto.partes);
+    if (!Number.isInteger(partes) || partes < 2) {
+      throw new Error(`El producto divisible "${producto.nombre}" debe tener al menos 2 partes.`);
     }
-    return faltante <= 1e-7;
-  };
-  // El puesto que recibe el premio lo paga primero con su propio saldo y los demás
-  // completan lo que falte. Así un mismo puesto no se queda con todos los sobrantes.
-  const cobrarAPuesto = (puesto, costo) => {
-    const totalDisponible = [...presupuestoDisponible.values()].reduce((total, disponible) => total + disponible, 0);
-    if (totalDisponible + 1e-7 < costo) return false;
-    const propio = Math.min(presupuestoDisponible.get(puesto), costo);
-    presupuestoDisponible.set(puesto, presupuestoDisponible.get(puesto) - propio);
-    costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + propio);
-    return descontarCostoProporcional(costo - propio);
-  };
-
-  for (const seleccionado of productosSeleccionados) {
-    const producto = seleccionado.producto;
-    const cantidad = Math.max(0, Math.floor(Number(seleccionado.cantidad) || 0));
-    const precio = Math.max(0, Number(producto?.valorCop) || 0);
-    if (!producto || cantidad === 0 || precio === 0) continue;
-
-    for (let copia = 0; copia < cantidad; copia += 1) {
-      if (producto.divisible === true) {
-        const partes = Number(producto.partes);
-        if (!Number.isInteger(partes) || partes < 2) {
-          throw new Error(`El producto divisible "${producto.nombre}" debe tener al menos 2 partes.`);
-        }
-        if (!descontarCostoProporcional(precio)) {
-          productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad: 1 });
-          continue;
-        }
-
-        const partesPorPuesto = new Map();
-        for (let parte = 1; parte <= partes; parte += 1) {
-          const indiceJugador = copia * partes + parte - 1;
-          const jugador = jugadoresOrdenados[indiceJugador % jugadoresOrdenados.length];
-          const puesto = numeroPuesto(jugador.puesto);
-          const puestoPremio = puesto ? String(puesto) : "participante";
-          agregarPremio(jugador, producto, 1, puestoPremio, {
-            divisible: true,
-            partes,
-            picks: [indiceJugador + 1],
-          });
-          if (puesto && cantidadPorPuesto.has(puesto)) {
-            cantidadPorPuesto.set(puesto, cantidadPorPuesto.get(puesto) + 1);
-          }
-          const llavePuesto = puesto ? String(puesto) : "sin puesto";
-          partesPorPuesto.set(llavePuesto, (partesPorPuesto.get(llavePuesto) || 0) + 1);
-        }
-        costoProductosCOP += precio;
-        productosConfigurados.push({
-          id: `reparto-${producto.id}-${productosConfigurados.length}`,
-          catalogoId: producto.id,
-          nombre: producto.nombre,
-          categoria: producto.categoria,
-          imagen: producto.imagen,
-          cantidad: 1,
-          puesto: 'divisible',
-          valorCop: precio,
-          divisible: true,
-          partes,
-          repartoPorPuesto: Object.fromEntries(partesPorPuesto),
-        });
-        continue;
-      }
-
-      let puesto = [...presupuestoDisponible.keys()].find(
-        (actual) => presupuestoDisponible.get(actual) + 1e-7 >= precio
-      );
-      let costoCompartido = false;
-      if (!puesto) {
-        const totalDisponible = [...presupuestoDisponible.values()]
-          .reduce((total, disponible) => total + disponible, 0);
-        const puestoConMayorSaldo = [...presupuestoDisponible.entries()]
-          .sort((a, b) => b[1] - a[1])[0]?.[0];
-        const jugadorCandidato = puestoConMayorSaldo
-          ? jugadorParaPuesto(puestoConMayorSaldo, cantidadPorPuesto.get(puestoConMayorSaldo))
-          : null;
-        if (
-          totalDisponible + 1e-7 >= precio
-          && jugadorCandidato
-          && cobrarAPuesto(puestoConMayorSaldo, precio)
-        ) {
-          puesto = puestoConMayorSaldo;
-          costoCompartido = true;
-        }
-      }
-      const jugador = puesto ? jugadorParaPuesto(puesto, cantidadPorPuesto.get(puesto)) : null;
-      if (!puesto || !jugador) {
-        productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad: 1 });
-        continue;
-      }
-
-      if (!costoCompartido) {
-        presupuestoDisponible.set(puesto, presupuestoDisponible.get(puesto) - precio);
-        costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + precio);
-      }
-      cantidadPorPuesto.set(puesto, cantidadPorPuesto.get(puesto) + 1);
-      costoProductosCOP += precio;
-      agregarPremio(jugador, producto, 1, puesto);
-      productosConfigurados.push({
-        id: `reparto-${producto.id}-${productosConfigurados.length}`,
-        catalogoId: producto.id,
-        nombre: producto.nombre,
-        categoria: producto.categoria,
-        imagen: producto.imagen,
-        cantidad: 1,
-        puesto: String(puesto),
-        valorCop: precio,
+    const costo = precioDe(producto) * cantidad;
+    if (premiados.length === 0 || (!asignaciones && gastado + costo > poolRestanteCOP)) {
+      productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad });
+      continue;
+    }
+    const enOrden = ordenarParticipantesPorPuesto(jugadores);
+    repartirPiezas(enOrden.length, partes * cantidad).forEach((picks, i) => {
+      if (picks.length === 0) return;
+      const jugador = enOrden[i];
+      const puesto = numeroPuesto(jugador.puesto);
+      premiosPorParticipante.get(jugador.id).push({
+        ...datosDe(producto),
+        id: `${producto.id}-piezas`,
+        cantidad: picks.length,
+        puesto: puesto ? String(puesto) : 'participante',
+        divisible: true,
+        partes,
+        picks,
       });
+      valorPiezas.set(jugador.id, (valorPiezas.get(jugador.id) || 0) + (precioDe(producto) / partes) * picks.length);
+    });
+    productosConfigurados.push({
+      ...datosDe(producto),
+      id: `reparto-${producto.id}`,
+      cantidad,
+      puesto: 'divisible',
+      divisible: true,
+      partes,
+    });
+    usar(producto, cantidad);
+    gastado += costo;
+    costoProductosCOP += costo;
+  }
+
+  objetivos = pesos.map((peso) => ((poolRestanteCOP - gastado) * peso) / 100);
+  const enteros = elegidos.filter((x) => x.producto.divisible !== true && !idsSobres.has(x.producto.id));
+  if (asignaciones) {
+    const disponibles = [...sobresElegidos, ...enteros.map((x) => x.producto)];
+    premiados.forEach((jugador, i) => {
+      for (const producto of disponibles) {
+        const cantidad = enteroPositivo(asignaciones[jugador.id]?.[producto.id]);
+        if (cantidad > 0) entregar(i, producto, cantidad);
+      }
+    });
+  } else {
+    enteros.sort((a, b) => precioDe(b.producto) - precioDe(a.producto));
+    for (const { producto, cantidad } of enteros) {
+      for (let unidad = 0; unidad < cantidad; unidad += 1) {
+        const indice = gastado + precioDe(producto) <= poolRestanteCOP ? siguientePuesto(precioDe(producto)) : -1;
+        if (indice === -1) {
+          productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad: cantidad - unidad });
+          break;
+        }
+        entregar(indice, producto, 1);
+      }
     }
+    // Se aparta un sobre (el más barato) para cada premiado que siga sin nada, siempre que
+    // alcance para eso y además el primero quede por encima.
+    const disponibles = () => sobresElegidos
+      .filter((p) => gastado + precioDe(p) <= poolRestanteCOP && libres(p) >= 1)
+      .sort((a, b) => precioDe(a) - precioDe(b));
+    const unidadesRestantes = () => {
+      const baratos = disponibles();
+      if (baratos.length === 0) return 0;
+      return Math.min(
+        Math.floor((poolRestanteCOP - gastado) / precioDe(baratos[0])),
+        baratos.reduce((total, p) => total + libres(p), 0)
+      );
+    };
+    const sinPremio = () => valores.flatMap((valor, i) => (valor === 0 ? [i] : []));
+    const alcanzaParaTodos = unidadesRestantes() > sinPremio().length;
+
+    let turno = 0;
+    let fallidos = 0;
+    while (premiados.length > 0 && fallidos < sobresElegidos.length) {
+      const vacios = sinPremio();
+      if (alcanzaParaTodos && vacios.length > 0 && unidadesRestantes() <= vacios.length && disponibles().length > 0) {
+        entregar(vacios[0], disponibles()[0], 1);
+        continue;
+      }
+      const producto = sobresElegidos[turno % sobresElegidos.length];
+      turno += 1;
+      if (gastado + precioDe(producto) > poolRestanteCOP || libres(producto) < 1) {
+        fallidos += 1;
+        continue;
+      }
+      fallidos = 0;
+      entregar(siguientePuesto(precioDe(producto)), producto, 1);
+    }
+  }
+
+  if (sobresRifa) {
+    productosConfigurados.push({
+      ...datosDe(sobreRifa),
+      id: `reparto-rifa-${sobreRifa.id}`,
+      nombre: `${sobreRifa.nombre} (Rifa)`,
+      cantidad: 1,
+      puesto: 'rifa',
+    });
   }
 
   const sobresPorPuesto = {};
-  const sobresConfigurados = [];
-  let costoSobresCOP = 0;
-  if (productoSobre && precioSobre > 0) {
-    for (const [puesto, presupuesto] of presupuestoDisponible) {
-      const cantidad = Math.min(sobresDisponibles, Math.floor((presupuesto + 1e-7) / precioSobre));
-      if (cantidad <= 0) continue;
-      const indiceInicial = cantidadPorPuesto.get(puesto);
-      if (!jugadorParaPuesto(puesto, indiceInicial)) continue;
-      sobresPorPuesto[puesto] = cantidad;
-      sobresDisponibles -= cantidad;
-      for (let sobre = 0; sobre < cantidad; sobre += 1) {
-        const indice = cantidadPorPuesto.get(puesto);
-        const jugador = jugadorParaPuesto(puesto, indice);
-        agregarPremio(jugador, productoSobre, 1, puesto);
-        cantidadPorPuesto.set(puesto, indice + 1);
-      }
-      sobresConfigurados.push({
-        id: `reparto-sobres-${productoSobre.id}-${puesto}`,
-        catalogoId: productoSobre.id,
-        nombre: productoSobre.nombre,
-        categoria: productoSobre.categoria,
-        imagen: productoSobre.imagen,
-        cantidad,
-        puesto: String(puesto),
-        valorCop: precioSobre,
-      });
-      const costoPuesto = cantidad * precioSobre;
-      presupuestoDisponible.set(puesto, presupuesto - costoPuesto);
-      costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + costoPuesto);
-      costoSobresCOP += costoPuesto;
-    }
-
-    const saldoPorPuestos = [...presupuestoDisponible.values()]
-      .reduce((total, disponible) => total + disponible, 0);
-    const sobresAdicionales = Math.min(sobresDisponibles, Math.floor((saldoPorPuestos + 1e-7) / precioSobre));
-    for (let indice = 0; indice < sobresAdicionales; indice += 1) {
-      const puesto = [...presupuestoDisponible.entries()]
-        .sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (!puesto || !cobrarAPuesto(puesto, precioSobre)) break;
-
-      const jugador = jugadorParaPuesto(puesto, cantidadPorPuesto.get(puesto));
-      if (!jugador) break;
-      agregarPremio(jugador, productoSobre, 1, puesto);
-      cantidadPorPuesto.set(puesto, cantidadPorPuesto.get(puesto) + 1);
-      sobresPorPuesto[puesto] = (sobresPorPuesto[puesto] || 0) + 1;
-      const configuracionExistente = sobresConfigurados.find(
-        (producto) => producto.puesto === String(puesto)
-      );
-      if (configuracionExistente) {
-        configuracionExistente.cantidad += 1;
-      } else {
-        sobresConfigurados.push({
-          id: `reparto-sobres-${productoSobre.id}-${puesto}`,
-          catalogoId: productoSobre.id,
-          nombre: productoSobre.nombre,
-          categoria: productoSobre.categoria,
-          imagen: productoSobre.imagen,
-          cantidad: 1,
-          puesto: String(puesto),
-          valorCop: precioSobre,
-        });
-      }
-      costoSobresCOP += precioSobre;
-    }
+  for (const x of productosConfigurados) {
+    if (!idsSobres.has(x.catalogoId) || x.puesto === 'rifa') continue;
+    sobresPorPuesto[x.puesto] = (sobresPorPuesto[x.puesto] || 0) + x.cantidad;
   }
-  productosConfigurados.push(...sobresConfigurados);
-
-  if (sobresRifa > 0 && productoSobre) {
-    productosConfigurados.push({
-      id: `reparto-rifa-${productoSobre.id}`,
-      catalogoId: productoSobre.id,
-      nombre: `${productoSobre.nombre} (Rifa)`,
-      categoria: productoSobre.categoria,
-      imagen: productoSobre.imagen,
-      cantidad: sobresRifa,
-      puesto: 'rifa',
-      valorCop: precioSobre,
-    });
-  }
-
-  const saldoRestanteCOP = Math.max(
-    0,
-    Math.round(poolRestanteCOP - costoProductosCOP - costoSobresCOP - sobresRifa * precioSobre)
-  );
-
+  const diferencia = Math.round(poolRestanteCOP - gastado);
   return {
     numJugadores,
     totalInscripcionCOP,
     totalWins,
     montoCcCoinsCOP,
     poolRestanteCOP,
-    presupuestoPremios,
+    puestosPremiados,
+    puestosSinJugador,
+    premiados,
+    valorPorPremiado: premiados.map((jugador, i) => valores[i] + (valorPiezas.get(jugador.id) || 0)),
     precioSobre,
     sobresRifa,
     sobresPorPuesto,
     totalSobresTienda: Object.values(sobresPorPuesto).reduce((total, cantidad) => total + cantidad, 0) + sobresRifa,
-    puestosPremiados,
-    puestosSinJugador,
-    presupuestoPorPuesto: Object.fromEntries(presupuestoPorPuesto),
-    costoPorPuesto: Object.fromEntries(costoPorPuesto),
     costoProductosCOP,
     costoSobresCOP,
-    saldoRestanteCOP,
+    saldoRestanteCOP: Math.max(0, diferencia),
+    faltanteCOP: Math.max(0, -diferencia),
+    sinStock: [...usados.values()]
+      .filter(({ producto, cantidad }) => cantidad > stockDe(producto))
+      .map(({ producto, cantidad }) => ({ id: producto.id, nombre: producto.nombre, necesarios: cantidad, stock: stockDe(producto) })),
     productosConfigurados,
     productosSinAsignar,
     premiosPorParticipante,
   };
+}
+
+// Cantidades de sobres y productos enteros por jugador, para ajustar a mano un reparto existente.
+export function asignacionesDesdePremios(premiosPorJugador) {
+  const asignaciones = {};
+  for (const [jugadorId, premios] of premiosPorJugador) {
+    for (const premio of premios || []) {
+      if (premio.divisible === true || premio.puesto === 'rifa' || !(Number(premio.valorCop) > 0)) continue;
+      const id = premio.catalogoId || premio.id;
+      asignaciones[jugadorId] ??= {};
+      asignaciones[jugadorId][id] = (asignaciones[jugadorId][id] || 0) + enteroPositivo(premio.cantidad);
+    }
+  }
+  return asignaciones;
 }
