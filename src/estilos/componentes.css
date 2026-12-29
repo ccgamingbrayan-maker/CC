@@ -481,3 +481,41 @@ textarea::placeholder {
   font-size: var(--txt-2);
   font-weight: 600;
 }
+
+/* Menos, cantidad y más */
+.ui-cantidad {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+}
+
+.ui-cantidad button {
+  display: grid;
+  width: 42px;
+  height: 100%;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.ui-cantidad button:hover:not(:disabled) {
+  background: var(--tono);
+}
+
+.ui-cantidad button:disabled {
+  color: var(--texto-suave);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-cantidad output {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}

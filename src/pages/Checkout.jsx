@@ -1,287 +1,86 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  ShoppingBag,
-  CheckCircle2,
-  ArrowLeft,
-  Truck,
-  Store,
-  MessageCircle,
-  ShieldCheck,
-  CreditCard,
-  AlertCircle,
-  Loader2,
-  Copy,
-  Check,
-} from 'lucide-react';
-import { useCart } from '../lib/CartContext.jsx';
-import { useAuth } from '../lib/AuthContext.jsx';
-import { supabase } from '../lib/supabase.js';
-import Cargando from '../components/Cargando.jsx';
-import { SEDE, WHATSAPP_TIENDA } from '../lib/tienda.js';
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, ShoppingCart, Store, Truck } from "lucide-react";
+import { useCart } from "../lib/CartContext.jsx";
+import { useAuth } from "../lib/AuthContext.jsx";
+import { imagenLiviana } from "../lib/portada.js";
+import { supabase } from "../lib/supabase.js";
+import { SEDE } from "../lib/tienda.js";
+import Cargando from "../components/Cargando.jsx";
+import PedidoCreado from "../components/PedidoCreado.jsx";
+import Boton from "../components/ui/Boton.jsx";
+import Campo from "../components/ui/Campo.jsx";
+import "../estilos/compra.css";
 
-const LLAVE_BREB = '1192799729';
-const TITULAR_BREB = 'Brayan Arenas';
-const NL = String.fromCharCode(10);
+const pesos = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
 
-const cop = (n) => `$${Number(n || 0).toLocaleString('es-CO')} COP`;
-const SUAVE = 'var(--texto-suave)';
-const BORDE = '1px solid var(--borde)';
-const TARJETA = {
-  background: 'var(--fondo-panel)',
-  border: BORDE,
-  borderRadius: '16px',
-  padding: '24px',
-};
-const CAMPO = {
-  padding: '10px 14px',
-  borderRadius: '8px',
-  border: '1px solid var(--borde)',
-  background: 'var(--fondo)',
-  color: 'var(--texto)',
-};
-const ETIQUETA = { display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13.5px', fontWeight: 600 };
-const opcionEntrega = (activa) => ({
-  padding: '14px 10px',
-  borderRadius: '10px',
-  border: activa ? '2px solid var(--acento)' : '1px solid var(--borde)',
-  background: activa ? 'var(--acento-fondo)' : 'transparent',
-  color: 'var(--texto)',
-  cursor: 'pointer',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: '6px',
-  fontSize: '13px',
-  fontWeight: 600,
-});
-const BOTON = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: '10px',
-  textDecoration: 'none',
-  borderRadius: '10px',
-};
-
-function PedidoCreado({ pedido }) {
-  const [copiado, setCopiado] = useState(false);
-  const enEnvio = pedido.metodo_entrega === 'envio';
-  const dir = pedido.direccion || {};
-  const entrega = enEnvio
-    ? `Envío a ${dir.ciudad || ''} (${dir.direccion || ''})`
-    : `Recoger en tienda (${SEDE})`;
-  const productos = (pedido.items || []).map(
-    (i) => `• ${i.cantidad}x ${i.nombre} (${cop(Number(i.precio) * Number(i.cantidad))})`
-  );
-  const mensaje = [
-    `¡Hola Capsule Corp Gaming! Hice el pedido #${pedido.id} en la web por ${cop(pedido.total)}.`,
-    `Nombre: ${pedido.nombre_cliente || ''}`,
-    `Entrega: ${entrega}`,
-    'Productos:',
-    ...productos,
-    `Voy a pagar por Bre-B a la llave ${LLAVE_BREB} y les envío el comprobante por aquí. ¡Gracias!`,
-  ].join(NL);
-
-  async function copiarLlave() {
-    try {
-      await navigator.clipboard.writeText(LLAVE_BREB);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      setCopiado(false);
-    }
-  }
-
-  return (
-    <section className='juegos'>
-      <div className='contenedor' style={{ maxWidth: '680px', margin: '40px auto', textAlign: 'center', padding: '30px 20px' }}>
-        <div
-          style={{
-            width: '72px',
-            height: '72px',
-            borderRadius: '50%',
-            background: 'var(--ok-fondo)',
-            color: 'var(--ok)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 20px auto',
-            border: '1px solid var(--ok-borde)',
-          }}
-        >
-          <CheckCircle2 size={40} />
-        </div>
-
-        <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 10px 0' }}>¡Pedido #{pedido.id} creado!</h1>
-        <p style={{ color: SUAVE, fontSize: '15px', lineHeight: 1.6, margin: '0 0 24px 0' }}>
-          Tus productos quedaron reservados. Para confirmar el pedido, paga por Bre-B y envíanos el comprobante por WhatsApp.
-        </p>
-
-        <div style={{ ...TARJETA, textAlign: 'left', padding: '20px', marginBottom: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ color: SUAVE }}>Total a pagar:</span>
-            <strong style={{ fontSize: '17px', color: 'var(--enlace)' }}>{cop(pedido.total)}</strong>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ color: SUAVE }}>Entrega:</span>
-            <span>{enEnvio ? `Envío a ${dir.ciudad || ''}` : 'Recoger en tienda (Cali)'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: SUAVE }}>Estado:</span>
-            <span style={{ color: 'var(--aviso)', fontWeight: 700 }}>Pendiente de pago</span>
-          </div>
-        </div>
-
-        <div style={{ ...TARJETA, textAlign: 'left', padding: '20px', marginBottom: '24px', border: '1px solid var(--acento-borde)' }}>
-          <h3 style={{ margin: '0 0 12px 0', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <CreditCard size={18} /> Paga por Bre-B
-          </h3>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-            <span style={{ color: SUAVE }}>Llave Bre-B:</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <strong style={{ fontSize: '17px', letterSpacing: '0.5px' }}>{LLAVE_BREB}</strong>
-              <button
-                type='button'
-                onClick={copiarLlave}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '6px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--borde)',
-                  background: 'transparent',
-                  color: 'var(--texto)',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                }}
-              >
-                {copiado ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copiado ? 'Copiada' : 'Copiar'}</span>
-              </button>
-            </span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <span style={{ color: SUAVE }}>Titular:</span>
-            <strong>{TITULAR_BREB}</strong>
-          </div>
-          <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: SUAVE }}>
-            Abre la app de tu banco o billetera, elige Pagar o Enviar con llave (Bre-B), escribe la llave {LLAVE_BREB}, verifica que el nombre del destinatario coincida con el titular y envía el valor exacto del pedido ({cop(pedido.total)}). Luego manda el comprobante por WhatsApp.
-          </p>
-          {!enEnvio && (
-            <p style={{ margin: '10px 0 0 0', fontSize: '13px', color: SUAVE }}>
-              También puedes pagar en efectivo al recoger en {SEDE}.
-            </p>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <a
-            href={`https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(mensaje)}`}
-            target='_blank'
-            rel='noreferrer'
-            className='auth-boton'
-            style={{ ...BOTON, background: 'var(--ok-solido)', color: 'var(--sobre-solido)', fontWeight: 800, fontSize: '15px', padding: '14px 24px' }}
-          >
-            <MessageCircle size={20} />
-            <span>Enviar comprobante por WhatsApp</span>
-          </a>
-          <Link
-            to='/perfil?tab=pedidos'
-            className='auth-boton'
-            style={{
-              ...BOTON,
-              gap: '8px',
-              background: 'transparent',
-              border: '1px solid var(--borde)',
-              padding: '12px 20px',
-              color: 'var(--texto)',
-            }}
-          >
-            <ShoppingBag size={18} />
-            <span>Ver en Mis Pedidos</span>
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
+const ENTREGAS = [
+  { id: "tienda", Icono: Store, titulo: "Recoger en tienda", detalle: "Gratis, en Cali" },
+  { id: "envio", Icono: Truck, titulo: "Envío nacional", detalle: "Costo por coordinar" },
+];
 
 export default function Checkout() {
   const { items, total, subtotal, vaciar, cargando: cargandoCarrito } = useCart();
   const { user, cargando: cargandoAuth } = useAuth();
   const navigate = useNavigate();
 
-  const [metodoEntrega, setMetodoEntrega] = useState('tienda');
-  const [nombre, setNombre] = useState(() => user?.user_metadata?.nombre || '');
-  const [telefono, setTelefono] = useState(() => user?.user_metadata?.telefono || '');
-  const [ciudad, setCiudad] = useState('Cali');
-  const [direccion, setDireccion] = useState('');
-  const [notas, setNotas] = useState('');
+  const [metodoEntrega, setMetodoEntrega] = useState("tienda");
+  const [nombre, setNombre] = useState(() => user?.user_metadata?.nombre || "");
+  const [telefono, setTelefono] = useState(() => user?.user_metadata?.telefono || "");
+  const [ciudad, setCiudad] = useState("Cali");
+  const [direccion, setDireccion] = useState("");
+  const [notas, setNotas] = useState("");
   const [procesando, setProcesando] = useState(false);
   const [pedido, setPedido] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!cargandoAuth && !user) {
-      navigate('/login', { state: { modo: 'login', redirect: '/checkout' }, replace: true });
+      navigate("/login", { state: { modo: "login", redirect: "/checkout" }, replace: true });
     }
   }, [cargandoAuth, user, navigate]);
 
-  if (cargandoAuth || cargandoCarrito) {
-    return <Cargando texto='Preparando tu orden…' />;
-  }
+  useEffect(() => {
+    if (pedido) window.scrollTo(0, 0);
+  }, [pedido]);
 
   if (pedido) return <PedidoCreado pedido={pedido} />;
+  if (cargandoAuth || cargandoCarrito) return <Cargando texto="Preparando tu pedido…" />;
 
   if (items.length === 0) {
     return (
-      <section className='juegos'>
-        <div className='contenedor' style={{ maxWidth: '560px', margin: '60px auto', textAlign: 'center' }}>
-          <ShoppingBag size={48} style={{ opacity: 0.4, marginBottom: '16px' }} />
-          <h2>Tu carrito está vacío</h2>
-          <p style={{ color: SUAVE, marginBottom: '24px' }}>No tienes productos seleccionados para finalizar la compra.</p>
-          <Link to='/' className='auth-boton' style={{ textDecoration: 'none', display: 'inline-block', padding: '10px 20px' }}>
-            Explorar catálogo
-          </Link>
-        </div>
-      </section>
+      <div className="compra compra-vacia">
+        <ShoppingCart size={40} aria-hidden="true" />
+        <h1>Tu carrito está vacío</h1>
+        <p>Agrega productos antes de finalizar la compra.</p>
+        <Boton como={Link} to="/">Explorar la tienda</Boton>
+      </div>
     );
   }
 
-  async function handleCrearPedido(e) {
+  const esEnvio = metodoEntrega === "envio";
+
+  async function crearPedido(e) {
     e.preventDefault();
-    setError('');
+    if (!nombre.trim()) return setError("Escribe tu nombre completo.");
+    if (!telefono.trim()) return setError("Escribe un teléfono o WhatsApp para contactarte.");
+    if (esEnvio && (!ciudad.trim() || !direccion.trim())) return setError("Completa la ciudad y la dirección de envío.");
 
-    if (!nombre.trim()) {
-      setError('Por favor ingresa tu nombre completo.');
-      return;
-    }
-    if (!telefono.trim()) {
-      setError('Por favor ingresa un número de teléfono o WhatsApp para contactarte.');
-      return;
-    }
-    if (metodoEntrega === 'envio' && (!ciudad.trim() || !direccion.trim())) {
-      setError('Por favor completa la ciudad y dirección de envío.');
-      return;
-    }
-
+    setError("");
     setProcesando(true);
-    const esEnvio = metodoEntrega === 'envio';
-    const { data, error: errorRpc } = await supabase.rpc('crear_pedido', {
+    const { data, error: errorRpc } = await supabase.rpc("crear_pedido", {
       p_nombre: nombre,
       p_telefono: telefono,
       p_metodo_entrega: metodoEntrega,
-      p_ciudad: esEnvio ? ciudad : '',
-      p_direccion: esEnvio ? direccion : '',
+      p_ciudad: esEnvio ? ciudad : "",
+      p_direccion: esEnvio ? direccion : "",
       p_notas: notas,
     });
     setProcesando(false);
 
     if (errorRpc || !data) {
-      console.error('Error al crear el pedido:', errorRpc);
-      setError(errorRpc?.message || 'No pudimos crear tu pedido. Intenta nuevamente o contáctanos por WhatsApp.');
+      console.error("Error al crear el pedido:", errorRpc);
+      setError(errorRpc?.message || "No pudimos crear tu pedido. Intenta de nuevo o escríbenos por WhatsApp.");
       return;
     }
 
@@ -290,165 +89,73 @@ export default function Checkout() {
   }
 
   return (
-    <section className='juegos'>
-      <div className='contenedor' style={{ maxWidth: '1000px', margin: '24px auto', padding: '0 16px' }}>
-        <div style={{ marginBottom: '20px' }}>
-          <Link
-            to='/carrito'
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: SUAVE, textDecoration: 'none', fontSize: '14px', fontWeight: 600 }}
-          >
-            <ArrowLeft size={16} /> Volver al Carrito
-          </Link>
-          <h1 style={{ fontSize: '26px', fontWeight: 800, marginTop: '10px' }}>Finalizar Compra</h1>
-        </div>
+    <form className="compra" onSubmit={crearPedido}>
+      <Link to="/carrito" className="compra-volver"><ArrowLeft size={18} aria-hidden="true" />Volver al carrito</Link>
+      <h1>Finalizar compra</h1>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', alignItems: 'start' }}>
-          <form onSubmit={handleCrearPedido} style={TARJETA}>
-            <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Truck size={18} /> Método de Entrega
-            </h3>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
-              <button type='button' onClick={() => setMetodoEntrega('tienda')} style={opcionEntrega(metodoEntrega === 'tienda')}>
-                <Store size={20} />
-                <span>Recoger en Tienda</span>
-                <small style={{ color: 'var(--ok)', fontSize: '11px' }}>Gratis (Cali)</small>
-              </button>
-              <button type='button' onClick={() => setMetodoEntrega('envio')} style={opcionEntrega(metodoEntrega === 'envio')}>
-                <Truck size={20} />
-                <span>Envío Nacional</span>
-                <small style={{ color: SUAVE, fontSize: '11px' }}>Por coordinar</small>
-              </button>
-            </div>
-
-            {metodoEntrega === 'tienda' && (
-              <div style={{ background: 'var(--acento-fondo)', border: '1px solid var(--acento-borde)', borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', fontSize: '13px', lineHeight: 1.5 }}>
-                📍 <strong>Sede Capsule Corp Gaming:</strong> {SEDE}, Colombia. Puedes recoger tus cartas en el horario del local o durante los torneos semanales.
-              </div>
-            )}
-
-            <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '20px 0 16px 0' }}>Datos del Destinatario</h3>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <label style={ETIQUETA}>
-                Nombre Completo *
-                <input type='text' required maxLength={120} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder='Ej: Brayan Pérez' style={CAMPO} />
-              </label>
-
-              <label style={ETIQUETA}>
-                Teléfono / WhatsApp *
-                <input type='tel' required maxLength={20} value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder='Ej: 312 345 6789' style={CAMPO} />
-              </label>
-
-              {metodoEntrega === 'envio' && (
-                <>
-                  <label style={ETIQUETA}>
-                    Ciudad de Destino *
-                    <input type='text' required maxLength={80} value={ciudad} onChange={(e) => setCiudad(e.target.value)} placeholder='Ej: Bogotá, Medellín, Barranquilla...' style={CAMPO} />
-                  </label>
-                  <label style={ETIQUETA}>
-                    Dirección de Entrega *
-                    <input type='text' required maxLength={200} value={direccion} onChange={(e) => setDireccion(e.target.value)} placeholder='Calle, Carrera, Barrio o Apartamento' style={CAMPO} />
-                  </label>
-                </>
-              )}
-
-              <label style={ETIQUETA}>
-                Instrucciones o Notas Especiales
-                <textarea rows={2} maxLength={500} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder='Detalles sobre empaque, hora de recogida o cualquier comentario...' style={{ ...CAMPO, resize: 'vertical' }} />
-              </label>
-            </div>
-
-            <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '24px 0 14px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CreditCard size={18} /> Modalidad de Pago
-            </h3>
-
-            <div style={{ background: 'var(--t03)', border: BORDE, borderRadius: '10px', padding: '14px', fontSize: '13px', lineHeight: 1.5 }}>
-              💳 <strong>Transferencia Bre-B</strong> desde cualquier banco o billetera, o <strong>efectivo al recoger</strong> en la tienda. Al confirmar el pedido te mostraremos la llave y el titular, y reservamos tus cartas mientras envías el comprobante.
-            </div>
-
-            {error && (
-              <div style={{ marginTop: '16px', padding: '10px 14px', borderRadius: '8px', background: 'var(--mal-fondo)', border: '1px solid var(--mal-borde)', color: 'var(--mal)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <AlertCircle size={16} />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <button
-              type='submit'
-              disabled={procesando}
-              className='auth-boton'
-              style={{
-                width: '100%',
-                marginTop: '24px',
-                padding: '14px',
-                fontSize: '15.5px',
-                fontWeight: 800,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                cursor: procesando ? 'not-allowed' : 'pointer',
-                opacity: procesando ? 0.7 : 1,
-              }}
-            >
-              {procesando ? (
-                <>
-                  <Loader2 size={18} className='spin' />
-                  <span>Procesando Pedido…</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck size={18} />
-                  <span>Confirmar y Realizar Pedido ({cop(subtotal)})</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          <aside style={{ ...TARJETA, padding: '20px' }}>
-            <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '0 0 16px 0' }}>Resumen ({total} productos)</h3>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '360px', overflowY: 'auto', paddingRight: '4px', marginBottom: '16px' }}>
-              {items.map((i) => (
-                <div key={`${i.tipo}-${i.item_id}`} style={{ display: 'flex', alignItems: 'center', gap: '12px', borderBottom: '1px solid var(--borde)', paddingBottom: '10px' }}>
-                  {i.imagen ? (
-                    <img src={i.imagen} alt={i.nombre} style={{ width: '42px', height: '58px', objectFit: 'cover', borderRadius: '6px' }} />
-                  ) : (
-                    <div style={{ width: '42px', height: '58px', background: 'var(--t05)', borderRadius: '6px' }} />
-                  )}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ margin: '0 0 4px 0', fontSize: '13px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={i.nombre}>
-                      {i.nombre}
-                    </p>
-                    <span style={{ fontSize: '12px', color: SUAVE }}>
-                      {i.cantidad} × {cop(i.precio)}
-                    </span>
-                  </div>
-                  <strong style={{ fontSize: '13px' }}>{cop(Number(i.precio) * i.cantidad)}</strong>
-                </div>
+      <div className="compra-columnas">
+        <div className="compra-pasos">
+          <fieldset className="compra-panel">
+            <legend>Entrega</legend>
+            <div className="compra-opciones">
+              {ENTREGAS.map(({ id, Icono, titulo, detalle }) => (
+                <label key={id}>
+                  <input type="radio" name="entrega" value={id} checked={metodoEntrega === id} onChange={() => setMetodoEntrega(id)} />
+                  <span><strong>{titulo}</strong>{detalle}</span>
+                  <Icono size={22} aria-hidden="true" />
+                </label>
               ))}
             </div>
+            {!esEnvio && (
+              <p className="compra-nota">
+                Recoges en {SEDE}, Colombia, en el horario del local o durante los torneos semanales.
+              </p>
+            )}
+          </fieldset>
 
-            <div style={{ borderTop: '1px solid var(--borde)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', color: SUAVE }}>
-                <span>Subtotal</span>
-                <span>{cop(subtotal)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', color: SUAVE }}>
-                <span>Entrega</span>
-                <span style={{ color: metodoEntrega === 'tienda' ? 'var(--ok)' : 'inherit' }}>
-                  {metodoEntrega === 'tienda' ? 'Gratis en Tienda' : 'Por coordinar'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800, color: 'var(--texto)', marginTop: '6px', paddingTop: '8px', borderTop: '1px solid var(--borde)' }}>
-                <span>Total Estimado</span>
-                <span style={{ color: 'var(--enlace)' }}>{cop(subtotal)}</span>
-              </div>
-            </div>
-          </aside>
+          <fieldset className="compra-panel">
+            <legend>Tus datos</legend>
+            <Campo etiqueta="Nombre completo" required maxLength={120} autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            <Campo etiqueta="Teléfono o WhatsApp" type="tel" required maxLength={20} autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+            {esEnvio && (
+              <>
+                <Campo etiqueta="Ciudad" required maxLength={80} autoComplete="address-level2" value={ciudad} onChange={(e) => setCiudad(e.target.value)} />
+                <Campo etiqueta="Dirección" ayuda="Calle o carrera, barrio y apartamento" required maxLength={200} autoComplete="street-address" value={direccion} onChange={(e) => setDireccion(e.target.value)} />
+              </>
+            )}
+            <Campo etiqueta="Notas (opcional)" ayuda="Empaque, hora de recogida o cualquier comentario" como="textarea" rows={2} maxLength={500} value={notas} onChange={(e) => setNotas(e.target.value)} />
+          </fieldset>
+
+          <section className="compra-panel">
+            <h2>Pago</h2>
+            <p>
+              Transferencia Bre-B desde cualquier banco o billetera, o efectivo al recoger en la tienda.
+            </p>
+            <p className="compra-nota">
+              Al hacer el pedido te mostramos la llave y el titular, y reservamos tus productos mientras envías el comprobante.
+            </p>
+          </section>
         </div>
+
+        <aside className="compra-panel compra-resumen">
+          <h2>Resumen ({total} {total === 1 ? "producto" : "productos"})</h2>
+          <ul>
+            {items.map((i) => (
+              <li key={`${i.tipo}-${i.item_id}`}>
+                <span className="carro-foto">{i.imagen && <img src={imagenLiviana(i.imagen)} alt="" />}</span>
+                <span><b>{i.nombre}</b>{i.cantidad} × {pesos(i.precio)}</span>
+                <strong>{pesos(Number(i.precio) * i.cantidad)}</strong>
+              </li>
+            ))}
+          </ul>
+          <dl>
+            <div><dt>Entrega</dt><dd>{esEnvio ? "Por coordinar" : "Gratis"}</dd></div>
+            <div className="compra-total"><dt>Total{esEnvio && " sin envío"}</dt><dd>{pesos(subtotal)} <span>COP</span></dd></div>
+          </dl>
+          {error && <p className="ui-mensaje-mal" role="alert">{error}</p>}
+          <Boton type="submit" ancho disabled={procesando}>{procesando ? "Creando pedido…" : "Hacer pedido"}</Boton>
+        </aside>
       </div>
-    </section>
+    </form>
   );
 }

@@ -244,43 +244,6 @@
   margin: var(--esp-4) 0 var(--esp-3);
 }
 
-.ficha-cantidad {
-  display: flex;
-  align-items: center;
-  height: 46px;
-  border: 1px solid var(--borde-campo);
-  border-radius: var(--radio);
-}
-
-.ficha-cantidad button {
-  display: grid;
-  width: 42px;
-  height: 100%;
-  place-items: center;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--texto);
-  cursor: pointer;
-}
-
-.ficha-cantidad button:hover:not(:disabled) {
-  background: var(--tono);
-}
-
-.ficha-cantidad button:disabled {
-  color: var(--texto-suave);
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.ficha-cantidad output {
-  min-width: 28px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  text-align: center;
-}
-
 .ficha-agregar {
   position: relative;
   flex: 1;

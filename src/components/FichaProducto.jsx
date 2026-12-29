@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Heart, MapPin, Minus, Pencil, Plus, ShoppingCart } from "lucide-react";
+import { ChevronRight, Heart, MapPin, Pencil, ShoppingCart } from "lucide-react";
 import { useCart } from "../lib/CartContext.jsx";
 import { imagenLiviana } from "../lib/portada.js";
 import Boton from "./ui/Boton.jsx";
+import Cantidad from "./ui/Cantidad.jsx";
 import "../estilos/ficha.css";
 
 function textoExistencias(stock) {
@@ -38,17 +39,7 @@ function Compra({ tipo, id, precio, stock, nota, avisoCarritos }) {
         <p className={stock == null || stock > 3 ? "ficha-hay" : "ficha-pocas"}>{textoExistencias(stock)}</p>
 
         <div className="ficha-acciones">
-          {libres > 0 && (
-            <div className="ficha-cantidad" role="group" aria-label="Cantidad">
-              <button type="button" aria-label="Menos" onClick={() => setCantidad(elegida - 1)} disabled={elegida <= 1}>
-                <Minus size={16} />
-              </button>
-              <output aria-live="polite">{elegida}</output>
-              <button type="button" aria-label="Más" onClick={() => setCantidad(elegida + 1)} disabled={elegida >= libres}>
-                <Plus size={16} />
-              </button>
-            </div>
-          )}
+          {libres > 0 && <Cantidad valor={elegida} maximo={libres} onCambiar={(delta) => setCantidad(elegida + delta)} />}
           <div className="ficha-agregar">
             <Boton ancho onClick={agregar} disabled={libres <= 0}>
               {libres > 0 ? "Agregar al carrito" : stock <= 0 ? "Agotado" : "No quedan más unidades"}
