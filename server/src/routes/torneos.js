@@ -30,8 +30,8 @@ function guardarTorneos(data) {
   }
 }
 
-// GET /api/torneos
-router.get("/", async (_req, res) => {
+// GET /api/torneos (solo admin: incluye correos y teléfonos de los jugadores)
+router.get("/", requireAdmin, async (_req, res) => {
   try {
     // Intentar leer de Supabase primero si la tabla existe
     if (supabaseAdmin) {

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   calcularReparticionPersonalizada,
+  describirPremio,
   formatearPicks,
+  kitsParaTorneo,
   ordenarParticipantesPorPuesto,
   repartirPicksDivisibles,
+  repartoDesactualizado,
   seleccionarSobreBase,
 } from './distribucionPremios.js';
 
@@ -261,4 +264,82 @@ test('no asigna ni gasta un sobre extra si la selección excede el pozo total', 
   assert.equal(reparto.productosSinAsignar.reduce((total, producto) => total + producto.cantidad, 0), 1);
   assert.equal(reparto.saldoRestanteCOP, 18000);
   assert.ok(reparto.costoProductosCOP <= reparto.poolRestanteCOP);
+});
+
+const jugadoresDe = (cantidad, winsPorPuesto = []) => Array.from({ length: cantidad }, (_, i) => ({
+  id: `j${i + 1}`, nombre: `J${i + 1}`, puesto: String(i + 1), wins: winsPorPuesto[i] ?? 0,
+}));
+
+test('ningún puesto recibe más sobres que el puesto anterior y el dinero cuadra', () => {
+  for (let jugadores = 1; jugadores <= 40; jugadores += 1) {
+    for (const valorCop of [9000, 16000, 21000, 22000, 35000]) {
+      const r = calcularReparticionPersonalizada({
+        participantes: jugadoresDe(jugadores, [4, 3, 3, 2, 2, 2]),
+        costoInscripcion: 26000,
+        productoSobre: { id: 's', nombre: 'Sobre', valorCop },
+      });
+      const cantidades = Array.from({ length: r.puestosPremiados }, (_, i) => r.sobresPorPuesto[i + 1] || 0);
+      for (let i = 1; i < cantidades.length; i += 1) {
+        assert.ok(cantidades[i] <= cantidades[i - 1], `${jugadores} jugadores a $${valorCop}: ${cantidades}`);
+      }
+      assert.equal(r.montoCcCoinsCOP + r.totalSobresTienda * valorCop + r.saldoRestanteCOP, r.totalInscripcionCOP);
+      assert.ok(r.saldoRestanteCOP < valorCop);
+    }
+  }
+});
+
+test('no reparte más sobres base que los disponibles en el inventario', () => {
+  const r = calcularReparticionPersonalizada({
+    participantes: jugadoresDe(12),
+    costoInscripcion: 26000,
+    productoSobre: { id: 's', nombre: 'Sobre', valorCop: 21000, stock: 5 },
+  });
+  assert.equal(r.totalSobresTienda, 5);
+  assert.equal(r.saldoRestanteCOP, 12 * 26000 - 5 * 21000);
+});
+
+test('informa cuando ningún jugador tiene puesto', () => {
+  const r = calcularReparticionPersonalizada({
+    participantes: jugadoresDe(8).map((j) => ({ ...j, puesto: '' })),
+    costoInscripcion: 26000,
+    productoSobre: { id: 's', nombre: 'Sobre', valorCop: 21000 },
+  });
+  assert.equal(r.puestosSinJugador.length, r.puestosPremiados);
+});
+
+test('describe piezas en vez de la caja completa', () => {
+  assert.equal(describirPremio({ nombre: 'Caja', cantidad: 1, divisible: true, picks: [3] }), '1 pieza de Caja (pick 3)');
+  assert.equal(describirPremio({ nombre: 'Caja', cantidad: 2, divisible: true, picks: [1, 13] }), '2 piezas de Caja (picks 1 y 13)');
+  assert.equal(describirPremio({ nombre: 'Sobre', cantidad: 3 }), '3x Sobre');
+});
+
+test('los kits gratuitos solo se incluyen si alcanza el stock', () => {
+  const kits = (stock) => [
+    { id: 'w', nombre: 'Winner', categoria: 'Kits de Torneo', juego: 'One Piece TCG', stock: 1 },
+    { id: 't', nombre: 'Tournament Pack', categoria: 'Sobres de Torneo', juego: 'One Piece TCG', stock },
+  ];
+  assert.deepEqual(kitsParaTorneo(kits(8), 'One Piece TCG', jugadoresDe(8)).productos.map((k) => k.puesto), ['1', 'todos']);
+  const corto = kitsParaTorneo(kits(7), 'One Piece TCG', jugadoresDe(8));
+  assert.equal(corto.productos.length, 1);
+  assert.equal(corto.avisos.length, 1);
+  assert.equal(kitsParaTorneo(kits(8), 'Riftbound TCG', jugadoresDe(8)).productos.length, 0);
+});
+
+test('detecta un reparto que ya no corresponde a los resultados', () => {
+  const participantes = jugadoresDe(8, [3, 2, 2, 2, 1, 1, 1, 0]);
+  const r = calcularReparticionPersonalizada({
+    participantes,
+    costoInscripcion: 26000,
+    productoSobre: { id: 's', nombre: 'Sobre', valorCop: 21000 },
+    productosSeleccionados: [{ producto: { id: 'c', nombre: 'Caja', valorCop: 60000, divisible: true, partes: 12 }, cantidad: 1 }],
+  });
+  const torneo = {
+    costoInscripcion: 26000,
+    productosPremios: r.productosConfigurados,
+    participantes: participantes.map((p) => ({ ...p, productosPremios: r.premiosPorParticipante.get(p.id) })),
+  };
+  assert.equal(repartoDesactualizado(torneo, r.saldoRestanteCOP), false);
+  assert.equal(repartoDesactualizado({ ...torneo, costoInscripcion: 30000 }, r.saldoRestanteCOP), true);
+  const cambiado = torneo.participantes.map((p, i) => (i < 2 ? { ...p, puesto: String(2 - i) } : p));
+  assert.equal(repartoDesactualizado({ ...torneo, participantes: cambiado }, r.saldoRestanteCOP), true);
 });

@@ -18,11 +18,10 @@ import { useCart } from '../lib/CartContext.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { supabase } from '../lib/supabase.js';
 import Cargando from '../components/Cargando.jsx';
+import { SEDE, WHATSAPP_TIENDA } from '../lib/tienda.js';
 
-const WHATSAPP_TIENDA = '573236796356';
 const LLAVE_BREB = '1192799729';
 const TITULAR_BREB = 'Brayan Arenas';
-const SEDE = 'Cra 76b # 2c 65, Cali';
 const NL = String.fromCharCode(10);
 
 const cop = (n) => `$${Number(n || 0).toLocaleString('es-CO')} COP`;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { describirPremio } from "../lib/distribucionPremios.js";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   User,
@@ -688,7 +689,7 @@ function MisTorneos({ user }) {
                             ) : (
                               <Package size={12} />
                             )}
-                            <span>{Number(prod?.cantidad || 1) > 1 ? `${prod.cantidad}x ` : ""}{prod?.nombre || "Premio"}</span>
+                            <span>{describirPremio(prod)}</span>
                           </div>
                         ))}
                       </div>

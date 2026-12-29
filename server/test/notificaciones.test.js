@@ -3,26 +3,15 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { app } from "../src/app.js";
 import { supabaseAdmin } from "../src/lib/supabaseAdmin.js";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const NOTIF_FILE = path.resolve(__dirname, "..", "src", "data", "notificaciones.json");
-
+import { generarHtmlMensaje } from "../src/lib/mailer.js";
 describe("Pruebas de Notificaciones y Mensajería en Express", () => {
   let server;
   let baseUrl;
-  let dataBackup = null;
+  let insertadas = [];
   const originalGetUser = supabaseAdmin?.auth?.getUser;
   const originalFrom = supabaseAdmin?.from;
 
   before(async () => {
-    if (fs.existsSync(NOTIF_FILE)) {
-      dataBackup = fs.readFileSync(NOTIF_FILE, "utf-8");
-    }
-
     await new Promise((resolve) => {
       server = http.createServer(app);
       server.listen(0, "127.0.0.1", () => {
@@ -36,13 +25,11 @@ describe("Pruebas de Notificaciones y Mensajería en Express", () => {
   after(async () => {
     if (originalGetUser) supabaseAdmin.auth.getUser = originalGetUser;
     if (originalFrom) supabaseAdmin.from = originalFrom;
-    if (dataBackup !== null) {
-      fs.writeFileSync(NOTIF_FILE, dataBackup, "utf-8");
-    }
     await new Promise((resolve) => server.close(resolve));
   });
 
   beforeEach(() => {
+    insertadas = [];
     supabaseAdmin.auth.getUser = async (token) => {
       if (token === "token-valido-cliente") {
         return { data: { user: { id: "usr-cliente-1" } }, error: null };
@@ -65,16 +52,38 @@ describe("Pruebas de Notificaciones y Mensajería en Express", () => {
                 return { data: { rol: "cliente" }, error: null };
               },
             }),
-            not: () => Promise.resolve({ data: [] }),
+          }),
+        };
+      }
+      if (table === "jugadores") {
+        return {
+          select: () => Promise.resolve({
+            data: [
+              { user_id: "u1", email: "Uno@example.com" },
+              { user_id: "u1", email: "uno@example.com" },
+              { user_id: "u2", email: null },
+            ],
+            error: null,
           }),
         };
       }
       return {
         select: () => ({
-          order: () => Promise.resolve({ data: [] }),
-          not: () => Promise.resolve({ data: [] }),
+          order: () => Object.assign(Promise.resolve({ data: [], error: null }), {
+            limit: () => Promise.resolve({
+              data: [
+                { id: "global", es_global: true },
+                { id: "mia", user_id: "usr-cliente-1" },
+                { id: "ajena", user_id: "otro", email: "otro@example.com" },
+              ],
+              error: null,
+            }),
+          }),
         }),
-        insert: () => Promise.resolve({ error: null }),
+        insert: (filas) => {
+          insertadas = filas;
+          return Promise.resolve({ error: null });
+        },
         delete: () => ({
           eq: () => Promise.resolve({ error: null }),
         }),
@@ -82,11 +91,54 @@ describe("Pruebas de Notificaciones y Mensajería en Express", () => {
     };
   });
 
-  test("GET /api/notificaciones debe responder 200 OK", async () => {
-    const res = await fetch(`${baseUrl}/api/notificaciones`);
+  test("GET /api/notificaciones exige sesión y solo devuelve las propias o globales", async () => {
+    const anonimo = await fetch(`${baseUrl}/api/notificaciones`);
+    assert.equal(anonimo.status, 401);
+
+    const res = await fetch(`${baseUrl}/api/notificaciones`, {
+      headers: { Authorization: "Bearer token-valido-cliente" },
+    });
     assert.equal(res.status, 200);
-    const data = await res.json();
-    assert.ok(Array.isArray(data));
+    assert.deepEqual((await res.json()).map((n) => n.id), ["global", "mia"]);
+  });
+
+  test("un aviso a jugadores de torneos crea una fila por persona", async () => {
+    const res = await fetch(`${baseUrl}/api/notificaciones/enviar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer token-valido-admin" },
+      body: JSON.stringify({ titulo: "Hola", mensaje: "Torneo", canal: "plataforma", destinatarioTipo: "torneos" }),
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(insertadas.map((f) => [f.user_id, f.email, f.es_global]), [
+      ["u1", "uno@example.com", false],
+      ["u2", null, false],
+    ]);
+  });
+
+  test("un correo a todos sin destinatarios avisa que no se envió nada", async () => {
+    const original = supabaseAdmin.from;
+    supabaseAdmin.from = (tabla) => tabla === "profiles"
+      ? {
+          select: (columnas) => columnas === "rol"
+            ? original(tabla).select()
+            : Promise.resolve({ data: [], error: null }),
+        }
+      : tabla === "jugadores"
+        ? { select: () => Promise.resolve({ data: [], error: null }) }
+        : original(tabla);
+    const res = await fetch(`${baseUrl}/api/notificaciones/enviar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer token-valido-admin" },
+      body: JSON.stringify({ titulo: "Hola", mensaje: "Texto", canal: "correo", destinatarioTipo: "todos" }),
+    });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /No se envió nada/);
+  });
+
+  test("escapa el HTML del mensaje en los correos", () => {
+    const html = generarHtmlMensaje({ titulo: "<b>x</b>", mensaje: "<script>alert(1)</script>", enlace: "/perfil" });
+    assert.ok(!html.includes("<script>"));
+    assert.ok(!html.includes("<b>x</b>"));
   });
 
   test("POST /api/notificaciones/enviar sin token debe responder 401 Unauthorized", async () => {

@@ -12,9 +12,8 @@ import {
   crearPrestamo,
   actualizarPrestamo,
   buscarItemsInventario,
-  descontarStock,
+  venderItemACuenta,
   listarTorneosCobro,
-  cargosDeTorneo,
   cobrarParticipante,
 } from '../lib/cuentas.js';
 
@@ -114,17 +113,19 @@ function CuentaJugador({ jugador, onCambio }) {
     const monto = Number(cargo.monto);
     if (!(monto > 0) || !cargo.descripcion.trim()) return setError('Escribe qué se vendió y su valor.');
     ejecutar(async () => {
-      if (item) await descontarStock(item, 1);
-      await registrarMovimiento({
-        jugador_id: jugador.id,
-        tipo: 'cargo_venta',
-        monto,
-        descripcion: cargo.descripcion.trim(),
-        item_tipo: item ? item.tipo : 'otro',
-        item_id: item ? String(item.id) : null,
-        cantidad: item ? 1 : null,
-        fecha_promesa: cargo.promesa || null,
-      });
+      const descripcion = cargo.descripcion.trim();
+      if (item) {
+        await venderItemACuenta({ jugadorId: jugador.id, item, monto, descripcion, fechaPromesa: cargo.promesa });
+      } else {
+        await registrarMovimiento({
+          jugador_id: jugador.id,
+          tipo: 'cargo_venta',
+          monto,
+          descripcion,
+          item_tipo: 'otro',
+          fecha_promesa: cargo.promesa || null,
+        });
+      }
       setCargo({ descripcion: '', monto: '', promesa: '' });
       setItem(null);
       setBusqueda('');
@@ -325,38 +326,27 @@ function CuentaJugador({ jugador, onCambio }) {
 function CobroTorneo({ onCambio }) {
   const [torneos, setTorneos] = useState(null);
   const [torneoId, setTorneoId] = useState('');
-  const [cobrados, setCobrados] = useState([]);
   const [promesa, setPromesa] = useState('');
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
-  useEffect(() => {
-    listarTorneosCobro()
-      .then((t) => {
-        setTorneos(t);
-        if (t.length > 0) setTorneoId(t[0].id);
-      })
-      .catch((e) => {
-        setError(e.message);
-        setTorneos([]);
-      });
-  }, []);
-
-  const torneo = (torneos || []).find((t) => t.id === torneoId) || null;
-
-  const cargarCobrados = useCallback(async () => {
-    if (!torneoId) return;
+  const cargarTorneos = useCallback(async () => {
     try {
-      setCobrados(await cargosDeTorneo(torneoId));
+      const t = await listarTorneosCobro();
+      setTorneos(t);
+      setTorneoId((actual) => actual || t[0]?.id || '');
     } catch (e) {
       setError(e.message);
+      setTorneos((actuales) => actuales || []);
     }
-  }, [torneoId]);
+  }, []);
 
   useEffect(() => {
-    cargarCobrados();
-  }, [cargarCobrados]);
+    cargarTorneos();
+  }, [cargarTorneos]);
+
+  const torneo = (torneos || []).find((t) => t.id === torneoId) || null;
 
   if (torneos === null) return <Cargando texto='Cargando torneos…' />;
   if (torneos.length === 0) {
@@ -368,14 +358,8 @@ function CobroTorneo({ onCambio }) {
     );
   }
 
-  const participantes = Array.isArray(torneo?.participantes) ? torneo.participantes : [];
-  const yaCargado = (p) =>
-    cobrados.some(
-      (c) =>
-        (p.bandaiId && c.jugadores?.bandai_id === p.bandaiId) ||
-        (c.jugadores?.nickname && c.jugadores.nickname === (p.nickname || p.nombre))
-    );
-  const pendientes = participantes.filter((p) => !yaCargado(p));
+  const participantes = torneo?.participantes || [];
+  const pendientes = torneo?.costoInscripcion > 0 ? participantes.filter((p) => !p.tieneCargo) : [];
 
   async function cobrar(p, pagaAhora, metodo) {
     setError('');
@@ -383,7 +367,7 @@ function CobroTorneo({ onCambio }) {
     setOcupado(true);
     try {
       await cobrarParticipante({ torneo, participante: p, pagaAhora, metodo, fechaPromesa: promesa });
-      await cargarCobrados();
+      await cargarTorneos();
       await onCambio();
     } catch (e) {
       setError(`${p.nickname || p.nombre}: ${e.message}`);
@@ -405,7 +389,7 @@ function CobroTorneo({ onCambio }) {
       }
     }
     setMensaje(`${ok} jugadores cargados como deuda.`);
-    await cargarCobrados();
+    await cargarTorneos();
     await onCambio();
     setOcupado(false);
   }
@@ -420,7 +404,7 @@ function CobroTorneo({ onCambio }) {
             </option>
           ))}
         </select>
-        <span style={{ fontSize: '13px', color: SUAVE }}>Inscripción: {cop(torneo?.costo_inscripcion)}</span>
+        <span style={{ fontSize: '13px', color: SUAVE }}>Inscripción: {cop(torneo?.costoInscripcion)}</span>
         <label style={{ fontSize: '12px', color: SUAVE }}>
           Fecha prometida (si queda debiendo)
           <input type='date' value={promesa} onChange={(e) => setPromesa(e.target.value)} style={{ ...CAMPO, marginLeft: '6px' }} />
@@ -439,19 +423,22 @@ function CobroTorneo({ onCambio }) {
               Cargar a todos los pendientes como deuda ({pendientes.length})
             </button>
           )}
-          {participantes.map((p, idx) => (
-            <div key={p.id || idx} style={{ ...TARJETA, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '12px 16px' }}>
+          {participantes.map((p) => (
+            <div key={p.id} style={{ ...TARJETA, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '12px 16px' }}>
               <span style={{ fontSize: '14px' }}>
                 <strong>{p.nickname || p.nombre}</strong>
                 {p.puesto ? <span style={{ color: SUAVE }}> · puesto {p.puesto}</span> : null}
               </span>
-              {yaCargado(p) ? (
-                <span style={{ color: '#22c55e', fontSize: '13px', fontWeight: 700 }}>Ya cargado a su cuenta</span>
+              {p.estadoPago === 'pagado' ? (
+                <span style={{ color: '#22c55e', fontSize: '13px', fontWeight: 700 }}>{torneo.costoInscripcion > 0 ? 'Pagado' : 'Torneo gratis'}</span>
               ) : (
-                <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                  {p.tieneCargo && (
+                    <span style={{ color: '#f87171', fontSize: '13px', fontWeight: 700 }}>Debe {cop(torneo.costoInscripcion - p.montoPagado)}</span>
+                  )}
                   <button type='button' disabled={ocupado} onClick={() => cobrar(p, true, 'efectivo')} style={boton('#22c55e')}>Pagó efectivo</button>
                   <button type='button' disabled={ocupado} onClick={() => cobrar(p, true, 'bre_b')} style={boton('#22c55e')}>Pagó Bre-B</button>
-                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, false)} style={boton('#fbbf24')}>Queda debiendo</button>
+                  <button type='button' disabled={ocupado} onClick={() => cobrar(p, false)} style={boton('#fbbf24')}>{p.tieneCargo ? 'Guardar fecha prometida' : 'Queda debiendo'}</button>
                 </span>
               )}
             </div>

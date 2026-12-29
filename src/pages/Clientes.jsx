@@ -9,6 +9,7 @@ import {
   actualizarEstadoPagoCliente,
   actualizarClienteAdmin,
 } from "../lib/clientes.js";
+import { describirPremio } from "../lib/distribucionPremios.js";
 import { subirFotoCliente } from "../lib/fotosClientes.js";
 import "./Clientes.css";
 
@@ -124,8 +125,8 @@ export default function Clientes() {
     aviso("Datos del cliente guardados");
   }
 
-  async function cambiarPago(torneoId, participanteId, estado) {
-    const ok = await actualizarEstadoPagoCliente(torneoId, participanteId, estado);
+  async function cambiarPago(torneo, estado) {
+    const ok = await actualizarEstadoPagoCliente(torneo, estado);
     if (!ok) {
       aviso("No se pudo actualizar el pago");
       return;
@@ -334,24 +335,21 @@ export default function Clientes() {
                         <button
                           type="button"
                           className={t.estadoPago === "pagado" ? "on-pagado" : ""}
-                          onClick={() => cambiarPago(t.torneoId, t.participanteId, "pagado")}
+                          onClick={() => cambiarPago(t, "pagado")}
                         >
                           Pagado
                         </button>
                         <button
                           type="button"
                           className={t.estadoPago !== "pagado" ? "on-debe" : ""}
-                          onClick={() => cambiarPago(t.torneoId, t.participanteId, "debe")}
+                          onClick={() => cambiarPago(t, "debe")}
                         >
                           Debe
                         </button>
                       </div>
                       {(t.premioGanado || (t.productosPremios || []).length > 0) && (
                         <p className="cg-premio">
-                          <Sparkles size={13} /> {t.premioGanado}
-                          {(t.productosPremios || []).map((p, k) => (
-                            <span key={k}> · {p.nombre || p.titulo || "Producto"}</span>
-                          ))}
+                          <Sparkles size={13} /> {t.premioGanado || t.productosPremios.map(describirPremio).join(" · ")}
                         </p>
                       )}
                     </div>

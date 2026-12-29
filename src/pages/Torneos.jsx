@@ -44,10 +44,11 @@ import {
   descontarStockCatalogoPorTorneo,
   revertirDescuentoStockCatalogoPorTorneo,
   obtenerResumenStockTorneo,
-  calcularPremiacionOficialOnePiece,
   guardarReparticionPersonalizadaTorneo,
   listarSaldosPremiosTorneo,
   PRECIO_SOBRE_DEFECTO,
+  COSTO_INSCRIPCION_DEFECTO,
+  LUGAR_DEFECTO,
   sortearRifaTorneo,
   cargarKitsMensualesBandai,
   listarPrizeWall,
@@ -65,10 +66,16 @@ import {
 } from "../lib/bandaiParser.js";
 import {
   calcularReparticionPersonalizada,
+  describirPremio,
   esSobreBaseElegible,
+  etiquetaPuesto,
+  kitsParaTorneo,
+  numeroPuesto,
   ordenarParticipantesPorPuesto,
+  repartoDesactualizado,
   seleccionarSobreBase,
 } from "../lib/distribucionPremios.js";
+import { WHATSAPP_TIENDA } from "../lib/tienda.js";
 import { useAuth } from "../lib/AuthContext.jsx";
 
 const JUEGOS_FILTRO = [
@@ -84,10 +91,61 @@ function obtenerPremiosFisicos(participante) {
     .trim();
   if (texto) return texto.split(/\r?\n|\s+\+\s+/).map((premio) => premio.trim()).filter(Boolean);
 
-  return (participante.productosPremios || []).map((producto) => {
-    const cantidad = Number(producto.cantidad) || 1;
-    return `${cantidad}x ${producto.nombre}`;
+  return (participante.productosPremios || []).map(describirPremio);
+}
+
+function fechaLocalAhora() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+// Los celulares colombianos tienen 10 dígitos; si ya viene con indicativo se respeta.
+function enlaceWhatsapp(telefono) {
+  const digitos = String(telefono || "").replace(/\D/g, "");
+  return `https://wa.me/${digitos.length === 10 ? `57${digitos}` : digitos}`;
+}
+
+// Mismo cálculo del reparto real, sin productos elegidos: así la estimación coincide.
+function estimarReparto(participantes, catalogo, juego, costo, sobreBaseId = null) {
+  const sobre = seleccionarSobreBase(catalogo, sobreBaseId, juego, PRECIO_SOBRE_DEFECTO);
+  return calcularReparticionPersonalizada({
+    participantes,
+    productoSobre: sobre || { id: "sobre-estimado", nombre: "Sobre de tienda", valorCop: PRECIO_SOBRE_DEFECTO },
+    costoInscripcion: costo,
   });
+}
+
+// Número editable en la tabla: guarda al salir del campo o con Enter.
+function CeldaNumero({ valor, etiqueta, className = "", minimo = 0, onGuardar }) {
+  const [borrador, setBorrador] = useState(null);
+  const actual = String(valor ?? "");
+
+  async function confirmar() {
+    if (borrador === null) return;
+    const nuevo = borrador.trim();
+    if (nuevo !== actual && (nuevo === "" || (/^\d+$/.test(nuevo) && Number(nuevo) >= minimo))) await onGuardar(nuevo);
+    setBorrador(null);
+  }
+
+  return (
+    <input
+      type="number"
+      min={minimo}
+      step="1"
+      className={`celda-numero ${className}`}
+      aria-label={etiqueta}
+      title={etiqueta}
+      placeholder="–"
+      value={borrador ?? actual}
+      onChange={(e) => setBorrador(e.target.value)}
+      onBlur={confirmar}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") setBorrador(null);
+      }}
+    />
+  );
 }
 
 export default function Torneos() {
@@ -107,6 +165,33 @@ export default function Torneos() {
 
   const [torneos, setTorneos] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState("");
+
+  // Evita que un doble clic repita una acción (por ejemplo, crear dos veces el mismo torneo).
+  const ocupadoRef = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
+  async function ejecutar(accion, mensajeError) {
+    if (ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    setOcupado(true);
+    try {
+      await accion();
+    } catch (error) {
+      window.alert(error?.message || mensajeError);
+    } finally {
+      ocupadoRef.current = false;
+      setOcupado(false);
+    }
+  }
+
+  // Cambios rápidos (puestos, pagos, stock): se guardan uno tras otro sin perder ninguno.
+  const colaRef = useRef(Promise.resolve());
+  function encolar(accion, mensajeError) {
+    colaRef.current = colaRef.current.then(accion).catch((error) => {
+      window.alert(error?.message || mensajeError);
+    });
+    return colaRef.current;
+  }
 
   // Filtros
   const [filtroJuego, setFiltroJuego] = useState("todos");
@@ -124,6 +209,7 @@ export default function Torneos() {
   const [categoriaProductosReparto, setCategoriaProductosReparto] = useState("todos");
   const [errorSeleccionReparto, setErrorSeleccionReparto] = useState("");
   const [guardandoReparto, setGuardandoReparto] = useState(false);
+  const [incluirKitsReparto, setIncluirKitsReparto] = useState(true);
   const [saldosPremios, setSaldosPremios] = useState([]);
   const [errorSaldosPremios, setErrorSaldosPremios] = useState("");
 
@@ -132,7 +218,7 @@ export default function Torneos() {
   const [formJuego, setFormJuego] = useState("One Piece TCG");
   const [formFormato, setFormFormato] = useState("Estándar Suizo");
   const [formFecha, setFormFecha] = useState("");
-  const [formLugar, setFormLugar] = useState("Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)");
+  const [formLugar, setFormLugar] = useState(LUGAR_DEFECTO);
   const [formCosto, setFormCosto] = useState("26000");
   const [formCupo, setFormCupo] = useState("16");
   const [formPremios, setFormPremios] = useState("");
@@ -146,7 +232,7 @@ export default function Torneos() {
   const [pEmail, setPEmail] = useState("");
   const [pTelefono, setPTelefono] = useState("");
   const [pDeck, setPDeck] = useState("");
-  const [pPuesto, setPPuesto] = useState("Participante");
+  const [pPuesto, setPPuesto] = useState("");
   const [pWins, setPWins] = useState("0");
   const [pPremioGanado, setPPremioGanado] = useState("");
   const [pMontoPagado, setPMontoPagado] = useState("");
@@ -226,12 +312,7 @@ export default function Torneos() {
   const [importJuego, setImportJuego] = useState("One Piece TCG");
   const [importNombre, setImportNombre] = useState("Torneo Store Championship OP-09 (Bandai TCG+)");
   const importFormato = "Estándar Suizo (4 Rondas)";
-  const importFecha = useMemo(() => {
-    const d = new Date();
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    return d.toISOString().slice(0, 16);
-  }, []);
-  const importLugar = "Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)";
+  const [importFecha, setImportFecha] = useState(fechaLocalAhora);
   const [importCosto, setImportCosto] = useState("26000");
   const participantesParseados = useMemo(
     () => importTexto.trim() ? parsearTextoBandai(importTexto) : [],
@@ -244,11 +325,16 @@ export default function Torneos() {
   }, []);
 
   function abrirModalImportar(torneoExistente = null) {
+    if (torneoExistente?.stockPremiosDescontado) {
+      window.alert("Revierte el descuento de inventario antes de volver a importar los resultados.");
+      return;
+    }
+    setImportFecha(fechaLocalAhora());
     setTorneoDestinoImportacion(torneoExistente);
     if (torneoExistente) {
       setImportNombre(torneoExistente.nombre || "");
       setImportJuego(torneoExistente.juego || "One Piece TCG");
-      setImportCosto(String(torneoExistente.costoInscripcion || 26000));
+      setImportCosto(String(torneoExistente.costoInscripcion ?? COSTO_INSCRIPCION_DEFECTO));
     } else {
       setImportNombre("Torneo Store Championship OP-09 (Bandai TCG+)");
       setImportJuego("One Piece TCG");
@@ -265,134 +351,83 @@ export default function Torneos() {
     setImportCosto("26000");
   }
 
-  async function handleConfirmarImportacion(e) {
+  function handleConfirmarImportacion(e) {
     e.preventDefault();
-    if (participantesParseados.length === 0) {
-      alert("Por favor pega la tabla de Bandai TCG+ para detectar los participantes.");
-      return;
-    }
-
-    const costo = Number(importCosto) || 26000;
-
-    // Buscar productos en catálogo
-    const prodWinner = catalogoPremios.find((p) => p.categoria === "Kits de Torneo" || p.nombre.toLowerCase().includes("winner"));
-    const prodPack = catalogoPremios.find((p) => p.categoria === "Sobres de Torneo" || p.nombre.toLowerCase().includes("tournament pack"));
-    const prodSobres = seleccionarSobreBase(catalogoPremios, null, importJuego);
-
-    const stockWinner = prodWinner?.stock ?? 7;
-    const stockPacks = prodPack?.stock ?? 56;
-
-    const productosPremiosTorneo = [];
-    if (prodWinner && stockWinner > 0) {
-      productosPremiosTorneo.push({
-        id: `pp-win-${Date.now()}`,
-        catalogoId: prodWinner.id,
-        nombre: prodWinner.nombre,
-        puesto: "1",
-        cantidad: 1,
-        imagen: prodWinner.imagen,
-        valorCop: 0,
-      });
-    }
-
-    if (prodPack && stockPacks > 0) {
-      productosPremiosTorneo.push({
-        id: `pp-part-${Date.now()}`,
-        catalogoId: prodPack.id,
-        nombre: prodPack.nombre,
-        puesto: "todos",
-        cantidad: 1,
-        imagen: prodPack.imagen,
-        valorCop: 0,
-      });
-    }
-
-    const participantesConPremios = participantesParseados.map((p) => {
-      const numP = parseInt(String(p.puesto || "").replace(/\D/g, ""), 10);
-      const wins = p.wins !== undefined && p.wins !== null
-        ? Number(p.wins)
-        : Math.floor((Number(p.puntos) || 0) / 3);
-      const ccCoins = Math.max(0, wins);
-
-      const items = [];
-      const productos = [];
-
-      if (numP === 1 && prodWinner && stockWinner > 0) {
-        items.push(prodWinner ? `1x ${prodWinner.nombre}` : "1x Sobre Winner Oficial");
-        if (prodWinner) productos.push({ ...prodWinner, catalogoId: prodWinner.id, cantidad: 1, puesto: "1", valorCop: 0 });
+    return ejecutar(async () => {
+      if (participantesParseados.length === 0) {
+        alert("Por favor pega la tabla de Bandai TCG+ para detectar los participantes.");
+        return;
       }
 
-      if (prodPack && stockPacks > 0) {
-        items.push(prodPack ? `1x ${prodPack.nombre}` : "1x Tournament Pack");
-        if (prodPack) productos.push({ ...prodPack, catalogoId: prodPack.id, cantidad: 1, puesto: "todos", valorCop: 0 });
+      const costo = costoImportacion;
+
+      // A quien ya estaba inscrito solo se le actualizan los resultados, no los pagos ni los premios.
+      const clave = (valor) => String(valor || "").trim().toLowerCase();
+      const inscritos = torneoDestinoImportacion?.participantes || [];
+      const jugadores = participantesParseados.map((p) => {
+        const yaInscrito = inscritos.some((i) => (
+          (p.bandaiId && i.bandaiId === p.bandaiId) || (clave(p.nickname) && clave(i.nickname) === clave(p.nickname))
+        ));
+        return yaInscrito ? p : { ...p, montoPagado: costo };
+      });
+
+      if (torneoDestinoImportacion) {
+        const actualizado = await guardarTorneo({
+          ...torneoDestinoImportacion,
+          costoInscripcion: costo,
+          participantes: jugadores,
+          productosPremios: undefined,
+          productoBasePremioId: undefined,
+          estado: "finalizado",
+        });
+        setModalImportarAbierto(false);
+        await cargarDatos();
+        if (actualizado) setTorneoDetalle(actualizado);
+        return;
       }
 
-      const premioTexto = items.join(" + ");
-
-      return {
-        ...p,
-        wins,
-        ccCoins,
-        montoPagado: costo,
-        estadoPago: "pagado",
-        premioGanado: premioTexto,
-        productosPremios: productos,
-      };
-    });
-
-    if (torneoDestinoImportacion) {
-      const actualizado = await guardarTorneo({
-        ...torneoDestinoImportacion,
+      const nuevoTorneo = {
+        nombre: importNombre.trim(),
+        juego: importJuego,
+        formato: importFormato.trim(),
+        fecha: importFecha,
+        lugar: LUGAR_DEFECTO,
         costoInscripcion: costo,
-        participantes: participantesConPremios,
-        productosPremios: torneoDestinoImportacion.productosPremios?.length > 0 ? torneoDestinoImportacion.productosPremios : productosPremiosTorneo,
-        productoBasePremioId: torneoDestinoImportacion.productoBasePremioId || prodSobres?.id || null,
+        cupoMaximo: Math.max(participantesParseados.length, 16),
+        premios: "Premiación pendiente de repartir desde el catálogo. Las CC Coins se calculan por victoria; el saldo restante se asigna a productos y sobres.",
         estado: "finalizado",
-      });
+        notas: `Importado automáticamente desde Bandai TCG+ (${participantesParseados.length} jugadores). Reparte los premios antes de descontar inventario.`,
+        participantes: jugadores,
+      };
+
+      const guardado = await guardarTorneo(nuevoTorneo);
       setModalImportarAbierto(false);
       await cargarDatos();
-      if (actualizado) setTorneoDetalle(actualizado);
-      return;
-    }
-
-    const nuevoTorneo = {
-      nombre: importNombre.trim(),
-      juego: importJuego,
-      formato: importFormato.trim(),
-      fecha: importFecha,
-      lugar: importLugar.trim(),
-      costoInscripcion: costo,
-      cupoMaximo: Math.max(participantesParseados.length, 16),
-      premios: "Premiación pendiente de repartir desde el catálogo. Las CC Coins se calculan por victoria; el saldo restante se asigna a productos y sobres.",
-      estado: "finalizado",
-      notas: `Importado automáticamente desde Bandai TCG+ (${participantesParseados.length} jugadores). Reparte los premios antes de descontar inventario.`,
-      productosPremios: productosPremiosTorneo,
-      productoBasePremioId: prodSobres?.id || null,
-      participantes: participantesConPremios,
-    };
-
-    const guardado = await guardarTorneo(nuevoTorneo);
-    setModalImportarAbierto(false);
-    await cargarDatos();
-    if (guardado) {
-      setTorneoDetalle(guardado);
-    }
+      if (guardado) {
+        setTorneoDetalle(guardado);
+      }
+    }, "No se pudo importar el torneo.");
   }
 
   async function cargarDatos() {
     setCargando(true);
-    const [dataTorneos, dataCatalogo, dataPW, dataSaldos, dataCanjes] = await Promise.all([
-      listarTorneos(),
-      listarCatalogoPremios(),
-      listarPrizeWall(),
-      obtenerSaldosCcCoinsJugadores(),
-      listarCanjesPrizeWall(),
-    ]);
-    setTorneos(dataTorneos);
-    setCatalogoPremios(dataCatalogo);
-    setItemsPrizeWall(dataPW);
-    setSaldosCcCoins(dataSaldos);
-    setCanjesPrizeWall(dataCanjes);
+    try {
+      const [dataTorneos, dataCatalogo, dataPW, dataSaldos, dataCanjes] = await Promise.all([
+        listarTorneos(),
+        listarCatalogoPremios(),
+        listarPrizeWall(),
+        obtenerSaldosCcCoinsJugadores(),
+        listarCanjesPrizeWall(),
+      ]);
+      setTorneos(dataTorneos);
+      setCatalogoPremios(dataCatalogo);
+      setItemsPrizeWall(dataPW);
+      setSaldosCcCoins(dataSaldos);
+      setCanjesPrizeWall(dataCanjes);
+      setErrorCarga("");
+    } catch (error) {
+      setErrorCarga(error?.message || "No se pudieron cargar los torneos.");
+    }
     try {
       setSaldosPremios(await listarSaldosPremiosTorneo());
       setErrorSaldosPremios("");
@@ -401,6 +436,11 @@ export default function Torneos() {
       setErrorSaldosPremios(error?.message || "No se pudo consultar la caja de saldos.");
     }
     setCargando(false);
+  }
+
+  // Actualiza el detalle solo si ese torneo sigue abierto.
+  function refrescarDetalle(torneo) {
+    if (torneo) setTorneoDetalle((actual) => (actual?.id === torneo.id ? torneo : actual));
   }
 
   function abrirModalRepartirPremios() {
@@ -414,16 +454,20 @@ export default function Torneos() {
       (producto) => esSobreBaseElegible(producto, PRECIO_SOBRE_DEFECTO)
         && Number(producto.stock) > 0
     );
-    const sobre = seleccionarSobreBase(
-      sobresConStock,
-      torneoDetalle.productoBasePremioId,
-      torneoDetalle.juego,
-      PRECIO_SOBRE_DEFECTO
-    );
+    // Con un reparto ya guardado se respeta lo elegido, incluso "guardar el restante en caja".
+    const sobre = saldoActualTorneo
+      ? sobresConStock.find((producto) => producto.id === torneoDetalle.productoBasePremioId) || null
+      : seleccionarSobreBase(
+        sobresConStock,
+        torneoDetalle.productoBasePremioId,
+        torneoDetalle.juego,
+        PRECIO_SOBRE_DEFECTO
+      );
     setProductoBaseRepartoId(sobre?.id || "");
     setBusquedaProductosReparto("");
     setCategoriaProductosReparto("todos");
     setErrorSeleccionReparto("");
+    setIncluirKitsReparto(true);
 
     const seleccionInicial = {};
     for (const producto of torneoDetalle.productosPremios || []) {
@@ -492,12 +536,17 @@ export default function Torneos() {
       return;
     }
 
+    if (torneoDetalle.ganadorRifa && !window.confirm(
+      "Este torneo ya tiene ganador de la rifa. Si guardas un reparto nuevo, tendrás que sortearla otra vez. ¿Continuar?"
+    )) return;
+
     setGuardandoReparto(true);
     try {
       const resultado = await guardarReparticionPersonalizadaTorneo(
         torneoDetalle.id,
         previsualizacionReparto.reparto,
-        productoBaseRepartoId || null
+        productoBaseRepartoId || null,
+        { incluirKits: incluirKitsReparto }
       );
       setTorneoDetalle(resultado.torneo);
       setTorneos((prev) => prev.map((torneo) => (
@@ -521,6 +570,9 @@ export default function Torneos() {
       window.alert("Primero reparte y guarda los premios del torneo.");
       return;
     }
+    if (repartoVencido && !window.confirm(
+      "Los jugadores, puestos, victorias o costo cambiaron después de guardar este reparto. ¿Descontar el inventario de todos modos?"
+    )) return;
     setDescontandoStock(true);
     try {
       const resultado = await descontarStockCatalogoPorTorneo(torneoDetalle.id);
@@ -546,70 +598,78 @@ export default function Torneos() {
     }
   }
 
-  async function handleCanjearItem(e) {
+  function handleCanjearItem(e) {
     if (e) e.preventDefault();
-    if (!canjeItemActivo || !canjeJugadorKey) {
-      alert("Por favor selecciona el jugador para procesar el canje.");
-      return;
-    }
-    const cant = Math.max(1, parseInt(canjeCantidad, 10) || 1);
-    setCanjeando(true);
-    setMensajeCanje("");
+    return ejecutar(async () => {
+      if (!canjeItemActivo || !canjeJugadorKey) {
+        alert("Por favor selecciona el jugador para procesar el canje.");
+        return;
+      }
+      const cant = Math.max(1, parseInt(canjeCantidad, 10) || 1);
+      setCanjeando(true);
+      setMensajeCanje("");
 
-    const res = await canjearItemPrizeWall({
-      itemId: canjeItemActivo.id,
-      jugadorIdentificador: canjeJugadorKey,
-      cantidad: cant,
-    });
+      const res = await canjearItemPrizeWall({
+        itemId: canjeItemActivo.id,
+        jugadorIdentificador: canjeJugadorKey,
+        cantidad: cant,
+      });
 
-    if (res.error) {
-      alert(res.error);
+      if (res.error) {
+        alert(res.error);
+        setCanjeando(false);
+        return;
+      }
+
+      setMensajeCanje(`¡Canje exitoso! Se entregó "${res.item.nombre}" (${cant}x) por ${res.canje.costoTotalCoins} CC Coins.`);
+      setCanjeItemActivo(null);
+      setCanjeJugadorKey("");
+      setCanjeCantidad("1");
       setCanjeando(false);
-      return;
-    }
-
-    setMensajeCanje(`¡Canje exitoso! Se entregó "${res.item.nombre}" (${cant}x) por ${res.canje.costoTotalCoins} CC Coins.`);
-    setCanjeItemActivo(null);
-    setCanjeJugadorKey("");
-    setCanjeCantidad("1");
-    setCanjeando(false);
-    await cargarDatos();
+      await cargarDatos();
+    }, "No se pudo registrar el canje.");
   }
 
-  async function handleGuardarItemPW(e) {
+  function handleGuardarItemPW(e) {
     e.preventDefault();
-    if (!pwNombre.trim()) {
-      alert("El nombre del artículo es obligatorio.");
-      return;
-    }
-    setGuardandoPWItem(true);
-    await guardarItemPrizeWall({
-      nombre: pwNombre,
-      categoria: pwCategoria,
-      costoCcCoins: pwCostoCoins,
-      stock: pwStock,
-      imagen: pwImagen,
-      descripcion: pwDescripcion,
-    });
-    setPwNombre("");
-    setPwCostoCoins("10");
-    setPwStock("5");
-    setPwImagen("");
-    setPwDescripcion("");
-    setMostrarFormNuevoPW(false);
-    setGuardandoPWItem(false);
-    await cargarDatos();
+    return ejecutar(async () => {
+      if (!pwNombre.trim()) {
+        alert("El nombre del artículo es obligatorio.");
+        return;
+      }
+      setGuardandoPWItem(true);
+      await guardarItemPrizeWall({
+        nombre: pwNombre,
+        categoria: pwCategoria,
+        costoCcCoins: pwCostoCoins,
+        stock: pwStock,
+        imagen: pwImagen,
+        descripcion: pwDescripcion,
+      });
+      setPwNombre("");
+      setPwCostoCoins("10");
+      setPwStock("5");
+      setPwImagen("");
+      setPwDescripcion("");
+      setMostrarFormNuevoPW(false);
+      setGuardandoPWItem(false);
+      await cargarDatos();
+    }, "No se pudo guardar el artículo.");
   }
 
-  async function handleEliminarItemPW(id) {
-    if (!window.confirm("¿Seguro que deseas eliminar este artículo del Prize Wall?")) return;
-    await eliminarItemPrizeWall(id);
-    await cargarDatos();
+  function handleEliminarItemPW(id) {
+    return ejecutar(async () => {
+      if (!window.confirm("¿Seguro que deseas eliminar este artículo del Prize Wall?")) return;
+      await eliminarItemPrizeWall(id);
+      await cargarDatos();
+    }, "No se pudo eliminar el artículo.");
   }
 
-  async function handleAjustarStockPW(id, delta) {
-    await ajustarStockPrizeWall(id, delta);
-    await cargarDatos();
+  function handleAjustarStockPW(id, delta) {
+    return encolar(async () => {
+      await ajustarStockPrizeWall(id, delta);
+      await cargarDatos();
+    }, "No se pudo ajustar el stock.");
   }
 
   function abrirModalCrear() {
@@ -618,7 +678,7 @@ export default function Torneos() {
     setFormJuego("One Piece TCG");
     setFormFormato("Estándar Suizo");
     setFormFecha("");
-    setFormLugar("Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)");
+    setFormLugar(LUGAR_DEFECTO);
     setFormCosto("26000");
     setFormCupo("16");
     setFormPremios("");
@@ -644,105 +704,128 @@ export default function Torneos() {
     setModalTorneoAbierto(true);
   }
 
-  async function handleGuardarTorneo(e) {
+  function handleGuardarTorneo(e) {
     e.preventDefault();
-    if (!formNombre.trim()) return;
+    return ejecutar(async () => {
+      if (!formNombre.trim()) return;
 
-    const registro = {
-      ...(torneoEditando || {}),
-      nombre: formNombre.trim(),
-      juego: formJuego,
-      formato: formFormato.trim(),
-      fecha: formFecha,
-      lugar: formLugar.trim(),
-      costoInscripcion: Number(formCosto) || 0,
-      cupoMaximo: Number(formCupo) || 16,
-      premios: formPremios.trim(),
-      gastosEvento: Number(formGastos) || 0,
-      estado: formEstado,
-      notas: formNotas.trim(),
-    };
+      const registro = {
+        ...(torneoEditando || {}),
+        // Los premios se guardan aparte, desde el reparto.
+        productosPremios: undefined,
+        productoBasePremioId: undefined,
+        nombre: formNombre.trim(),
+        juego: formJuego,
+        formato: formFormato.trim(),
+        fecha: formFecha,
+        lugar: formLugar.trim(),
+        costoInscripcion: Number(formCosto) || 0,
+        cupoMaximo: Number(formCupo) || 16,
+        premios: formPremios.trim(),
+        gastosEvento: Number(formGastos) || 0,
+        estado: formEstado,
+        notas: formNotas.trim(),
+      };
 
-    const guardado = await guardarTorneo(registro);
-    setModalTorneoAbierto(false);
-    await cargarDatos();
-
-    if (torneoDetalle && torneoDetalle.id === guardado.id) {
-      setTorneoDetalle(guardado);
-    }
-  }
-
-  async function handleEliminarTorneo(id) {
-    const t = torneos.find((x) => x.id === id);
-    if (!t) return;
-    const m = calcularMetricasTorneo(t);
-    if (!window.confirm(
-      `¿Eliminar "${t.nombre}"?\n\nTiene ${m.totalInscritos} jugadores y ${m.totalRecaudado.toLocaleString('es-CO')} COP recaudados. Se anularán sus cobros en la cuenta de los jugadores y los jugadores perderán las CC Coins de este torneo.`
-    )) return;
-    if (!window.confirm(`Confirmación final: ¿borrar "${t.nombre}" definitivamente?`)) return;
-    try {
-      await eliminarTorneo(id);
-      if (torneoDetalle?.id === id) setTorneoDetalle(null);
+      const guardado = await guardarTorneo(registro);
+      setModalTorneoAbierto(false);
       await cargarDatos();
-    } catch (e) {
-      window.alert(e.message || 'No se pudo eliminar el torneo.');
-    }
+
+      if (torneoDetalle && torneoDetalle.id === guardado.id) {
+        setTorneoDetalle(guardado);
+      }
+    }, "No se pudo guardar el torneo.");
   }
 
-  async function handleAgregarParticipante(e) {
+  function handleEliminarTorneo(id) {
+    return ejecutar(async () => {
+      const t = torneos.find((x) => x.id === id);
+      if (!t) return;
+      const m = calcularMetricasTorneo(t);
+      if (!window.confirm(
+        `¿Eliminar "${t.nombre}"?\n\nTiene ${m.totalInscritos} jugadores y ${m.totalRecaudado.toLocaleString('es-CO')} COP recaudados. Se anularán sus cobros en la cuenta de los jugadores y los jugadores perderán las CC Coins de este torneo.`
+      )) return;
+      if (!window.confirm(`Confirmación final: ¿borrar "${t.nombre}" definitivamente?`)) return;
+      try {
+        await eliminarTorneo(id);
+        if (torneoDetalle?.id === id) setTorneoDetalle(null);
+        await cargarDatos();
+      } catch (e) {
+        window.alert(e.message || 'No se pudo eliminar el torneo.');
+      }
+    }, "No se pudo eliminar el torneo.");
+  }
+
+  function handleAgregarParticipante(e) {
     e.preventDefault();
-    if (!torneoDetalle || !pNombre.trim()) return;
+    return ejecutar(async () => {
+      if (!torneoDetalle || !pNombre.trim()) return;
 
-    const costo = Number(torneoDetalle.costoInscripcion || 26000);
-    const pagado = pMontoPagado === "" ? costo : Number(pMontoPagado);
-    const winsVal = Math.max(0, parseInt(pWins, 10) || 0);
+      const costo = Number(torneoDetalle.costoInscripcion) || 0;
+      let pagado = costo;
+      if (pEstadoPago === "debe") pagado = 0;
+      if (pEstadoPago === "abono") {
+        pagado = Number(pMontoPagado);
+        if (!Number.isInteger(pagado) || pagado <= 0 || pagado >= costo) {
+          window.alert(`Escribe el monto del abono: mayor que $0 y menor que $${costo.toLocaleString("es-CO")}.`);
+          return;
+        }
+      }
+      const winsVal = Math.max(0, parseInt(pWins, 10) || 0);
 
-    const participante = {
-      nombre: pNombre.trim(),
-      nickname: pNombre.trim(),
-      bandaiId: pBandaiId.trim(),
-      email: pEmail.trim(),
-      telefono: pTelefono.trim(),
-      deck: pDeck.trim(),
-      puesto: pPuesto || "Participante",
-      wins: winsVal,
-      ccCoins: winsVal,
-      premioGanado: pPremioGanado.trim(),
-      montoPagado: pagado,
-      estadoPago: pEstadoPago,
-      notas: pNotas.trim(),
-    };
+      const participante = {
+        nombre: pNombre.trim(),
+        nickname: pNombre.trim(),
+        bandaiId: pBandaiId.trim(),
+        email: pEmail.trim(),
+        telefono: pTelefono.trim(),
+        deck: pDeck.trim(),
+        puesto: pPuesto.trim(),
+        wins: winsVal,
+        premioGanado: pPremioGanado.trim(),
+        montoPagado: pagado,
+        notas: pNotas.trim(),
+      };
 
-    const actualizado = await guardarParticipante(torneoDetalle.id, participante);
-    if (actualizado) {
-      setTorneoDetalle(actualizado);
-      setPNombre("");
-      setPBandaiId("");
-      setPEmail("");
-      setPTelefono("");
-      setPDeck("");
-      setPPuesto("Participante");
-      setPWins("0");
-      setPPremioGanado("");
-      setPMontoPagado("");
-      setPEstadoPago("pagado");
-      setPNotas("");
-      setMostrarFormNuevoJugador(false);
-      await cargarDatos();
-    }
+      const actualizado = await guardarParticipante(torneoDetalle.id, participante);
+      if (actualizado) {
+        setTorneoDetalle(actualizado);
+        setPNombre("");
+        setPBandaiId("");
+        setPEmail("");
+        setPTelefono("");
+        setPDeck("");
+        setPPuesto("");
+        setPWins("0");
+        setPPremioGanado("");
+        setPMontoPagado("");
+        setPEstadoPago("pagado");
+        setPNotas("");
+        setMostrarFormNuevoJugador(false);
+        await cargarDatos();
+      }
+    }, "No se pudo inscribir al jugador.");
   }
 
-  async function handleGuardarPremioManual(p, nuevoPremio) {
-    if (!torneoDetalle) return;
-    const actualizado = await guardarParticipante(torneoDetalle.id, {
-      ...p,
-      premioGanado: nuevoPremio.trim(),
-    });
-    if (actualizado) {
-      setTorneoDetalle(actualizado);
+  function handleGuardarPremioManual(p, nuevoPremio) {
+    return ejecutar(async () => {
+      if (!torneoDetalle) return;
+      const actualizado = await guardarParticipante(torneoDetalle.id, {
+        jugadorId: p.jugadorId,
+        premioGanado: nuevoPremio.trim(),
+      });
+      refrescarDetalle(actualizado);
       setEditandoPremioId(null);
       await cargarDatos();
-    }
+    }, "No se pudo guardar el premio.");
+  }
+
+  function handleGuardarResultado(p, cambios) {
+    const torneoId = torneoDetalle.id;
+    return encolar(async () => {
+      refrescarDetalle(await guardarParticipante(torneoId, { jugadorId: p.jugadorId, ...cambios }));
+      await cargarDatos();
+    }, "No se pudo guardar el resultado del jugador.");
   }
 
   // --- SORTEO DEL SOBRE RESERVADO PARA LA RIFA ---
@@ -772,31 +855,37 @@ export default function Torneos() {
     }, 600);
   }
 
-  async function handleRevertirStock() {
-    if (!torneoDetalle) return;
-    if (!window.confirm("¿Seguro que deseas revertir el descuento de stock? Las unidades asignadas se devolverán al inventario del catálogo de premios.")) return;
-    const res = await revertirDescuentoStockCatalogoPorTorneo(torneoDetalle.id);
-    if (res?.torneo) {
-      setTorneoDetalle(res.torneo);
-      setTorneos((prev) => prev.map((t) => (t.id === res.torneo.id ? res.torneo : t)));
-      const catActualizado = await listarCatalogoPremios();
-      setCatalogoPremios(catActualizado);
-      if (res.itemsRestaurados?.length > 0) {
-        const restTexto = res.itemsRestaurados
-          .map((i) => `+${i.restaurado} ${i.nombre} (nuevo stock: ${i.nuevoStock})`)
-          .join(" • ");
-        setMensajeProdPremio(`Stock devuelto al catálogo: ${restTexto}`);
-      } else {
-        setMensajeProdPremio("Descuento de stock revertido.");
+  function handleRevertirStock() {
+    return ejecutar(async () => {
+      if (!torneoDetalle) return;
+      if (!window.confirm("¿Seguro que deseas revertir el descuento de stock? Las unidades asignadas se devolverán al inventario del catálogo de premios.")) return;
+      const res = await revertirDescuentoStockCatalogoPorTorneo(torneoDetalle.id);
+      if (res?.error) throw new Error(res.error);
+      if (res?.torneo) {
+        setTorneoDetalle(res.torneo);
+        setTorneos((prev) => prev.map((t) => (t.id === res.torneo.id ? res.torneo : t)));
+        const catActualizado = await listarCatalogoPremios();
+        setCatalogoPremios(catActualizado);
+        if (res.itemsRestaurados?.length > 0) {
+          const restTexto = res.itemsRestaurados
+            .map((i) => `+${i.restaurado} ${i.nombre} (nuevo stock: ${i.nuevoStock})`)
+            .join(" • ");
+          setMensajeProdPremio(`Stock devuelto al catálogo: ${restTexto}`);
+        } else {
+          setMensajeProdPremio("Descuento de stock revertido.");
+        }
+        setTimeout(() => setMensajeProdPremio(""), 6000);
       }
-      setTimeout(() => setMensajeProdPremio(""), 6000);
-    }
+    }, "No se pudo devolver el inventario.");
   }
 
-  async function handleCargarKitsMensuales() {
-    const nuevoCat = await cargarKitsMensualesBandai();
-    setCatalogoPremios(nuevoCat);
-    alert("¡Se han cargado los 7 Kits Mensuales de Bandai con éxito (7 Sobres Winner + 56 Tournament Packs)!");
+  function handleCargarKitsMensuales() {
+    return ejecutar(async () => {
+      if (!window.confirm("¿Sumar los kits de este mes al inventario? Se agregan 7 sobres Winner y 56 Tournament Packs al stock actual.")) return;
+      const nuevoCat = await cargarKitsMensualesBandai();
+      setCatalogoPremios(nuevoCat);
+      window.alert("Se sumaron 7 sobres Winner y 56 Tournament Packs al inventario.");
+    }, "No se pudieron cargar los kits.");
   }
 
   // --- HANDLERS DEL CATÁLOGO DE PREMIOS (INVENTARIO) ---
@@ -842,64 +931,77 @@ export default function Torneos() {
     setMostrarFormNuevoCat(true);
   }
 
-  async function handleGuardarItemCatalogo(e) {
+  function handleGuardarItemCatalogo(e) {
     e.preventDefault();
-    if (!catNombre.trim()) return;
-    const partes = Number(catPartes);
-    if (catDivisible && (!Number.isInteger(partes) || partes < 2)) {
-      window.alert("Un producto divisible debe tener al menos 2 partes enteras.");
+    return ejecutar(async () => {
+      if (!catNombre.trim()) return;
+      const partes = Number(catPartes);
+      if (catDivisible && (!Number.isInteger(partes) || partes < 2)) {
+        window.alert("Un producto divisible debe tener al menos 2 partes enteras.");
+        return;
+      }
+      setGuardandoCatItem(true);
+      const item = {
+        ...(catEdicionId ? { id: catEdicionId } : {}),
+        nombre: catNombre.trim(),
+        juego: catJuego,
+        categoria: catCategoria,
+        stock: Math.max(0, parseInt(catStock, 10) || 0),
+        valorCop: Number(catValorCop) || 0,
+        imagen: catImagen.trim(),
+        notas: catNotas.trim(),
+        divisible: catDivisible,
+        partes: catDivisible ? partes : null,
+      };
+      try {
+        await guardarProductoCatalogo(item);
+        const actualizado = await listarCatalogoPremios();
+        setCatalogoPremios(actualizado);
+        limpiarFormularioCat();
+      } catch (error) {
+        window.alert(error?.message || "No se pudo guardar el producto del catálogo.");
+      } finally {
+        setGuardandoCatItem(false);
+      }
+    }, "No se pudo guardar el producto del catálogo.");
+  }
+
+  function handleEliminarItemCatalogo(id) {
+    return ejecutar(async () => {
+      if (!window.confirm("¿Seguro de eliminar este producto del catálogo de premios?")) return;
+      const actualizado = await eliminarProductoCatalogo(id);
+      setCatalogoPremios(actualizado);
+    }, "No se pudo eliminar el producto.");
+  }
+
+  function handleAjustarStock(id, delta) {
+    return encolar(async () => {
+      const res = await ajustarStockCatalogo(id, delta);
+      if (res) {
+        setCatalogoPremios((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, stock: res.stock } : item))
+        );
+      }
+    }, "No se pudo ajustar el stock.");
+  }
+
+  function handleEliminarParticipante(p) {
+    if (!torneoDetalle) return;
+    if (torneoDetalle.stockPremiosDescontado) {
+      window.alert("Revierte el descuento de inventario antes de quitar jugadores.");
       return;
     }
-    setGuardandoCatItem(true);
-    const item = {
-      ...(catEdicionId ? { id: catEdicionId } : {}),
-      nombre: catNombre.trim(),
-      juego: catJuego,
-      categoria: catCategoria,
-      stock: Math.max(0, parseInt(catStock, 10) || 0),
-      valorCop: Number(catValorCop) || 0,
-      imagen: catImagen.trim(),
-      notas: catNotas.trim(),
-      divisible: catDivisible,
-      partes: catDivisible ? partes : null,
-    };
-    try {
-      await guardarProductoCatalogo(item);
-      const actualizado = await listarCatalogoPremios();
-      setCatalogoPremios(actualizado);
-      limpiarFormularioCat();
-    } catch (error) {
-      window.alert(error?.message || "No se pudo guardar el producto del catálogo.");
-    } finally {
-      setGuardandoCatItem(false);
-    }
-  }
-
-  async function handleEliminarItemCatalogo(id) {
-    if (!window.confirm("¿Seguro de eliminar este producto del catálogo de premios?")) return;
-    const actualizado = await eliminarProductoCatalogo(id);
-    setCatalogoPremios(actualizado);
-  }
-
-  async function handleAjustarStock(id, delta) {
-    const res = await ajustarStockCatalogo(id, delta);
-    if (res) {
-      setCatalogoPremios((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, stock: res.stock } : item))
-      );
-    }
-  }
-
-  async function handleEliminarParticipante(pId) {
-    if (!torneoDetalle) return;
-    const actualizado = await eliminarParticipante(torneoDetalle.id, pId);
-    if (actualizado) {
-      setTorneoDetalle(actualizado);
+    if (!window.confirm(
+      `¿Quitar a ${p.nombre} de este torneo?\n\nSe anulan su cobro y sus pagos de este torneo, y pierde los premios y CC Coins que ganó aquí.`
+    )) return;
+    const torneoId = torneoDetalle.id;
+    return ejecutar(async () => {
+      refrescarDetalle(await eliminarParticipante(torneoId, p.id));
       await cargarDatos();
-    }
+    }, "No se pudo quitar al jugador.");
   }
 
-  async function handleCambiarEstadoPago(p, nuevoEstado) {
+  function handleCambiarEstadoPago(p, nuevoEstado) {
     if (!torneoDetalle) return;
     const costo = Number(torneoDetalle.costoInscripcion || 0);
     let nuevoPagado = Number(p.montoPagado) || 0;
@@ -926,19 +1028,11 @@ export default function Torneos() {
       nuevoPagado = montoAbonado;
     }
 
-    try {
-      const actualizado = await guardarParticipante(torneoDetalle.id, {
-        ...p,
-        montoPagado: nuevoPagado,
-        estadoPago: nuevoEstado,
-      });
-      if (actualizado) {
-        setTorneoDetalle(actualizado);
-        await cargarDatos();
-      }
-    } catch (error) {
-      window.alert(error?.message || "No se pudo actualizar el estado de pago.");
-    }
+    const torneoId = torneoDetalle.id;
+    return encolar(async () => {
+      refrescarDetalle(await guardarParticipante(torneoId, { jugadorId: p.jugadorId, montoPagado: nuevoPagado }));
+      await cargarDatos();
+    }, "No se pudo actualizar el estado de pago.");
   }
 
   // Filtrado de torneos
@@ -1021,6 +1115,11 @@ export default function Torneos() {
     });
   const participantesOrdenadosReparto = ordenarParticipantesPorPuesto(torneoDetalle?.participantes || []);
   const saldoActualTorneo = saldosPremios.find((saldo) => saldo.torneoId === torneoDetalle?.id);
+  const repartoVencido = !!saldoActualTorneo && !!torneoDetalle
+    && repartoDesactualizado(torneoDetalle, saldoActualTorneo.montoCop);
+  const kitsReparto = kitsParaTorneo(catalogoPremios, torneoDetalle?.juego, torneoDetalle?.participantes || []);
+  const costoImportacion = importCosto.trim() === "" ? COSTO_INSCRIPCION_DEFECTO : Math.max(0, Number(importCosto) || 0);
+  const estimacionImportacion = estimarReparto(participantesParseados, catalogoPremios, importJuego, costoImportacion);
   const totalCajaSaldos = saldosPremios.reduce((total, saldo) => total + saldo.montoCop, 0);
 
   function formatearFecha(iso) {
@@ -1263,6 +1362,16 @@ export default function Torneos() {
         <div className="torneos-empty-state">
           <p>Cargando torneos y eventos...</p>
         </div>
+      ) : errorCarga ? (
+        <div className="torneos-empty-state">
+          <AlertCircle size={42} className="empty-icon" />
+          <h3>No se pudieron cargar los torneos</h3>
+          <p>{errorCarga}</p>
+          <button type="button" className="btn-nuevo-torneo" onClick={cargarDatos}>
+            <RefreshCw size={15} />
+            <span>Reintentar</span>
+          </button>
+        </div>
       ) : torneosFiltrados.length === 0 ? (
         <div className="torneos-empty-state">
           <Trophy size={42} className="empty-icon" />
@@ -1386,13 +1495,13 @@ export default function Torneos() {
                     </span>
                     <div className="tcpp-chips">
                       {t.productosPremios.slice(0, 3).map((pr) => (
-                        <span key={pr.id} className="tcpp-chip" title={`${pr.nombre} (${pr.puesto === 'todos' ? 'Todos' : pr.puesto + '° Lugar'})`}>
+                        <span key={pr.id} className="tcpp-chip" title={`${pr.nombre} (${etiquetaPuesto(pr.puesto)})`}>
                           {pr.imagen ? (
                             <img src={pr.imagen} alt={pr.nombre} className="tcpp-thumb" />
                           ) : (
                             <Package size={11} />
                           )}
-                          <span>{pr.puesto === "todos" ? "Todos" : `${pr.puesto}°`}: {pr.cantidad > 1 ? `${pr.cantidad}x ` : ""}{pr.nombre}</span>
+                          <span>{etiquetaPuesto(pr.puesto)}: {pr.cantidad > 1 ? `${pr.cantidad}x ` : ""}{pr.nombre}</span>
                         </span>
                       ))}
                       {t.productosPremios.length > 3 && (
@@ -1417,7 +1526,7 @@ export default function Torneos() {
                   </button>
 
                   <a
-                    href={`https://wa.me/573123456789?text=${encodeURIComponent(
+                    href={`https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(
                       `¡Hola Capsule Corp Gaming! Quisiera inscribirme al torneo "${t.nombre}" del ${formatearFecha(t.fecha)}.`
                     )}`}
                     target="_blank"
@@ -1490,17 +1599,12 @@ export default function Torneos() {
             <div className="torneo-modal-body">
               {/* Resumen económico del torneo */}
               {(() => {
-                const sobreBase = seleccionarSobreBase(
-                  catalogoPremios,
-                  torneoDetalle.productoBasePremioId,
-                  torneoDetalle.juego,
-                  PRECIO_SOBRE_DEFECTO
-                );
-                const calculoPremios = calcularPremiacionOficialOnePiece(
-                  torneoDetalle.participantes?.length || 0,
+                const calculoPremios = estimarReparto(
                   torneoDetalle.participantes || [],
-                  sobreBase?.valorCop || PRECIO_SOBRE_DEFECTO,
-                  torneoDetalle.costoInscripcion || 26000
+                  catalogoPremios,
+                  torneoDetalle.juego,
+                  torneoDetalle.costoInscripcion,
+                  torneoDetalle.productoBasePremioId
                 );
                 const repartoGuardado = saldoActualTorneo?.torneoId === torneoDetalle.id;
                 const sobresAsignados = repartoGuardado
@@ -1512,7 +1616,7 @@ export default function Torneos() {
                   <div className="torneo-compact-kpi-bar">
                     <div className="tck-pill">
                       <span className="tck-label">Inscripción</span>
-                      <strong className="tck-val">${(torneoDetalle.costoInscripcion || 26000).toLocaleString("es-CO")}</strong>
+                      <strong className="tck-val">${(torneoDetalle.costoInscripcion || 0).toLocaleString("es-CO")}</strong>
                     </div>
                     <div className="tck-pill">
                       <span className="tck-label">Inscritos</span>
@@ -1531,12 +1635,22 @@ export default function Torneos() {
                       <strong className="tck-val text-cyan">📦 {sobresAsignados} sobres</strong>
                     </div>
                     <div className="tck-pill tck-guarantee">
-                      {repartoGuardado ? <CheckCircle2 size={13} className="text-green" /> : <Clock size={13} />}
-                      <span>{repartoGuardado ? "Reparto guardado" : "Falta repartir"}</span>
+                      {repartoVencido ? <AlertCircle size={13} /> : repartoGuardado ? <CheckCircle2 size={13} className="text-green" /> : <Clock size={13} />}
+                      <span>{repartoVencido ? "Vuelve a repartir" : repartoGuardado ? "Reparto guardado" : "Falta repartir"}</span>
                     </div>
                   </div>
                 );
               })()}
+
+              {repartoVencido && (
+                <div className="reparto-warning" role="status">
+                  <AlertCircle size={16} />
+                  <span>
+                    Los jugadores, puestos, victorias o costo cambiaron después de guardar el reparto. Los premios y el saldo
+                    en caja ya no coinciden: vuelve a repartir la premiación.
+                  </span>
+                </div>
+              )}
 
               {/* Pestañas de Gestión del Torneo (3 pestañas limpias) */}
               <div className="torneo-modal-tabs">
@@ -1654,19 +1768,14 @@ export default function Torneos() {
                           </label>
 
                           <label className="form-field">
-                            <span>Puesto Inicial</span>
-                            <select
+                            <span>Puesto final (si ya terminó)</span>
+                            <input
+                              type="number"
+                              min="1"
+                              placeholder="Ej: 1"
                               value={pPuesto}
                               onChange={(e) => setPPuesto(e.target.value)}
-                            >
-                              <option value="Participante">Participante</option>
-                              <option value="1">1° Lugar (Campeón)</option>
-                              <option value="2">2° Lugar (Subcampeón)</option>
-                              <option value="3">3° Lugar</option>
-                              <option value="4">4° Lugar</option>
-                              <option value="Top 8">Top 8</option>
-                              <option value="Top 16">Top 16</option>
-                            </select>
+                            />
                           </label>
 
                           <label className="form-field">
@@ -1696,8 +1805,11 @@ export default function Torneos() {
                             <span>Monto Pagado (COP)</span>
                             <input
                               type="number"
-                              placeholder={String(torneoDetalle.costoInscripcion || 26000)}
-                              value={pMontoPagado}
+                              min="0"
+                              placeholder={pEstadoPago === "abono" ? "Escribe cuánto abonó" : ""}
+                              value={pEstadoPago === "abono" ? pMontoPagado : String(pEstadoPago === "debe" ? 0 : torneoDetalle.costoInscripcion)}
+                              disabled={pEstadoPago !== "abono"}
+                              required={pEstadoPago === "abono"}
                               onChange={(e) => setPMontoPagado(e.target.value)}
                             />
                           </label>
@@ -1708,7 +1820,7 @@ export default function Torneos() {
                               value={pEstadoPago}
                               onChange={(e) => setPEstadoPago(e.target.value)}
                             >
-                              <option value="pagado">Pagado Completo ($26.000)</option>
+                              <option value="pagado">Pagado Completo (${torneoDetalle.costoInscripcion.toLocaleString("es-CO")})</option>
                               <option value="abono">Abono Parcial</option>
                               <option value="debe">Pendiente (Debe)</option>
                             </select>
@@ -1726,7 +1838,7 @@ export default function Torneos() {
                         </div>
 
                         <div className="drawer-actions-row">
-                          <button type="submit" className="btn-add-player-submit">
+                          <button type="submit" className="btn-add-player-submit" disabled={ocupado}>
                             <Plus size={15} />
                             <span>Guardar e Inscribir</span>
                           </button>
@@ -1747,7 +1859,7 @@ export default function Torneos() {
                     <div className="tpa-left">
                       <h4 className="tpa-title">Tabla Oficial de Posiciones ({torneoDetalle.participantes?.length || 0})</h4>
                       <span className="tpa-subtitle">
-                        Cada victoria suma 1 CC Coin. Registra aquí los pagos; asigna premios y sincroniza stock en «Premios de Tienda e Inventario».
+                        Escribe el puesto y las victorias de cada jugador (1 victoria = 1 CC Coin). Registra aquí los pagos; asigna premios y sincroniza stock en «Premios de Tienda e Inventario».
                       </span>
                     </div>
                     <div className="tpa-actions">
@@ -1773,9 +1885,9 @@ export default function Torneos() {
                       <table className="torneo-table">
                         <thead>
                           <tr>
-                            <th style={{ width: "50px", textAlign: "center" }}>Pos</th>
+                            <th style={{ width: "64px", textAlign: "center" }}>Puesto</th>
                             <th>Jugador / Bandai ID</th>
-                            <th style={{ width: "110px", textAlign: "center" }}>🪙 CC Coins</th>
+                            <th style={{ width: "110px", textAlign: "center" }}>Victorias / CC Coins</th>
                             <th className="col-prize-heading">Premio Ganado</th>
                             <th style={{ width: "95px" }}>Pagado</th>
                             <th style={{ width: "85px" }}>Deuda</th>
@@ -1784,31 +1896,25 @@ export default function Torneos() {
                           </tr>
                         </thead>
                         <tbody>
-                          {torneoDetalle.participantes.map((p, idx) => {
-                            const costo = Number(torneoDetalle.costoInscripcion || 26000);
+                          {torneoDetalle.participantes.map((p) => {
+                            const costo = Number(torneoDetalle.costoInscripcion) || 0;
                             const pagado = Number(p.montoPagado || 0);
                             const pendiente = Math.max(0, costo - pagado);
 
-                            const pVal = String(p.puesto || "Participante");
-                            const es1 = pVal === "1" || pVal.includes("1°");
-                            const es2 = pVal === "2" || pVal.includes("2°");
-                            const es3 = pVal === "3" || pVal.includes("3°");
-                            const es4 = pVal === "4" || pVal.includes("4°");
-
-                            const playerWins = p.wins !== undefined && p.wins !== null
-                              ? Number(p.wins)
-                              : Math.floor((Number(p.puntos) || 0) / 3);
-                            const playerCoins = p.ccCoins !== undefined && p.ccCoins !== null
-                              ? Number(p.ccCoins)
-                              : playerWins;
+                            const puesto = numeroPuesto(p.puesto);
+                            const playerCoins = p.wins;
                             const premiosFisicos = obtenerPremiosFisicos(p);
 
                             return (
                               <tr key={p.id}>
                                 <td className="col-idx" style={{ textAlign: "center" }}>
-                                  <span className={`puesto-rank-pill ${es1 ? "rank-1" : es2 ? "rank-2" : es3 ? "rank-3" : es4 ? "rank-4" : ""}`}>
-                                    {idx + 1}
-                                  </span>
+                                  <CeldaNumero
+                                    valor={puesto}
+                                    minimo={1}
+                                    etiqueta={`Puesto de ${p.nombre}`}
+                                    className={puesto && puesto <= 4 ? `rank-${puesto}` : ""}
+                                    onGuardar={(nuevo) => handleGuardarResultado(p, { puesto: nuevo })}
+                                  />
                                 </td>
                                 <td className="col-name">
                                   <div className="player-name-cell">
@@ -1821,7 +1927,7 @@ export default function Torneos() {
                                       )}
                                       {p.telefono && (
                                         <a
-                                          href={`https://wa.me/57${p.telefono.replace(/\D/g, "")}`}
+                                          href={enlaceWhatsapp(p.telefono)}
                                           target="_blank"
                                           rel="noreferrer"
                                           className="player-wpp-btn"
@@ -1845,7 +1951,12 @@ export default function Torneos() {
                                 <td className="col-cc-coins" style={{ textAlign: "center" }}>
                                   <div className="cc-coins-cell">
                                     <span className="coin-chip">
-                                      🪙 <strong>{playerCoins}</strong>
+                                      🪙
+                                      <CeldaNumero
+                                        valor={playerCoins}
+                                        etiqueta={`Victorias de ${p.nombre}`}
+                                        onGuardar={(nuevo) => handleGuardarResultado(p, { wins: Number(nuevo) || 0 })}
+                                      />
                                     </span>
                                     <small className="coin-fiat-eq">${(playerCoins * 2000).toLocaleString("es-CO")}</small>
                                   </div>
@@ -1959,7 +2070,7 @@ export default function Torneos() {
                                   <button
                                     type="button"
                                     className="btn-del-player"
-                                    onClick={() => handleEliminarParticipante(p.id)}
+                                    onClick={() => handleEliminarParticipante(p)}
                                     title="Eliminar participante"
                                   >
                                     <Trash2 size={13} />
@@ -1987,11 +2098,12 @@ export default function Torneos() {
                       torneoDetalle.juego,
                       PRECIO_SOBRE_DEFECTO
                     );
-                    const calculoPremios = calcularPremiacionOficialOnePiece(
-                      torneoDetalle.participantes?.length || 0,
+                    const calculoPremios = estimarReparto(
                       torneoDetalle.participantes || [],
-                      sobreBase?.valorCop || PRECIO_SOBRE_DEFECTO,
-                      torneoDetalle.costoInscripcion || 26000
+                      catalogoPremios,
+                      torneoDetalle.juego,
+                      torneoDetalle.costoInscripcion,
+                      torneoDetalle.productoBasePremioId
                     );
                     const nombreSobre = sobreBase?.nombre || "Sobre de tienda";
                     const productosTorneo = torneoDetalle.productosPremios || [];
@@ -2052,7 +2164,7 @@ export default function Torneos() {
                             <div className="tep-col">
                               <span className="tep-label">Recaudo Total ({calculoPremios.numJugadores} jugadores)</span>
                               <strong className="tep-value">${calculoPremios.totalInscripcionCOP.toLocaleString("es-CO")} COP</strong>
-                              <small className="tep-sub">${(torneoDetalle.costoInscripcion || 26000).toLocaleString("es-CO")} COP por jugador</small>
+                              <small className="tep-sub">${(torneoDetalle.costoInscripcion || 0).toLocaleString("es-CO")} COP por jugador</small>
                             </div>
 
                             <div className="tep-col highlight-coins">
@@ -2088,19 +2200,18 @@ export default function Torneos() {
                             <span>{repartoGuardado ? "Premios asignados" : "Estimación por puesto"} ({calculoPremios.numJugadores} jugadores)</span>
                           </h4>
                           <div className="tpb-grid">
-                            {[1, 2, 3, 4].map((puesto, indice) => {
+                            {Array.from({ length: calculoPremios.puestosPremiados || 4 }, (_, i) => i + 1).map((puesto) => {
                               const premiosPuesto = repartoGuardado
                                 ? (torneoDetalle.participantes || []).flatMap((participante) => {
-                                  const puestoParticipante = parseInt(String(participante.puesto || "").replace(/\D/g, ""), 10);
-                                  return puestoParticipante === puesto ? participante.productosPremios || [] : [];
+                                  return numeroPuesto(participante.puesto) === puesto ? participante.productosPremios || [] : [];
                                 }).filter((producto) => producto.puesto !== "rifa")
                                 : [];
                               const descripcion = repartoGuardado
-                                ? premiosPuesto.map((producto) => `${producto.cantidad}x ${producto.nombre}`).join(" · ")
+                                ? premiosPuesto.map(describirPremio).join(" · ")
                                 : `${sobresPorPuesto[puesto] ?? 0}x ${nombreSobre}`;
                               return (
-                                <div key={puesto} className={`tpb-col ${["tpb-gold", "tpb-silver", "tpb-bronze", "tpb-star"][indice]}`}>
-                                  <span className="tpb-pos">{["🏆 1° Lugar", "🥈 2° Lugar", "🥉 3° Lugar", "⭐ 4° Lugar"][indice]}</span>
+                                <div key={puesto} className={`tpb-col ${["tpb-gold", "tpb-silver", "tpb-bronze"][puesto - 1] || "tpb-star"}`}>
+                                  <span className="tpb-pos">{["🏆", "🥈", "🥉"][puesto - 1] || "⭐"} {puesto}° Lugar</span>
                                   <strong>{descripcion || "Sin premio asignado"}</strong>
                                   <p>CC Coins por victorias se registran aparte.</p>
                                 </div>
@@ -2555,6 +2666,16 @@ export default function Torneos() {
                             </span>
                           </div>
                         </div>
+                        {reparto?.puestosSinJugador.length > 0 && (
+                          <div className="reparto-warning" role="status">
+                            <AlertCircle size={16} />
+                            <span>
+                              {reparto.puestosSinJugador.length === reparto.puestosPremiados
+                                ? "Ningún jugador tiene un puesto premiado, así que todo el pozo quedaría en caja. Escribe los puestos en «Jugadores & Posiciones» antes de repartir."
+                                : `Nadie tiene el puesto ${reparto.puestosSinJugador.join(", ")}; su parte se reparte entre los demás puestos premiados.`}
+                            </span>
+                          </div>
+                        )}
                         {reparto && (
                           <p className={`reparto-budget-line ${seExcedePresupuesto ? "over-budget" : ""}`}>
                             {seExcedePresupuesto
@@ -2660,9 +2781,22 @@ export default function Torneos() {
                             </p>
                           )}
                         </div>
-                        <p className="reparto-kit-note">
-                          Los kits Bandai gratuitos ya asignados se conservan aparte y no consumen el pozo.
-                        </p>
+                        {(kitsReparto.productos.length > 0 || kitsReparto.avisos.length > 0) && (
+                          <label className="reparto-kit-note reparto-kit-check">
+                            <input
+                              type="checkbox"
+                              checked={incluirKitsReparto && kitsReparto.productos.length > 0}
+                              disabled={kitsReparto.productos.length === 0}
+                              onChange={(e) => setIncluirKitsReparto(e.target.checked)}
+                            />
+                            <span>
+                              Incluir kits gratuitos de Bandai (no consumen el pozo)
+                              {kitsReparto.productos.length > 0 && `: ${kitsReparto.productos
+                                .map((kit) => `${kit.nombre} → ${kit.puesto === "1" ? "1° lugar" : "todos"}`).join(" · ")}`}
+                              {kitsReparto.avisos.length > 0 && `. Sin stock suficiente: ${kitsReparto.avisos.join("; ")}`}
+                            </span>
+                          </label>
+                        )}
                       </div>
 
                       <aside className="reparto-summary">
@@ -2717,9 +2851,7 @@ export default function Torneos() {
                                       <small>
                                         {premios.map((premio) => (
                                           <span key={premio.id}>
-                                            {premio.divisible && premio.picks?.length
-                                              ? `${premio.nombre}: piezas ${premio.picks.join(", ")}`
-                                              : `${premio.cantidad}× ${premio.nombre}`}
+                                            {describirPremio(premio)}
                                           </span>
                                         ))}
                                       </small>
@@ -2898,7 +3030,7 @@ export default function Torneos() {
                   <span>Lugar / Sede *</span>
                   <input
                     type="text"
-                    placeholder="Ej: Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)"
+                    placeholder={`Ej: ${LUGAR_DEFECTO}`}
                     value={formLugar}
                     onChange={(e) => setFormLugar(e.target.value)}
                     required
@@ -3046,9 +3178,20 @@ export default function Torneos() {
                     </label>
 
                     <label className="form-field">
+                      <span>Fecha del torneo *</span>
+                      <input
+                        type="datetime-local"
+                        value={importFecha}
+                        onChange={(e) => setImportFecha(e.target.value)}
+                        required
+                      />
+                    </label>
+
+                    <label className="form-field">
                       <span>Inscripción por Jugador (COP)</span>
                       <input
                         type="number"
+                        min="0"
                         value={importCosto}
                         onChange={(e) => setImportCosto(e.target.value)}
                         required
@@ -3093,13 +3236,7 @@ export default function Torneos() {
                   <div className="parsed-table-wrap">
                     {/* Resumen Económico del Torneo a Importar */}
                     {(() => {
-                      const sobreBase = seleccionarSobreBase(catalogoPremios, null, importJuego, PRECIO_SOBRE_DEFECTO);
-                      const calculoPrev = calcularPremiacionOficialOnePiece(
-                        participantesParseados.length,
-                        participantesParseados,
-                        sobreBase?.valorCop || PRECIO_SOBRE_DEFECTO,
-                        Number(importCosto) || 26000
-                      );
+                      const calculoPrev = estimacionImportacion;
                       return (
                         <div className="import-economic-summary-banner">
                           <div className="ies-item">
@@ -3139,12 +3276,7 @@ export default function Torneos() {
                       </thead>
                       <tbody>
                         {(() => {
-                          const calculoPrev = calcularPremiacionOficialOnePiece(
-                            participantesParseados.length,
-                            participantesParseados,
-                            seleccionarSobreBase(catalogoPremios, null, importJuego, PRECIO_SOBRE_DEFECTO)?.valorCop || PRECIO_SOBRE_DEFECTO,
-                            Number(importCosto) || 26000
-                          );
+                          const calculoPrev = estimacionImportacion;
                           return participantesParseados.map((p, idx) => {
                             const numP = parseInt(String(p.puesto || "").replace(/\D/g, ""), 10);
                             const isTop = numP && numP <= calculoPrev.puestosPremiados;
@@ -3178,8 +3310,7 @@ export default function Torneos() {
                                 <td className="cell-omw">{p.omw || "-"}</td>
                                 <td className="cell-prize">
                                   <span className="prize-preview-badge">
-                                    {numP === 1 ? "Winner Pack si hay stock · " : ""}
-                                    Sobres y productos pendientes
+                                    Se asignan al repartir
                                   </span>
                                 </td>
                               </tr>
@@ -3218,11 +3349,11 @@ export default function Torneos() {
                 <button
                   type="submit"
                   className="btn-confirm-import"
-                  disabled={participantesParseados.length === 0}
+                  disabled={participantesParseados.length === 0 || ocupado}
                 >
                   <Sparkles size={16} />
                   <span>
-                    {torneoDestinoImportacion
+                    {ocupado ? "Guardando..." : torneoDestinoImportacion
                       ? `Actualizar Torneo con ${participantesParseados.length} Jugadores`
                       : `Crear Torneo Automático (${participantesParseados.length} Jugadores)`}
                   </span>

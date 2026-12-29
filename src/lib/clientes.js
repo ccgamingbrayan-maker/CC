@@ -1,6 +1,6 @@
 import { supabase } from "./supabase.js";
+import { listarTorneos, registrarPagoTorneo } from "./torneos.js";
 
-const norm = (s) => String(s || "").toLowerCase().trim();
 const vacioANull = (v) => {
   const t = String(v ?? "").trim();
   return t === "" ? null : t;
@@ -8,16 +8,20 @@ const vacioANull = (v) => {
 
 /**
  * Lista de clientes: la tabla `jugadores` es la fuente de verdad.
- * Se cruza con `torneos` (participantes y pagos), `pedidos` y `profiles`.
+ * Se cruza con las inscripciones de torneos y sus pagos, `pedidos` y `profiles`.
  */
 export async function listarClientesCompletos() {
   if (!supabase) return [];
 
-  const [jug, tor, ped, perf] = await Promise.all([
+  const [jug, torneos, ped, perf, notas] = await Promise.all([
     supabase.from("jugadores").select("*").order("nombre"),
-    supabase.from("torneos").select("*"),
+    listarTorneos().catch((e) => {
+      console.error("No se pudieron leer los torneos:", e);
+      return [];
+    }),
     supabase.from("pedidos").select("*").order("creado_en", { ascending: false }),
     supabase.from("profiles").select("id,rol,avatar_url"),
+    supabase.from("jugadores_notas").select("jugador_id,notas"),
   ]);
 
   if (jug.error) {
@@ -25,6 +29,7 @@ export async function listarClientesCompletos() {
     return [];
   }
 
+  const notasPorJugador = new Map((notas.data || []).map((n) => [n.jugador_id, n.notas]));
   const perfiles = new Map((perf.data || []).map((p) => [p.id, p]));
 
   const clientes = (jug.data || []).map((j) => {
@@ -38,7 +43,7 @@ export async function listarClientesCompletos() {
       email: j.email || "",
       telefono: j.telefono || "",
       ciudad: j.ciudad || "Cali",
-      notasAdmin: j.notas || "",
+      notasAdmin: notasPorJugador.get(j.id) || "",
       fotoUrl: j.foto_url || null,
       avatarUrl: j.foto_url || perfil?.avatar_url || null,
       rol: perfil?.rol || "cliente",
@@ -48,33 +53,12 @@ export async function listarClientesCompletos() {
     };
   });
 
-  const porNickname = new Map();
-  const porBandai = new Map();
-  const porNombre = new Map();
-  for (const c of clientes) {
-    if (c.nickname) porNickname.set(norm(c.nickname), c);
-    if (c.bandaiId) porBandai.set(norm(c.bandaiId), c);
-    if (!c.nickname) porNombre.set(norm(c.nombre), c);
-  }
-
-  function buscarCliente(p) {
-    const nick = norm(p.nickname);
-    if (nick && porNickname.has(nick)) return porNickname.get(nick);
-    const bandai = norm(p.bandaiId || p.bandai_id);
-    if (bandai && porBandai.has(bandai)) return porBandai.get(bandai);
-    if (!nick) return porNombre.get(norm(p.nombre)) || null;
-    return null;
-  }
-
-  for (const t of tor.data || []) {
-    const costo = Number(t.costo_inscripcion || 0);
-    const participantes = Array.isArray(t.participantes) ? t.participantes : [];
-    for (const p of participantes) {
-      const cliente = buscarCliente(p);
+  const porId = new Map(clientes.map((c) => [c.id, c]));
+  for (const t of torneos) {
+    const costo = t.costoInscripcion;
+    for (const p of t.participantes) {
+      const cliente = porId.get(p.jugadorId);
       if (!cliente) continue;
-      const pagado = Number(p.montoPagado ?? p.monto_pagado ?? 0);
-      const estadoPago =
-        p.estadoPago || p.estado_pago || (pagado >= costo ? "pagado" : pagado > 0 ? "abono" : "debe");
       cliente.torneos.push({
         torneoId: t.id,
         nombreTorneo: t.nombre,
@@ -83,17 +67,17 @@ export async function listarClientesCompletos() {
         lugar: t.lugar,
         estadoTorneo: t.estado,
         costoInscripcion: costo,
-        participanteId: p.id,
+        jugadorId: p.jugadorId,
         puesto: p.puesto || "Participante",
-        puntos: p.puntos ?? 0,
-        omw: p.omw || "",
-        deck: p.deck || "Mazo competitivo",
-        montoPagado: pagado,
-        estadoPago,
-        deuda: estadoPago === "pagado" ? 0 : Math.max(0, costo - pagado),
-        premioGanado: p.premioGanado || p.premio_ganado || null,
-        productosPremios: p.productosPremios || p.productos_premios || [],
-        notas: p.notas || "",
+        puntos: p.puntos,
+        omw: p.omw,
+        deck: p.deck || "Sin registrar",
+        montoPagado: p.montoPagado,
+        estadoPago: p.estadoPago,
+        deuda: Math.max(0, costo - p.montoPagado),
+        premioGanado: p.premioGanado || null,
+        productosPremios: p.productosPremios,
+        notas: p.notas,
       });
     }
   }
@@ -105,7 +89,7 @@ export async function listarClientesCompletos() {
   }
 
   const resultado = clientes.map((c) => {
-    const totalCompras = c.compras.reduce((s, p) => s + Number(p.total || 0), 0);
+    const totalCompras = c.compras.filter((p) => p.estado !== "cancelado").reduce((s, p) => s + Number(p.total || 0), 0);
     const totalDeudaTorneos = c.torneos.reduce((s, t) => s + Number(t.deuda || 0), 0);
     let mejor = 999;
     for (const t of c.torneos) {
@@ -128,31 +112,15 @@ export async function listarClientesCompletos() {
   return resultado;
 }
 
-/**
- * Cambia el estado de pago de un participante dentro del torneo (todo o nada).
- * Un trigger de la base sincroniza la tabla torneo_participantes.
- */
-export async function actualizarEstadoPagoCliente(torneoId, participanteId, nuevoEstado) {
-  if (!supabase) return false;
-  const { data: t, error } = await supabase
-    .from("torneos")
-    .select("id,costo_inscripcion,participantes")
-    .eq("id", torneoId)
-    .maybeSingle();
-  if (error || !t) return false;
-
-  const costo = Number(t.costo_inscripcion || 0);
-  const participantes = (Array.isArray(t.participantes) ? t.participantes : []).map((p) => {
-    if (p.id !== participanteId) return p;
-    const monto = nuevoEstado === "pagado" ? costo : nuevoEstado === "debe" ? 0 : p.montoPagado;
-    return { ...p, estadoPago: nuevoEstado, montoPagado: monto };
-  });
-
-  const { error: errUp } = await supabase
-    .from("torneos")
-    .update({ participantes, actualizado_en: new Date().toISOString() })
-    .eq("id", torneoId);
-  return !errUp;
+/** Marca la inscripción de un jugador como pagada o pendiente. */
+export async function actualizarEstadoPagoCliente(torneo, nuevoEstado) {
+  try {
+    await registrarPagoTorneo(torneo.torneoId, torneo.jugadorId, nuevoEstado === "pagado" ? torneo.costoInscripcion : 0);
+    return true;
+  } catch (e) {
+    console.error("No se pudo actualizar el pago:", e);
+    return false;
+  }
 }
 
 /**
@@ -164,11 +132,22 @@ export async function actualizarClienteAdmin(clienteId, datos) {
 
   const cambios = { actualizado_en: new Date().toISOString() };
   if (datos.nombre !== undefined) cambios.nombre = String(datos.nombre || "").trim() || "Sin nombre";
-  if (datos.email !== undefined) cambios.email = vacioANull(datos.email);
+  if (datos.email !== undefined) cambios.email = vacioANull(datos.email)?.toLowerCase() ?? null;
   if (datos.telefono !== undefined) cambios.telefono = vacioANull(datos.telefono);
   if (datos.bandaiId !== undefined) cambios.bandai_id = vacioANull(datos.bandaiId);
   if (datos.ciudad !== undefined) cambios.ciudad = vacioANull(datos.ciudad) || "Cali";
-  if (datos.notasAdmin !== undefined) cambios.notas = vacioANull(datos.notasAdmin);
+
+  // Las notas privadas van en una tabla que el cliente no puede leer.
+  if (datos.notasAdmin !== undefined) {
+    const texto = vacioANull(datos.notasAdmin);
+    const r = texto
+      ? await supabase.from("jugadores_notas").upsert({ jugador_id: clienteId, notas: texto, actualizado_en: cambios.actualizado_en })
+      : await supabase.from("jugadores_notas").delete().eq("jugador_id", clienteId);
+    if (r.error) {
+      console.error("No se pudieron guardar las notas:", r.error);
+      return false;
+    }
+  }
 
   const { data, error } = await supabase
     .from("jugadores")
@@ -181,12 +160,21 @@ export async function actualizarClienteAdmin(clienteId, datos) {
     return false;
   }
 
+  // Si la ficha no tiene cuenta y el correo es el de una cuenta registrada, se vinculan.
+  if (!data.user_id && cambios.email) {
+    const { data: cuenta } = await supabase.from("profiles").select("id").eq("email", cambios.email).maybeSingle();
+    if (cuenta) {
+      const r = await supabase.from("jugadores").update({ user_id: cuenta.id }).eq("id", clienteId);
+      if (r.error) console.warn("Esa cuenta ya está vinculada a otra ficha:", r.error);
+      return true;
+    }
+  }
+
   if (data.user_id) {
     const perfil = { updated_at: new Date().toISOString() };
     if (cambios.nombre !== undefined) perfil.nombre = cambios.nombre;
     if (cambios.telefono !== undefined) perfil.telefono = cambios.telefono;
     if (cambios.bandai_id !== undefined) perfil.bandai_id = cambios.bandai_id;
-    if (cambios.notas !== undefined) perfil.notas_admin = cambios.notas;
     await supabase.from("profiles").update(perfil).eq("id", data.user_id);
   }
   return true;

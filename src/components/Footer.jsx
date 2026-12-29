@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { MapPin, Phone, MessageCircle, ShieldCheck } from "lucide-react";
+import { SEDE } from "../lib/tienda.js";
 
 export default function Footer() {
   const anio = new Date().getFullYear();
@@ -59,7 +60,7 @@ export default function Footer() {
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "13.5px", color: "var(--texto-suave)" }}>
               <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
                 <MapPin size={16} style={{ color: "var(--acento, #a855f7)", marginTop: "2px", flexShrink: 0 }} />
-                <span>Cra 76b # 2c 65, Cali, Valle del Cauca, Colombia</span>
+                <span>{SEDE}, Valle del Cauca, Colombia</span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Phone size={16} style={{ color: "var(--acento, #a855f7)", flexShrink: 0 }} />

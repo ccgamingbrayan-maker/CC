@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { listarTorneos, registrarPagoTorneo } from './torneos.js';
 
 function check(error) {
   if (!error) return;
@@ -98,109 +99,30 @@ export async function buscarItemsInventario(texto) {
   return [...cartas, ...accesorios];
 }
 
-export async function descontarStock(item, cantidad) {
-  const tabla = item.tipo === 'carta' ? 'cartas' : 'accesorios';
-  const { data, error } = await supabase.from(tabla).select('stock').eq('id', item.id).single();
+// Descuenta 1 del inventario y crea el cobro en una sola operación.
+export async function venderItemACuenta({ jugadorId, item, monto, descripcion, fechaPromesa }) {
+  const { error } = await supabase.rpc('vender_item_a_cuenta', {
+    p_jugador: jugadorId,
+    p_item_tipo: item.tipo,
+    p_item_id: item.id,
+    p_monto: monto,
+    p_descripcion: descripcion,
+    p_fecha_promesa: fechaPromesa || null,
+  });
   check(error);
-  const actual = Number(data?.stock || 0);
-  if (actual < cantidad) throw new Error(`No hay stock suficiente de ${item.nombre} (quedan ${actual}).`);
-  const res = await supabase.from(tabla).update({ stock: actual - cantidad }).eq('id', item.id);
-  check(res.error);
 }
 
 export async function listarTorneosCobro() {
-  const { data, error } = await supabase
-    .from('torneos')
-    .select('id, nombre, fecha, estado, costo_inscripcion, participantes')
-    .order('fecha', { ascending: false });
-  check(error);
-  return data || [];
+  return (await listarTorneos()).reverse();
 }
 
-export async function cargosDeTorneo(torneoId) {
-  const { data, error } = await supabase
-    .from('cuenta_movimientos')
-    .select('jugador_id, jugadores(bandai_id, nickname, nombre)')
-    .eq('torneo_id', torneoId)
-    .eq('tipo', 'cargo_torneo')
-    .eq('anulado', false);
-  check(error);
-  return data || [];
-}
-
-async function asegurarJugador(p) {
-  const bandai = String(p.bandaiId || '').trim();
-  const nick = String(p.nickname || p.nombre || '').trim();
-  if (bandai) {
-    const { data } = await supabase.from('jugadores').select('*').eq('bandai_id', bandai).maybeSingle();
-    if (data) return data;
-  }
-  if (nick) {
-    const { data } = await supabase.from('jugadores').select('*').eq('nickname', nick).limit(1);
-    if (data && data[0]) return data[0];
-  }
-  return crearJugador({
-    nombre: p.nombre || nick,
-    nickname: nick,
-    bandai_id: bandai,
-    email: p.email,
-    telefono: p.telefono,
-  });
-}
-
+// Registra la inscripción de un jugador como pagada, o como deuda con fecha prometida.
 export async function cobrarParticipante({ torneo, participante, pagaAhora, metodo, fechaPromesa }) {
-  const costo = Number(torneo.costo_inscripcion || 0);
-  if (!(costo > 0)) throw new Error('El torneo no tiene costo de inscripción.');
-  const jugador = await asegurarJugador(participante);
-
-  const { data: previos, error: errPrev } = await supabase
-    .from('cuenta_movimientos')
-    .select('id')
-    .eq('jugador_id', jugador.id)
-    .eq('torneo_id', torneo.id)
-    .eq('tipo', 'cargo_torneo')
-    .eq('anulado', false)
-    .limit(1);
-  check(errPrev);
-  if (previos && previos.length > 0) throw new Error('Este jugador ya tiene el cargo de este torneo.');
-
-  const insc = await supabase.from('torneo_inscripciones').upsert(
-    {
-      torneo_id: torneo.id,
-      jugador_id: jugador.id,
-      deck: participante.deck || null,
-      puesto: participante.puesto ? String(participante.puesto) : null,
-      puntos: Number(participante.puntos) || 0,
-      wins: Number(participante.wins) || 0,
-      omw: participante.omw || null,
-      premio_ganado: participante.premioGanado || null,
-      productos_premios: participante.productosPremios || [],
-    },
-    { onConflict: 'torneo_id,jugador_id' }
+  if (!(torneo.costoInscripcion > 0)) throw new Error('El torneo no tiene costo de inscripción.');
+  await registrarPagoTorneo(
+    torneo.id,
+    participante.jugadorId,
+    pagaAhora ? torneo.costoInscripcion : participante.montoPagado,
+    { metodo, fechaPromesa: pagaAhora ? null : fechaPromesa || null }
   );
-  check(insc.error);
-
-  const filas = [
-    {
-      jugador_id: jugador.id,
-      tipo: 'cargo_torneo',
-      monto: costo,
-      descripcion: `Inscripción ${torneo.nombre}`,
-      torneo_id: torneo.id,
-      fecha_promesa: pagaAhora ? null : fechaPromesa || null,
-    },
-  ];
-  if (pagaAhora) {
-    filas.push({
-      jugador_id: jugador.id,
-      tipo: 'abono',
-      monto: costo,
-      metodo,
-      descripcion: `Pago inscripción ${torneo.nombre}`,
-      torneo_id: torneo.id,
-    });
-  }
-  const res = await supabase.from('cuenta_movimientos').insert(filas);
-  check(res.error);
-  return jugador;
 }

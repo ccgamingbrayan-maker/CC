@@ -14,7 +14,6 @@ import {
   Plus,
   Trophy,
   Users,
-  Camera,
 } from "lucide-react";
 import { buscarCartaScryfall, buscarPrintsDesdeUri } from "../lib/scryfall.js";
 import { buscarPrintsRiftbound } from "../lib/riftbound.js";
@@ -36,7 +35,6 @@ import {
 import CarouselStore from "../components/CarouselStore.jsx";
 import Cargando from "../components/Cargando.jsx";
 import AgregarAccesorio from "./AgregarAccesorio.jsx";
-import CardScanner from "../components/CardScanner.jsx";
 
 const FUENTES_JUEGOS = [
   { id: "onepiece", label: "One Piece TCG", badge: "OP TCG", placeholder: "Ej: Luffy, Zoro, Nami, OP05-060, ST01..." },
@@ -72,7 +70,6 @@ export default function AgregarCarta() {
   const [mensajeTipo, setMensajeTipo] = useState("info"); // "info" | "success" | "error"
   const [buscando, setBuscando] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const [mostrarEscaner, setMostrarEscaner] = useState(false);
   const isCarrusel = Number(juegoId) === 6;
 
   // Filtros y vista para la galería de cartas
@@ -579,16 +576,6 @@ export default function AgregarCarta() {
                           </>
                         )}
                       </button>
-
-                      <button
-                        type="button"
-                        className="btn-admin-escanear"
-                        onClick={() => setMostrarEscaner(true)}
-                        title="Escanear carta física con la cámara de tu celular"
-                      >
-                        <Camera size={16} />
-                        <span>Agregar con Escáner</span>
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -1076,30 +1063,6 @@ export default function AgregarCarta() {
             </div>
           )}
         </div>
-        {/* BOTÓN FLOTANTE PERMANENTE PARA CELULAR EN PANEL ADMIN */}
-        <button
-          type="button"
-          className="btn-flotante-escanear-movil"
-          onClick={() => setMostrarEscaner(true)}
-          aria-label="Agregar con escáner"
-          title="Escanear carta física con la cámara"
-        >
-          <Camera size={20} />
-          <span>Agregar con Escáner</span>
-        </button>
-
-        {/* MODAL DE ESCÁNER DE CARTA CON IA */}
-        {mostrarEscaner && (
-          <CardScanner
-            onAgregarColeccion={async (nuevaCarta) => {
-              setFuenteActiva("onepiece");
-              const query = nuevaCarta.codigo || nuevaCarta.nombre;
-              setMostrarEscaner(false);
-              await ejecutarBusqueda("onepiece", query);
-            }}
-            onClose={() => setMostrarEscaner(false)}
-          />
-        )}
       </section>
     );
   }

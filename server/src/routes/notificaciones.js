@@ -1,36 +1,48 @@
 import { Router } from "express";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
 import { supabaseAdmin } from "../lib/supabaseAdmin.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { enviarCorreoMensaje } from "../lib/mailer.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DATA_FILE = path.resolve(__dirname, "..", "data", "notificaciones.json");
-
 const router = Router();
 
-function leerNotificaciones() {
-  try {
-    if (!fs.existsSync(DATA_FILE)) return [];
-    const raw = fs.readFileSync(DATA_FILE, "utf-8");
-    return JSON.parse(raw);
-  } catch (err) {
-    console.error("Error leyendo notificaciones.json:", err);
-    return [];
+// Personas a las que va dirigido un mensaje: [{ user_id, email }]
+async function resolverDestinatarios(tipo, emailEspecifico) {
+  if (tipo === "especifico") {
+    const email = String(emailEspecifico || "").trim().toLowerCase();
+    return email ? [{ user_id: null, email }] : [];
   }
-}
 
-function guardarNotificaciones(data) {
-  try {
-    const dir = path.dirname(DATA_FILE);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Error guardando notificaciones.json:", err);
+  const consultas = {
+    todos: () => [
+      supabaseAdmin.from("profiles").select("user_id:id, email"),
+      supabaseAdmin.from("jugadores").select("user_id, email"),
+    ],
+    torneos: () => [supabaseAdmin.from("jugadores").select("user_id, email, torneo_inscripciones!inner(id)")],
+    pedidos: () => [supabaseAdmin.from("pedidos").select("user_id").neq("estado", "cancelado")],
+  }[tipo];
+  if (!consultas) throw new Error("Tipo de destinatario inválido");
+
+  const filas = [];
+  for (const { data, error } of await Promise.all(consultas())) {
+    if (error) throw error;
+    filas.push(...(data || []));
   }
+
+  if (tipo === "pedidos") {
+    const ids = [...new Set(filas.map((f) => f.user_id).filter(Boolean))];
+    if (ids.length === 0) return [];
+    const { data, error } = await supabaseAdmin.from("profiles").select("user_id:id, email").in("id", ids);
+    if (error) throw error;
+    filas.splice(0, filas.length, ...(data || []));
+  }
+
+  const personas = new Map();
+  for (const f of filas) {
+    const email = f.email ? f.email.trim().toLowerCase() : null;
+    const clave = email || f.user_id;
+    if (clave && !personas.has(clave)) personas.set(clave, { user_id: f.user_id || null, email });
+  }
+  return [...personas.values()];
 }
 
 // Solo devuelve lo que le corresponde al usuario autenticado
@@ -46,39 +58,23 @@ function visiblesParaUsuario(lista, userId, email) {
 
 // GET /api/notificaciones (requiere sesión; solo notificaciones del usuario o globales)
 router.get("/", requireAuth, async (req, res) => {
-  try {
-    if (supabaseAdmin) {
-      const { data, error } = await supabaseAdmin
-        .from("notificaciones")
-        .select("*")
-        .order("creado_en", { ascending: false })
-        .limit(200);
-      if (!error && Array.isArray(data) && data.length > 0) {
-        return res.json(visiblesParaUsuario(data, req.userId, req.user?.email).slice(0, 50));
-      }
-    }
-  } catch (e) {}
-
-  const listado = leerNotificaciones();
-  res.json(visiblesParaUsuario(listado, req.userId, req.user?.email).slice(0, 50));
+  const { data, error } = await supabaseAdmin
+    .from("notificaciones")
+    .select("*")
+    .order("creado_en", { ascending: false })
+    .limit(500);
+  if (error) return res.status(500).json({ error: "No se pudieron leer las notificaciones." });
+  res.json(visiblesParaUsuario(data, req.userId, req.user?.email).slice(0, 50));
 });
 
 // GET /api/notificaciones/enviadas (Historial de mensajes enviados por el admin)
 router.get("/enviadas", requireAdmin, async (_req, res) => {
-  try {
-    if (supabaseAdmin) {
-      const { data, error } = await supabaseAdmin
-        .from("notificaciones")
-        .select("*")
-        .order("creado_en", { ascending: false });
-      if (!error && Array.isArray(data)) {
-        return res.json(data);
-      }
-    }
-  } catch (e) {}
-
-  const listado = leerNotificaciones();
-  res.json(listado);
+  const { data, error } = await supabaseAdmin
+    .from("notificaciones")
+    .select("*")
+    .order("creado_en", { ascending: false });
+  if (error) return res.status(500).json({ error: "No se pudo leer el historial." });
+  res.json(data || []);
 });
 
 // POST /api/notificaciones/enviar (Despachar notificación y/o correo)
@@ -93,7 +89,7 @@ router.post("/enviar", requireAdmin, async (req, res) => {
     destinatarioEmail = "",
     enlace = "",
     enlaceTexto = "",
-  } = req.body;
+  } = req.body || {};
 
   const tituloFinal = (titulo || asunto || "").trim();
   const mensajeFinal = (mensaje || "").trim();
@@ -102,120 +98,81 @@ router.post("/enviar", requireAdmin, async (req, res) => {
     return res.status(400).json({ error: "El título/asunto y el mensaje son obligatorios." });
   }
 
-  // Resolver destinatarios de correo si aplica
-  const correosDestino = new Set();
+  const esGlobal = destinatarioTipo === "todos";
+  const conCorreo = canal === "correo" || canal === "ambos";
+  const enPlataforma = canal === "plataforma" || canal === "ambos";
 
-  if (canal === "correo" || canal === "ambos") {
-    if (destinatarioTipo === "especifico" && destinatarioEmail) {
-      correosDestino.add(destinatarioEmail.trim().toLowerCase());
-    } else if (destinatarioTipo === "todos" || destinatarioTipo === "torneos" || destinatarioTipo === "pedidos") {
-      // Buscar en perfiles o participantes
-      try {
-        if (supabaseAdmin) {
-          if (destinatarioTipo === "todos" || destinatarioTipo === "pedidos") {
-            const { data: profiles } = await supabaseAdmin.from("profiles").select("email").not("email", "is", null);
-            (profiles || []).forEach((p) => {
-              if (p.email) correosDestino.add(p.email.trim().toLowerCase());
-            });
-          }
-
-          if (destinatarioTipo === "torneos" || destinatarioTipo === "todos") {
-            const { data: part } = await supabaseAdmin.from("torneo_participantes").select("email").not("email", "is", null);
-            (part || []).forEach((p) => {
-              if (p.email) correosDestino.add(p.email.trim().toLowerCase());
-            });
-          }
-        }
-      } catch (err) {
-        console.warn("[Notificaciones] No se pudieron cargar correos de Supabase:", err.message);
-      }
-
-      // Si no hay correos en BD o para pruebas, asegurar al menos el correo del admin para feedback
-      if (correosDestino.size === 0 && process.env.EMAIL_USER) {
-        correosDestino.add(process.env.EMAIL_USER);
-      }
-    }
+  let personas = [];
+  try {
+    if (!esGlobal || conCorreo) personas = await resolverDestinatarios(destinatarioTipo, destinatarioEmail);
+  } catch (err) {
+    console.error("[Notificaciones] No se pudieron cargar los destinatarios:", err.message);
+    return res.status(500).json({ error: "No se pudieron cargar los destinatarios. No se envió nada." });
+  }
+  const correos = [...new Set(personas.map((p) => p.email).filter(Boolean))];
+  if ((!esGlobal && personas.length === 0) || (canal === "correo" && correos.length === 0)) {
+    return res.status(400).json({ error: "No hay destinatarios para este mensaje. No se envió nada." });
   }
 
-  // Enviar correos electrónicos si el canal lo contempla
-  let emailExito = false;
-  const listaCorreos = Array.from(correosDestino);
-
-  if ((canal === "correo" || canal === "ambos") && listaCorreos.length > 0) {
-    try {
-      emailExito = await enviarCorreoMensaje({
-        destinatarios: listaCorreos,
-        asunto: tituloFinal,
-        titulo: tituloFinal,
-        mensaje: mensajeFinal,
-        enlace: enlace || null,
-        enlaceTexto: enlaceTexto || "Ver detalles",
-      });
-    } catch (errEmail) {
-      console.error("[Notificaciones] Error despachando correo:", errEmail);
-    }
+  let correoEnviado = false;
+  if (conCorreo && correos.length > 0) {
+    correoEnviado = await enviarCorreoMensaje({
+      destinatarios: correos,
+      asunto: tituloFinal,
+      titulo: tituloFinal,
+      mensaje: mensajeFinal,
+      enlace: enlace || null,
+      enlaceTexto: enlaceTexto || "Ver detalles",
+    });
+  }
+  if (canal === "correo" && !correoEnviado) {
+    return res.status(502).json({ error: "No se pudo enviar el correo. Revisa EMAIL_USER y EMAIL_PASS en el servidor." });
   }
 
-  // Construir registro de notificación
-  const notificacionId = `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-  const registro = {
-    id: notificacionId,
+  // Un aviso global es una sola fila; para un grupo se crea una por persona.
+  const lote = `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+  const base = {
     titulo: tituloFinal,
-    asunto: tituloFinal,
     mensaje: mensajeFinal,
     canal,
     categoria,
-    destinatario_tipo: destinatarioTipo,
-    destinatario_email: destinatarioEmail || (destinatarioTipo === "todos" ? "Todos los clientes" : null),
-    destinatarios_conteo: listaCorreos.length || 1,
+    es_global: esGlobal && enPlataforma,
     enlace: enlace || null,
-    enlace_texto: enlaceTexto || null,
-    leido: false,
-    es_global: destinatarioTipo === "todos",
-    enviado_por: req.userId || "admin",
-    correo_enviado: emailExito,
+    metadatos: {
+      lote,
+      destinatario_tipo: destinatarioTipo,
+      destinatarios_conteo: correos.length,
+      correo_enviado: correoEnviado,
+      enlace_texto: enlaceTexto || null,
+    },
+    enviado_por: req.userId,
     creado_en: new Date().toISOString(),
   };
+  const filas = esGlobal || !enPlataforma
+    ? [{ ...base, id: lote }]
+    : personas.map((p, i) => ({ ...base, id: `${lote}-${i}`, user_id: p.user_id, email: p.email }));
 
-  // Guardar en Supabase si está disponible
-  try {
-    if (supabaseAdmin) {
-      await supabaseAdmin.from("notificaciones").insert([
-        {
-          id: registro.id,
-          titulo: registro.titulo,
-          mensaje: registro.mensaje,
-          canal: registro.canal,
-          categoria: registro.categoria,
-          es_global: registro.es_global,
-          email: destinatarioEmail || null,
-          enlace: registro.enlace,
-          metadatos: {
-            destinatario_tipo: destinatarioTipo,
-            destinatarios_conteo: registro.destinatarios_conteo,
-            correo_enviado: emailExito,
-            enlace_texto: enlaceTexto,
-          },
-          enviado_por: registro.enviado_por,
-          creado_en: registro.creado_en,
-        },
-      ]);
-    }
-  } catch (errDb) {
-    console.warn("[Notificaciones] No se pudo guardar en Supabase (tabla no creada aún):", errDb.message);
+  const { error: errDb } = await supabaseAdmin.from("notificaciones").insert(filas);
+  if (errDb) {
+    console.error("[Notificaciones] No se pudo guardar el aviso:", errDb.message);
+    return res.status(500).json({
+      error: correoEnviado
+        ? "Los correos sí se enviaron, pero no se pudo guardar el aviso en la plataforma. No lo reenvíes."
+        : "No se pudo guardar el aviso en la plataforma.",
+    });
   }
 
-  // Guardar en archivo local
-  const listado = leerNotificaciones();
-  listado.unshift(registro);
-  guardarNotificaciones(listado);
+  const partes = [];
+  if (enPlataforma) partes.push("Aviso publicado en la plataforma.");
+  if (correoEnviado) partes.push(`Correo enviado a ${correos.length} destinatario(s).`);
+  else if (conCorreo) partes.push("El correo NO se envió: revisa la configuración de correo del servidor.");
 
   return res.json({
     ok: true,
-    mensaje: `Mensaje despachado con éxito.${emailExito ? ` Se enviaron correos a ${listaCorreos.length} destinatario(s).` : ""}`,
-    notificacion: registro,
-    destinatariosConteo: listaCorreos.length,
-    correoEnviado: emailExito,
+    mensaje: partes.join(" "),
+    notificacion: filas[0],
+    destinatariosConteo: correos.length,
+    correoEnviado,
   });
 });
 
@@ -223,15 +180,8 @@ router.post("/enviar", requireAdmin, async (req, res) => {
 router.delete("/:id", requireAdmin, async (req, res) => {
   const { id } = req.params;
 
-  try {
-    if (supabaseAdmin) {
-      await supabaseAdmin.from("notificaciones").delete().eq("id", id);
-    }
-  } catch (e) {}
-
-  const listado = leerNotificaciones().filter((n) => n.id !== id);
-  guardarNotificaciones(listado);
-
+  const { error } = await supabaseAdmin.from("notificaciones").delete().eq("id", id);
+  if (error) return res.status(500).json({ error: "No se pudo eliminar." });
   res.json({ ok: true });
 });
 

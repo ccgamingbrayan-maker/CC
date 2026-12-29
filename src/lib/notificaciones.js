@@ -35,6 +35,14 @@ function guardarLocal(key, valor) {
   } catch (e) {}
 }
 
+const ESTADOS_PEDIDO = {
+  pendiente: ["Pendiente de pago", "está pendiente de pago"],
+  pagado: ["Pago confirmado", "está pagado y en preparación"],
+  enviado: ["Enviado", "va en camino"],
+  entregado: ["Entregado", "fue entregado"],
+  cancelado: ["Cancelado", "fue cancelado"],
+};
+
 /**
  * Genera notificaciones iniciales automáticas basadas en la actividad real del usuario
  */
@@ -42,12 +50,12 @@ function generarNotificacionesIniciales(user, pedidos = [], torneos = []) {
   const notifs = [];
   const ahora = new Date();
 
-  // 1. Notificación de bienvenida y verificación
+  // 1. Notificación de bienvenida
   notifs.push({
     id: `notif-bienvenida-${user.id}`,
     titulo: "¡Bienvenido a Capsule Corp Gaming!",
     mensaje:
-      "Tu cuenta ha sido verificada exitosamente. Desde tu perfil puedes gestionar tu colección física de cartas, armar mazos con el Creador de Decks, consultar tus pedidos y seguir tus estadísticas en torneos oficiales.",
+      "Desde tu perfil puedes gestionar tu colección física de cartas, armar mazos con el Creador de Decks, consultar tus pedidos y seguir tus estadísticas en torneos oficiales.",
     categoria: "general",
     canal: "ambos",
     leido: false,
@@ -61,11 +69,11 @@ function generarNotificacionesIniciales(user, pedidos = [], torneos = []) {
   if (Array.isArray(pedidos) && pedidos.length > 0) {
     pedidos.slice(0, 3).forEach((ped) => {
       const total = Number(ped.total || 0).toLocaleString("es-CO");
-      const estadoLabel = ped.estado === "entregado" ? "entregado con éxito" : "en preparación";
+      const [estado, detalle] = ESTADOS_PEDIDO[ped.estado] || ["Actualizado", "tuvo un cambio de estado"];
       notifs.push({
-        id: `notif-pedido-${ped.id}`,
-        titulo: `Pedido #${ped.id} - ${ped.estado === "entregado" ? "Entregado" : "Confirmado"}`,
-        mensaje: `Tu pedido por un valor total de $${total} COP se encuentra ${estadoLabel}. Recibiste la confirmación detallada en tu correo (${user.email}).`,
+        id: `notif-pedido-${ped.id}-${ped.estado}`,
+        titulo: `Pedido #${ped.id} - ${estado}`,
+        mensaje: `Tu pedido por $${total} COP ${detalle}.`,
         categoria: "pedido",
         canal: "ambos",
         leido: false,
@@ -104,7 +112,7 @@ export async function obtenerNotificacionesUsuario(user) {
   if (!user) return [];
 
   const localNotifs = cargarLocal(`${LOCAL_STORAGE_KEY}_${user.id}`, []);
-  const idsVistos = new Set(localNotifs.map((n) => n.id));
+  const eliminadas = new Set(cargarLocal(`${LOCAL_STORAGE_KEY}_eliminadas_${user.id}`, []));
   let remoteNotifs = [];
 
   // 1. Intentar consultar Backend Express
@@ -156,7 +164,9 @@ export async function obtenerNotificacionesUsuario(user) {
   // Combinar todo respetando el estado de lectura guardado localmente
   const mapaLecturaLocal = new Map(localNotifs.map((n) => [n.id, n.leido]));
 
-  const combinadas = [...remoteNotifs, ...baseNotifs, ...localNotifs];
+  // Los avisos de pedidos se generan cada vez: no se conservan los de un estado anterior.
+  const anteriores = localNotifs.filter((n) => !String(n.id).startsWith("notif-pedido-"));
+  const combinadas = [...remoteNotifs, ...baseNotifs, ...anteriores].filter((n) => !eliminadas.has(n.id));
   const resultado = [];
   const vistos = new Set();
 
@@ -224,8 +234,28 @@ export async function eliminarNotificacionUsuario(id, userId) {
   const actuales = cargarLocal(key, []);
   const actualizadas = actuales.filter((n) => n.id !== id);
   guardarLocal(key, actualizadas);
+  const claveEliminadas = `${LOCAL_STORAGE_KEY}_eliminadas_${userId}`;
+  guardarLocal(claveEliminadas, [...cargarLocal(claveEliminadas, []), id]);
 
   return actualizadas;
+}
+
+// Un envío a un grupo crea una fila por persona; en el historial se muestra una sola vez.
+function agruparEnviados(filas) {
+  const vistos = new Set();
+  return filas.flatMap((n) => {
+    const meta = n.metadatos || {};
+    const lote = meta.lote || n.id;
+    if (vistos.has(lote)) return [];
+    vistos.add(lote);
+    return [{
+      ...n,
+      destinatario_tipo: meta.destinatario_tipo || n.destinatario_tipo,
+      destinatario_email: meta.destinatario_tipo === "especifico" ? n.email : null,
+      correo_enviado: meta.correo_enviado ?? n.correo_enviado,
+      enlace_texto: meta.enlace_texto || n.enlace_texto,
+    }];
+  });
 }
 
 /**
@@ -244,8 +274,9 @@ export async function obtenerMensajesEnviadosAdmin() {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
-        guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, data);
-        return data;
+        const enviados = agruparEnviados(data);
+        guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, enviados);
+        return enviados;
       }
     }
   } catch (e) {}
@@ -257,8 +288,9 @@ export async function obtenerMensajesEnviadosAdmin() {
       .select("*")
       .order("creado_en", { ascending: false });
     if (!error && Array.isArray(data) && data.length > 0) {
-      guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, data);
-      return data;
+      const enviados = agruparEnviados(data);
+      guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, enviados);
+      return enviados;
     }
   } catch (e) {}
 
@@ -299,89 +331,58 @@ export async function enviarMensajeAdmin({
     enlaceTexto: enlaceTexto.trim() || "Ver detalles",
   };
 
-  let respuestaBackend = null;
-  let exitoBackend = false;
-
-  // 1. Intentar enviar a través del Backend Express (que ejecuta Nodemailer / SMTP)
+  // 1. El servidor envía los correos y guarda el aviso.
+  let res = null;
   try {
     const authHeaders = await getAuthHeaders();
-    const res = await fetch(`${API_URL}/api/notificaciones/enviar`, {
+    res = await fetch(`${API_URL}/api/notificaciones/enviar`, {
       method: "POST",
       headers: authHeaders,
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(45000),
     });
-
-    if (res.ok) {
-      respuestaBackend = await res.json();
-      exitoBackend = true;
-    }
   } catch (err) {
-    console.warn("[Notificaciones] Backend Express no respondió o está offline. Continuando localmente.", err);
+    if (err.name === "TimeoutError") {
+      throw new Error("El servidor tardó demasiado. Revisa el historial antes de reenviar: el mensaje pudo haber salido.", { cause: err });
+    }
+    console.warn("[Notificaciones] El servidor de correos no está disponible:", err);
   }
 
-  // 2. Crear el objeto local de notificación
-  const notificacionId = respuestaBackend?.notificacion?.id || `notif-${Date.now()}`;
-  const registro = {
-    id: notificacionId,
-    titulo: tituloFinal,
-    asunto: tituloFinal,
-    mensaje: mensajeFinal,
-    canal,
-    categoria,
-    destinatario_tipo: destinatarioTipo,
-    destinatario_email: destinatarioEmail || (destinatarioTipo === "todos" ? "Todos los clientes" : null),
-    destinatarios_conteo: respuestaBackend?.destinatariosConteo || 1,
-    enlace: enlace.trim() || null,
-    enlace_texto: enlaceTexto.trim() || null,
-    leido: false,
-    es_global: destinatarioTipo === "todos",
-    enviado_por: adminUser?.email || "ccgamingbrayan@gmail.com",
-    correo_enviado: respuestaBackend?.correoEnviado ?? (canal === "correo" || canal === "ambos"),
-    creado_en: new Date().toISOString(),
-  };
-
-  // 3. Persistir en Supabase si la tabla existe
-  try {
-    await supabase.from("notificaciones").insert([
-      {
-        id: registro.id,
-        titulo: registro.titulo,
-        mensaje: registro.mensaje,
-        canal: registro.canal,
-        categoria: registro.categoria,
-        es_global: registro.es_global,
-        email: destinatarioEmail || null,
-        enlace: registro.enlace,
-        metadatos: {
-          destinatario_tipo: destinatarioTipo,
-          correo_enviado: registro.correo_enviado,
-          enlace_texto: registro.enlace_texto,
-        },
-        enviado_por: registro.enviado_por,
-        creado_en: registro.creado_en,
-      },
-    ]);
-  } catch (e) {}
-
-  // 4. Actualizar historial de enviados en LocalStorage
-  const historial = cargarLocal(LOCAL_STORAGE_ENVIADOS_KEY, []);
-  historial.unshift(registro);
-  guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, historial);
-
-  // 5. Si es global o para el admin, agregarlo también a su bandeja
-  if (adminUser?.id) {
-    const keyUser = `${LOCAL_STORAGE_KEY}_${adminUser.id}`;
-    const bandeja = cargarLocal(keyUser, []);
-    bandeja.unshift(registro);
-    guardarLocal(keyUser, bandeja);
+  if (res) {
+    const respuesta = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(respuesta.error || "El servidor no pudo enviar el mensaje.");
+    return { ok: true, mensaje: respuesta.mensaje };
   }
+
+  // 2. Sin servidor solo se puede publicar el aviso dentro de la plataforma.
+  if (canal === "correo") {
+    throw new Error("No se envió: el servidor de correos no está disponible.");
+  }
+  if (destinatarioTipo !== "todos" && destinatarioTipo !== "especifico") {
+    throw new Error("No se envió: para escribirle a un grupo se necesita el servidor de correos, y no está disponible.");
+  }
+
+  const { error } = await supabase.from("notificaciones").insert([
+    {
+      id: `notif-${Date.now()}`,
+      titulo: tituloFinal,
+      mensaje: mensajeFinal,
+      canal,
+      categoria,
+      es_global: destinatarioTipo === "todos",
+      email: destinatarioTipo === "especifico" ? payload.destinatarioEmail.toLowerCase() : null,
+      enlace: payload.enlace || null,
+      metadatos: { destinatario_tipo: destinatarioTipo, correo_enviado: false, enlace_texto: payload.enlaceTexto },
+      enviado_por: adminUser?.id || null,
+    },
+  ]);
+  if (error) throw new Error(`No se pudo publicar el aviso: ${error.message}`);
 
   return {
     ok: true,
-    notificacion: registro,
-    enviadoBackend: exitoBackend,
-    mensaje: respuestaBackend?.mensaje || "Mensaje despachado y registrado con éxito.",
+    mensaje: canal === "ambos"
+      ? "El aviso quedó publicado en la plataforma, pero NO se enviaron correos: el servidor de correos no está disponible."
+      : "Aviso publicado en la plataforma.",
   };
 }
 

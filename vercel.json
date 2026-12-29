@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/tcgcsv/:path*",
+      "destination": "https://tcgcsv.com/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

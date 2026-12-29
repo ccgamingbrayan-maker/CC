@@ -1,5 +1,15 @@
 import nodemailer from "nodemailer";
 
+// Evita que texto escrito por usuarios se interprete como HTML dentro del correo.
+function escaparHtml(texto) {
+  return String(texto ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function getTransporter() {
   const user = process.env.EMAIL_USER?.trim();
   const rawPass = process.env.EMAIL_PASS || "";
@@ -40,7 +50,7 @@ export function generarHtmlConfirmacionPedido({ pedido, nombreCliente, frontendU
       return `
         <tr style="border-bottom: 1px solid #27272a;">
           <td style="padding: 12px 0; color: #f4f4f5; font-size: 13px;">
-            <div style="font-weight: 600;">${item.nombre}</div>
+            <div style="font-weight: 600;">${escaparHtml(item.nombre)}</div>
             <div style="font-size: 11px; color: #71717a; text-transform: uppercase; margin-top: 2px;">
               ${item.tipo === "carta" ? "Carta" : "Accesorio"}
             </div>
@@ -258,14 +268,14 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
   // Convertir saltos de línea del mensaje en párrafos HTML
   const parrafos = (mensaje || "")
     .split(/\n+/)
-    .map((p) => `<p style="margin: 0 0 16px; font-size: 14px; color: #d4d4d8; line-height: 1.6;">${p}</p>`)
+    .map((p) => `<p style="margin: 0 0 16px; font-size: 14px; color: #d4d4d8; line-height: 1.6;">${escaparHtml(p)}</p>`)
     .join("");
 
   const botonAccion = enlace
     ? `
       <div style="margin-top: 28px; text-align: center;">
-        <a href="${enlace.startsWith("http") ? enlace : `${urlTienda}${enlace}`}" target="_blank" style="display: inline-block; background-color: #5b3fd1; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 28px; border-radius: 8px; box-shadow: 0 4px 14px rgba(91, 63, 209, 0.4);">
-          ${enlaceTexto || "Ver detalles en CapsuleCorp"}
+        <a href="${escaparHtml(/^https?:\/\//i.test(enlace) ? enlace : `${urlTienda}/${enlace.replace(/^\/+/, "")}`)}" target="_blank" style="display: inline-block; background-color: #5b3fd1; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 28px; border-radius: 8px; box-shadow: 0 4px 14px rgba(91, 63, 209, 0.4);">
+          ${escaparHtml(enlaceTexto || "Ver detalles en CapsuleCorp")}
         </a>
       </div>
     `
@@ -276,7 +286,7 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>${asunto || titulo || "Comunicado Oficial"} - CapsuleCorp Gaming</title>
+  <title>${escaparHtml(asunto || titulo || "Comunicado Oficial")} - CapsuleCorp Gaming</title>
 </head>
 <body style="margin: 0; padding: 40px 16px; background-color: #09090b; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f4f4f5;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
@@ -306,7 +316,7 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
           <tr>
             <td style="padding: 32px 32px 24px;">
               <div style="font-size: 20px; font-weight: 700; color: #ffffff; margin-bottom: 16px; line-height: 1.35;">
-                ${titulo || asunto || "Comunicado Oficial"}
+                ${escaparHtml(titulo || asunto || "Comunicado Oficial")}
               </div>
 
               ${parrafos}
@@ -322,7 +332,7 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
                 <tr>
                   <td>
                     <div style="color: #f4f4f5; font-weight: 600;">CapsuleCorp Gaming Cali</div>
-                    <div style="font-size: 11px; color: #71717a; margin-top: 3px;">Sede Cra 34 # 4-50 · Tienda de Juegos de Cartas Coleccionables</div>
+                    <div style="font-size: 11px; color: #71717a; margin-top: 3px;">Cra 76b # 2c 65, Cali · Tienda de Juegos de Cartas Coleccionables</div>
                   </td>
                   <td align="right" style="font-size: 11px; color: #71717a;">
                     <a href="mailto:${process.env.EMAIL_USER || "ccshop2026@gmail.com"}" style="color: #a1a1aa; text-decoration: underline;">
@@ -366,15 +376,16 @@ export async function enviarCorreoMensaje({ destinatarios, asunto, titulo, mensa
 
   const mailOptions = {
     from: `"CapsuleCorp Gaming" <${remitente}>`,
-    to: Array.isArray(destinatarios) ? destinatarios.join(", ") : destinatarios,
-    bcc: remitente,
+    // En copia oculta: ningún cliente ve los correos de los demás.
+    to: remitente,
+    bcc: destinatarios,
     subject: asunto,
     html,
   };
 
   try {
     const info = await transporter.sendMail(mailOptions);
-    console.log(`[Mailer] Mensaje "${asunto}" enviado exitosamente a ${destinatarios}:`, info.messageId);
+    console.log(`[Mailer] Mensaje "${asunto}" enviado a ${[].concat(destinatarios).length} destinatario(s):`, info.messageId);
     return true;
   } catch (error) {
     console.error("[Mailer] Error enviando correo personalizado:", error);

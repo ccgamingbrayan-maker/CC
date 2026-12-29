@@ -79,8 +79,17 @@ describe("Pruebas Automatizadas de Autorización en Express", () => {
     };
   });
 
-  test("GET /api/torneos debe ser público (200 OK sin autenticación)", async () => {
-    const res = await fetch(`${baseUrl}/api/torneos`);
+  test("GET /api/torneos exige admin porque incluye datos de contacto", async () => {
+    const anonimo = await fetch(`${baseUrl}/api/torneos`);
+    assert.equal(anonimo.status, 401);
+    const cliente = await fetch(`${baseUrl}/api/torneos`, {
+      headers: { Authorization: "Bearer token-valido-cliente" },
+    });
+    assert.equal(cliente.status, 403);
+
+    const res = await fetch(`${baseUrl}/api/torneos`, {
+      headers: { Authorization: "Bearer token-valido-admin" },
+    });
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.ok(Array.isArray(data));

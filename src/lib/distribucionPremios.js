@@ -78,10 +78,83 @@ export function formatearPicks(picks) {
   return `${picks.slice(0, -1).join(', ')} y ${picks[picks.length - 1]}`;
 }
 
+// Texto de un premio. De una caja divisible cada jugador recibe piezas, no la caja completa.
+export function describirPremio(premio) {
+  const nombre = premio?.nombre || 'Premio';
+  const cantidad = Math.max(1, Number(premio?.cantidad) || 1);
+  if (premio?.divisible !== true) return `${cantidad}x ${nombre}`;
+
+  const picks = Array.isArray(premio.picks) ? premio.picks : [];
+  const piezas = picks.length || cantidad;
+  const detalle = picks.length > 0 ? ` (${picks.length === 1 ? 'pick' : 'picks'} ${formatearPicks(picks)})` : '';
+  return `${piezas} ${piezas === 1 ? 'pieza' : 'piezas'} de ${nombre}${detalle}`;
+}
+
+export function etiquetaPuesto(puesto) {
+  const valor = String(puesto ?? '').trim().toLowerCase();
+  if (['todos', 'participacion', 'participante'].includes(valor)) return 'Todos';
+  if (valor === 'rifa') return 'Rifa';
+  if (valor === 'divisible') return 'Por piezas';
+  return /^\d+$/.test(valor) ? `${valor}°` : String(puesto ?? '');
+}
+
+const normalizar = (texto) => String(texto || '').trim().toLowerCase();
+
+export function esKitGratuito(producto) {
+  return ['kits de torneo', 'sobres de torneo'].includes(normalizar(producto?.categoria));
+}
+
+// Kits de Bandai: 1 sobre Winner para el primer lugar y 1 Tournament Pack para cada jugador.
+// No consumen el pozo. Si no alcanza el stock, el kit no se incluye y se avisa.
+export function kitsParaTorneo(catalogo, juego, participantes) {
+  const numJugadores = participantes?.length || 0;
+  const productos = [];
+  const avisos = [];
+  const buscar = (categoria) => (catalogo || []).find(
+    (producto) => normalizar(producto.categoria) === categoria && normalizar(producto.juego) === normalizar(juego)
+  );
+  const agregar = (producto, puesto, necesarios) => {
+    if (!producto || necesarios === 0) return;
+    if (Number(producto.stock) < necesarios) {
+      avisos.push(`${producto.nombre}: se necesitan ${necesarios} y hay ${Number(producto.stock) || 0}`);
+      return;
+    }
+    productos.push({
+      id: `kit-${producto.id}`,
+      catalogoId: producto.id,
+      nombre: producto.nombre,
+      categoria: producto.categoria,
+      imagen: producto.imagen,
+      cantidad: 1,
+      puesto,
+      valorCop: 0,
+    });
+  };
+  agregar(buscar('kits de torneo'), '1', (participantes || []).filter((p) => numeroPuesto(p.puesto) === 1).length);
+  agregar(buscar('sobres de torneo'), 'todos', numJugadores);
+  return { productos, avisos };
+}
+
+// Avisa si después de guardar el reparto cambiaron jugadores, puestos, victorias o costo.
+export function repartoDesactualizado(torneo, saldoCop) {
+  const participantes = torneo?.participantes || [];
+  const recaudo = participantes.length * (Number(torneo?.costoInscripcion) || 0);
+  const coins = participantes.reduce((total, p) => total + winsDe(p), 0) * 2000;
+  const pozo = Math.max(0, recaudo - coins);
+  const repartido = (torneo?.productosPremios || []).reduce(
+    (total, p) => total + (Number(p.valorCop) || 0) * (Number(p.cantidad) || 0),
+    0
+  );
+  if (Math.abs(pozo - repartido - (Number(saldoCop) || 0)) > 1) return true;
+  return participantes.some((p) => (p.productosPremios || []).some(
+    (premio) => /^\d+$/.test(String(premio.puesto)) && Number(premio.puesto) !== numeroPuesto(p.puesto)
+  ));
+}
+
 const PORCENTAJES_PREMIO = {
   top4: [45, 28, 18, 9],
   top5: [40, 25, 16, 12, 7],
-  top6: [38, 22, 15, 12, 5, 8],
+  top6: [38, 22, 15, 12, 8, 5],
 };
 
 function puestoMaximoPremiado(numJugadores) {
@@ -111,7 +184,10 @@ export function calcularReparticionPersonalizada({
   const montoCcCoinsCOP = totalWins * valorPorWinCcCoin;
   const poolRestanteCOP = Math.max(0, totalInscripcionCOP - montoCcCoinsCOP);
   const precioSobre = Math.max(0, Number(productoSobre?.valorCop) || 0);
-  const sobresRifa = numJugadores >= 5 && precioSobre > 0 && poolRestanteCOP >= precioSobre ? 1 : 0;
+  // Si se conoce el stock del sobre, nunca se reparten más de los que hay.
+  const stockSobre = productoSobre?.stock == null ? Infinity : Math.max(0, Math.floor(Number(productoSobre.stock) || 0));
+  const sobresRifa = numJugadores >= 5 && precioSobre > 0 && poolRestanteCOP >= precioSobre && stockSobre >= 1 ? 1 : 0;
+  let sobresDisponibles = stockSobre - sobresRifa;
   const presupuestoPremios = poolRestanteCOP - sobresRifa * precioSobre;
   const puestosPremiados = puestoMaximoPremiado(numJugadores);
   const pesos = porcentajesParaTorneo(numJugadores).slice(0, puestosPremiados);
@@ -126,6 +202,7 @@ export function calcularReparticionPersonalizada({
   for (const grupo of participantesPorPuesto.values()) {
     grupo.sort((a, b) => winsDe(b) - winsDe(a) || String(a.id).localeCompare(String(b.id)));
   }
+  const puestosSinJugador = pesos.map((_, indice) => indice + 1).filter((puesto) => !participantesPorPuesto.has(puesto));
   const pesosActivos = pesos
     .map((peso, indice) => ({ puesto: indice + 1, peso }))
     .filter(({ puesto }) => participantesPorPuesto.has(puesto));
@@ -174,6 +251,7 @@ export function calcularReparticionPersonalizada({
     return grupo.length > 0 ? grupo[indice % grupo.length] : null;
   };
   const descontarCostoProporcional = (costo) => {
+    if (costo <= 1e-7) return true;
     const totalDisponible = [...presupuestoDisponible.values()].reduce((total, disponible) => total + disponible, 0);
     if (totalDisponible + 1e-7 < costo) return false;
 
@@ -198,6 +276,16 @@ export function calcularReparticionPersonalizada({
       faltante -= parte;
     }
     return faltante <= 1e-7;
+  };
+  // El puesto que recibe el premio lo paga primero con su propio saldo y los demás
+  // completan lo que falte. Así un mismo puesto no se queda con todos los sobrantes.
+  const cobrarAPuesto = (puesto, costo) => {
+    const totalDisponible = [...presupuestoDisponible.values()].reduce((total, disponible) => total + disponible, 0);
+    if (totalDisponible + 1e-7 < costo) return false;
+    const propio = Math.min(presupuestoDisponible.get(puesto), costo);
+    presupuestoDisponible.set(puesto, presupuestoDisponible.get(puesto) - propio);
+    costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + propio);
+    return descontarCostoProporcional(costo - propio);
   };
 
   for (const seleccionado of productosSeleccionados) {
@@ -266,7 +354,7 @@ export function calcularReparticionPersonalizada({
         if (
           totalDisponible + 1e-7 >= precio
           && jugadorCandidato
-          && descontarCostoProporcional(precio)
+          && cobrarAPuesto(puestoConMayorSaldo, precio)
         ) {
           puesto = puestoConMayorSaldo;
           costoCompartido = true;
@@ -303,11 +391,12 @@ export function calcularReparticionPersonalizada({
   let costoSobresCOP = 0;
   if (productoSobre && precioSobre > 0) {
     for (const [puesto, presupuesto] of presupuestoDisponible) {
-      const cantidad = Math.floor((presupuesto + 1e-7) / precioSobre);
+      const cantidad = Math.min(sobresDisponibles, Math.floor((presupuesto + 1e-7) / precioSobre));
       if (cantidad <= 0) continue;
       const indiceInicial = cantidadPorPuesto.get(puesto);
       if (!jugadorParaPuesto(puesto, indiceInicial)) continue;
       sobresPorPuesto[puesto] = cantidad;
+      sobresDisponibles -= cantidad;
       for (let sobre = 0; sobre < cantidad; sobre += 1) {
         const indice = cantidadPorPuesto.get(puesto);
         const jugador = jugadorParaPuesto(puesto, indice);
@@ -332,11 +421,11 @@ export function calcularReparticionPersonalizada({
 
     const saldoPorPuestos = [...presupuestoDisponible.values()]
       .reduce((total, disponible) => total + disponible, 0);
-    const sobresAdicionales = Math.floor((saldoPorPuestos + 1e-7) / precioSobre);
+    const sobresAdicionales = Math.min(sobresDisponibles, Math.floor((saldoPorPuestos + 1e-7) / precioSobre));
     for (let indice = 0; indice < sobresAdicionales; indice += 1) {
       const puesto = [...presupuestoDisponible.entries()]
         .sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (!puesto || !descontarCostoProporcional(precioSobre)) break;
+      if (!puesto || !cobrarAPuesto(puesto, precioSobre)) break;
 
       const jugador = jugadorParaPuesto(puesto, cantidadPorPuesto.get(puesto));
       if (!jugador) break;
@@ -393,7 +482,9 @@ export function calcularReparticionPersonalizada({
     precioSobre,
     sobresRifa,
     sobresPorPuesto,
+    totalSobresTienda: Object.values(sobresPorPuesto).reduce((total, cantidad) => total + cantidad, 0) + sobresRifa,
     puestosPremiados,
+    puestosSinJugador,
     presupuestoPorPuesto: Object.fromEntries(presupuestoPorPuesto),
     costoPorPuesto: Object.fromEntries(costoPorPuesto),
     costoProductosCOP,

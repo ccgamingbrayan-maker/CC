@@ -12,9 +12,7 @@ import {
   Image as ImageIcon,
   Check,
   Loader2,
-  Camera,
 } from "lucide-react";
-import CardScanner from "./CardScanner.jsx";
 import { supabase } from "../lib/supabase.js";
 import {
   buscarPrintsOnePiece,
@@ -37,7 +35,6 @@ const JUEGOS_TABS = [
   { id: "onepiece", label: "One Piece TCG", icono: "🏴‍☠️" },
   { id: "pokemon", label: "Pokémon TCG", icono: "⚡" },
   { id: "magic", label: "Magic: The Gathering", icono: "🧙" },
-  { id: "scanner", label: "Escáner", icono: "📷" },
   { id: "manual", label: "Entrada Manual", icono: "✍️" },
 ];
 
@@ -86,7 +83,6 @@ export default function ColeccionFisica({ user }) {
   const [cargandoColeccion, setCargandoColeccion] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [mostrarModal, setMostrarModal] = useState(false);
-  const [mostrarEscaner, setMostrarEscaner] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [expansionFiltro, setExpansionFiltro] = useState("todas");
   const [expansionesColapsadas, setExpansionesColapsadas] = useState({});
@@ -488,16 +484,6 @@ export default function ColeccionFisica({ user }) {
         <div className="coleccion-header-actions">
           <button
             type="button"
-            className="auth-boton btn-escanear-ia-header"
-            onClick={() => setMostrarEscaner(true)}
-            title="Escanear carta física de One Piece con la cámara de tu celular"
-          >
-            <Camera size={16} />
-            <span>Agregar con Escáner</span>
-          </button>
-
-          <button
-            type="button"
             className="auth-boton coleccion-btn-agregar"
             onClick={() => {
               setMostrarModal(true);
@@ -576,14 +562,6 @@ export default function ColeccionFisica({ user }) {
             Busca cualquier carta en la API oficial de One Piece, Pokémon o Magic para agregarla con su foto oficial, rareza y expansión en un solo clic.
           </p>
           <div className="coleccion-empty-actions">
-            <button
-              type="button"
-              className="auth-boton btn-escanear-ia-header"
-              onClick={() => setMostrarEscaner(true)}
-            >
-              <Camera size={16} />
-              <span>Agregar con Escáner</span>
-            </button>
             <button
               type="button"
               className="auth-boton"
@@ -763,11 +741,6 @@ export default function ColeccionFisica({ user }) {
                   type="button"
                   className={`modal-juego-tab ${juegoActivo === tab.id ? "active" : ""}`}
                   onClick={() => {
-                    if (tab.id === "scanner") {
-                      setMostrarModal(false);
-                      setMostrarEscaner(true);
-                      return;
-                    }
                     setJuegoActivo(tab.id);
                     setResultadosApi([]);
                     setCartaSeleccionada(null);
@@ -807,20 +780,6 @@ export default function ColeccionFisica({ user }) {
                     {buscandoApi ? <Loader2 size={16} className="spinner-icon" /> : <Search size={16} />}
                     Buscar en API
                   </button>
-                  {juegoActivo === "onepiece" && (
-                    <button
-                      type="button"
-                      className="btn-abrir-escaner-modal"
-                      onClick={() => {
-                        setMostrarModal(false);
-                        setMostrarEscaner(true);
-                      }}
-                      title="Escanear carta física con la cámara e IA"
-                    >
-                      <Camera size={16} />
-                      <span>Escanear con IA</span>
-                    </button>
-                  )}
                 </form>
 
                 {/* SELECTOR DE RAREZA EN BÚSQUEDA (ONE PIECE): MENOR RAREZA (NORMAL / BASE) POR DEFAULT VS AA */}
@@ -1177,28 +1136,6 @@ export default function ColeccionFisica({ user }) {
             )}
           </div>
         </div>
-      )}
-
-      {/* BOTÓN FLOTANTE PERMANENTE PARA CELULAR: AGREGAR CON ESCÁNER */}
-      <button
-        type="button"
-        className="btn-flotante-escanear-movil"
-        onClick={() => setMostrarEscaner(true)}
-        aria-label="Agregar con escáner"
-        title="Escanear carta física con la cámara"
-      >
-        <Camera size={20} />
-        <span>Agregar con Escáner</span>
-      </button>
-
-      {/* MODAL DE ESCÁNER DE ONE PIECE CON IA GEMINI */}
-      {mostrarEscaner && (
-        <CardScanner
-          onAgregarColeccion={async (nuevaCarta) => {
-            await guardarCartaEnBaseDatos(nuevaCarta);
-          }}
-          onClose={() => setMostrarEscaner(false)}
-        />
       )}
     </div>
   );
