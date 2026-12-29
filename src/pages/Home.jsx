@@ -2,7 +2,6 @@ import GameCard from "../components/GameCard.jsx";
 import BannerJuego from "../components/BannerJuego.jsx";
 import SeccionDestacada from "../components/SeccionDestacada.jsx";
 import CartasRecomendadas from "../components/CartasRecomendadas.jsx";
-import Footer from "../components/Footer.jsx";
 import { useState, useEffect } from "react";
 import { listarJuegos } from "../lib/catalogos.js";
 
@@ -57,8 +56,6 @@ export default function Home() {
       <CartasRecomendadas />
 
       <SeccionDestacada />
-
-      <Footer />
     </>
   );
 }

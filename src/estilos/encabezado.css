@@ -1,0 +1,721 @@
+/*
+  Encabezado: barra con logo, buscador y cuenta (queda fija al bajar) y barra negra con los juegos.
+  "contents" deja que la barra de arriba siga fija a lo largo de toda la página.
+*/
+.cab {
+  display: contents;
+}
+
+.cab-ancho {
+  display: flex;
+  align-items: center;
+  max-width: var(--ancho-max);
+  margin: 0 auto;
+  padding: 0 var(--esp-5);
+}
+
+.cab-sup {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--fondo-panel);
+  color: var(--texto);
+}
+
+.cab-sup .cab-ancho {
+  gap: 28px;
+  height: 75px;
+}
+
+.cab-logo {
+  font-size: var(--txt-4);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.cab-logo span {
+  font-stretch: 80%;
+  font-weight: 500;
+}
+
+.cab-sede {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--texto-suave);
+  font-size: var(--txt-1);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.cab-sede strong {
+  display: block;
+  color: var(--texto);
+  font-weight: 600;
+}
+
+/* Botones de la derecha */
+.cab-acciones {
+  display: flex;
+  align-items: center;
+}
+
+.cab-icono {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  min-width: var(--alto-control);
+  height: var(--alto-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio);
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--txt-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cab-icono:hover,
+.cab-icono[aria-expanded="true"] {
+  background: var(--tono);
+}
+
+.cab-cuenta .cab-icono {
+  padding: 0 11px;
+}
+
+.cab-cuenta .cab-icono span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cab-icono b {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: var(--radio-pildora);
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+}
+
+.cab .cab-abrir {
+  display: none;
+}
+
+/* Paneles que bajan desde el encabezado */
+.cab-desplegable {
+  position: relative;
+}
+
+.cab-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1;
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-3);
+  color: var(--texto);
+}
+
+.cab-cuenta .cab-panel {
+  width: 260px;
+}
+
+.cab-carrito .cab-panel {
+  width: 380px;
+}
+
+.cab-quien {
+  padding: var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+  font-size: var(--txt-2);
+  overflow-wrap: anywhere;
+}
+
+.cab-quien strong,
+.cab-quien span {
+  display: block;
+}
+
+.cab-quien span {
+  color: var(--texto-suave);
+  font-size: var(--txt-1);
+}
+
+.cab-lista {
+  padding: var(--esp-2);
+}
+
+.cab-lista > * {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  min-height: var(--alto-control);
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-1);
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--txt-2);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cab-lista > *:hover {
+  background: var(--tono);
+}
+
+.cab-lista svg {
+  color: var(--texto-suave);
+}
+
+.cab-vacio {
+  padding: var(--esp-5) var(--esp-4);
+  color: var(--texto-suave);
+  font-size: var(--txt-2);
+  text-align: center;
+}
+
+.cab-sin-img {
+  display: block;
+  background: var(--img-fondo);
+}
+
+/* Carrito rápido */
+.cab-productos {
+  padding: 0 var(--esp-4);
+  list-style: none;
+}
+
+.cab-productos li {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: var(--esp-3);
+  padding: var(--esp-3) 0;
+  border-bottom: 1px solid var(--borde);
+  font-size: var(--txt-2);
+}
+
+.cab-productos :is(img, .cab-sin-img) {
+  width: 48px;
+  aspect-ratio: 0.716;
+  border-radius: var(--radio-carta);
+  object-fit: cover;
+}
+
+.cab-productos strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.cab-nombre {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cab-nombre:hover {
+  text-decoration: underline;
+}
+
+.cab-cantidad {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cab-cantidad span {
+  min-width: 22px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cab-cantidad button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-1);
+  background: transparent;
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.cab-cantidad button:hover:not(:disabled) {
+  background: var(--tono);
+}
+
+.cab-cantidad button:disabled {
+  border-color: var(--borde);
+  color: var(--texto-suave);
+  cursor: not-allowed;
+}
+
+.cab-cantidad button:last-child {
+  margin-left: 6px;
+  border-color: transparent;
+}
+
+.cab-cantidad button:last-child:hover {
+  background: var(--mal-fondo);
+  color: var(--mal);
+}
+
+.cab-mas {
+  padding: var(--esp-3) var(--esp-4) 0;
+  color: var(--texto-suave);
+  font-size: var(--txt-1);
+}
+
+.cab-pie {
+  position: sticky;
+  bottom: 0;
+  padding: var(--esp-4);
+  background: var(--fondo-panel);
+}
+
+.cab-pie p {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--esp-3);
+}
+
+/* Buscador */
+.cab-buscador {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: var(--alto-control);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+}
+
+.cab-buscador:focus-within {
+  border-color: var(--foco);
+  box-shadow: 0 0 0 2px var(--foco);
+}
+
+.cab-donde {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--borde);
+}
+
+.cab-donde select {
+  max-width: 170px;
+  height: 100%;
+  padding: 0 36px 0 14px;
+  border: 0;
+  border-radius: var(--radio) 0 0 var(--radio);
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--txt-2);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  appearance: none;
+  field-sizing: content;
+}
+
+.cab-donde select:hover {
+  background: var(--tono);
+}
+
+.cab-donde option {
+  background: var(--fondo-panel);
+  color: var(--texto);
+}
+
+.cab-donde svg {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+
+.cab-buscador input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font-size: 16px;
+}
+
+.cab-buscador input:focus-visible {
+  outline: 0;
+}
+
+.cab-buscador > button {
+  display: grid;
+  flex: none;
+  width: 52px;
+  place-items: center;
+  border: 0;
+  border-radius: 0 7px 7px 0;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  cursor: pointer;
+}
+
+.cab-buscador > button:hover {
+  background: var(--acento-hover);
+}
+
+.cab-resultados {
+  left: 0;
+  max-height: min(560px, calc(100dvh - 100px));
+  padding: var(--esp-2);
+}
+
+.cab-resultados > a {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-2);
+  border-radius: var(--radio-1);
+  font-size: var(--txt-2);
+}
+
+.cab-resultados > a:hover {
+  background: var(--tono);
+}
+
+.cab-resultados :is(img, .cab-sin-img) {
+  width: 40px;
+  aspect-ratio: 0.716;
+  border-radius: var(--radio-carta);
+  object-fit: contain;
+}
+
+.cab-resultados strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.cab-ver-todos {
+  width: 100%;
+  min-height: var(--alto-control);
+  margin-top: var(--esp-1);
+  border: 0;
+  border-radius: var(--radio-1);
+  background: transparent;
+  color: var(--enlace);
+  font-size: var(--txt-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cab-ver-todos:hover {
+  background: var(--tono);
+}
+
+/* Barra negra con los juegos */
+.cab-nav {
+  position: relative;
+  z-index: 90;
+  background: var(--barra);
+  color: var(--sobre-barra);
+}
+
+.cab-nav ul {
+  flex-wrap: wrap;
+  gap: 0 34px;
+  list-style: none;
+}
+
+.cab-nav li {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 52px;
+}
+
+.cab-nav li > a {
+  display: flex;
+  align-items: center;
+  border-block: 3px solid transparent;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cab-nav li > a:hover,
+.cab-nav li > a[aria-current] {
+  border-bottom-color: var(--acento);
+}
+
+.cab-nav li > button {
+  display: grid;
+  width: 30px;
+  margin-right: -10px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--acento);
+  cursor: pointer;
+}
+
+.cab-nav li > button svg {
+  transition: transform 0.15s;
+}
+
+.cab-nav li > button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.cab-nav li > :is(a, button):focus-visible {
+  outline-color: var(--acento);
+  outline-offset: -4px;
+}
+
+.cab-admin {
+  margin-left: auto;
+}
+
+.cab-sets {
+  position: absolute;
+  top: 100%;
+  left: -16px;
+  width: max-content;
+  min-width: 260px;
+  max-width: min(640px, 90vw);
+  max-height: calc(100dvh - 160px);
+  padding: var(--esp-2);
+  overflow-y: auto;
+  border: 1px solid var(--borde);
+  border-top: 0;
+  border-radius: 0 0 var(--radio) var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-3);
+  color: var(--texto);
+}
+
+.cab-sets a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px var(--esp-3);
+  border-radius: var(--radio-1);
+  font-size: var(--txt-2);
+  line-height: 1.3;
+}
+
+.cab-sets a:hover {
+  background: var(--tono);
+}
+
+.cab-sets .cab-sets-todas {
+  margin-bottom: var(--esp-1);
+  font-weight: 700;
+}
+
+.cab-sets-doble > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* Menú de celular */
+.cab-cajon {
+  width: min(340px, 88vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  background: var(--fondo-panel);
+  color: var(--texto);
+  animation: cajon-entra 0.2s ease-out;
+}
+
+.cab-cajon::backdrop {
+  background: var(--velo);
+}
+
+@keyframes cajon-entra {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+.cab-cajon-cabeza {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+  background: var(--fondo-panel);
+  font-size: var(--txt-4);
+}
+
+.cab-cajon nav > a,
+.cab-cajon summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0 var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+  font-size: var(--txt-3);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.cab-cajon summary::-webkit-details-marker {
+  display: none;
+}
+
+.cab-cajon summary svg {
+  color: var(--texto-suave);
+  transition: transform 0.15s;
+}
+
+.cab-cajon details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.cab-cajon details {
+  border-bottom: 1px solid var(--borde);
+}
+
+.cab-cajon details > summary {
+  border-bottom: 0;
+}
+
+.cab-cajon details[open] {
+  padding-bottom: var(--esp-2);
+}
+
+.cab-cajon details > a {
+  display: flex;
+  align-items: center;
+  min-height: var(--alto-control);
+  padding: 6px var(--esp-4) 6px var(--esp-5);
+  font-size: var(--txt-2);
+  line-height: 1.3;
+}
+
+.cab-cajon a:hover,
+.cab-cajon summary:hover {
+  background: var(--tono);
+}
+
+.cab-cajon :focus-visible {
+  outline-offset: -3px;
+}
+
+.cab-cajon .cab-sede {
+  padding: var(--esp-5) var(--esp-4);
+}
+
+/* Con menos ancho se guarda primero la dirección y luego los menús pasan al cajón */
+@media (max-width: 1100px) {
+  .cab-sup .cab-sede {
+    display: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .cab-ancho {
+    padding: 0 var(--esp-4);
+  }
+
+  .cab-sup .cab-ancho {
+    position: relative;
+    flex-wrap: wrap;
+    gap: var(--esp-1);
+    height: auto;
+    padding-top: 6px;
+    padding-bottom: 14px;
+  }
+
+  .cab .cab-abrir {
+    display: inline-flex;
+    margin-left: -10px;
+  }
+
+  .cab-logo {
+    flex: 1;
+    font-size: 18px;
+  }
+
+  .cab-acciones {
+    margin-right: -10px;
+  }
+
+  .cab-cuenta .cab-icono span,
+  .cab-donde {
+    display: none;
+  }
+
+  .cab-buscador {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .cab-desplegable {
+    position: static;
+  }
+
+  .cab-desplegable .cab-panel {
+    top: 56px;
+    right: var(--esp-4);
+    max-width: calc(100vw - 32px);
+  }
+
+  .cab-nav ul {
+    flex-wrap: nowrap;
+    gap: 26px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .cab-nav li {
+    flex: none;
+    height: 48px;
+  }
+
+  .cab-nav li > button,
+  .cab-sets {
+    display: none;
+  }
+
+  .cab-admin {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 350px) {
+  .cab-logo span {
+    display: none;
+  }
+}

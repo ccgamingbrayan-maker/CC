@@ -29,6 +29,22 @@ export async function listarExpansiones(juegoId) {
   return data ?? [];
 }
 
+// Sets que tienen cartas, agrupados por juego: { 1: ["Romance Dawn", …] }
+export async function listarSetsPorJuego() {
+  const { data, error } = await supabase
+    .from("cartas")
+    .select("juego_id,expansion")
+    .not("expansion", "is", null);
+  if (error) return {};
+  const porJuego = {};
+  for (const { juego_id, expansion } of data ?? []) {
+    if (expansion) (porJuego[juego_id] ??= new Set()).add(expansion);
+  }
+  return Object.fromEntries(
+    Object.entries(porJuego).map(([id, sets]) => [id, [...sets].sort((a, b) => a.localeCompare(b))])
+  );
+}
+
 export async function crearExpansion(juegoId, nombre) {
   const { data, error } = await supabase
     .from("expansiones")

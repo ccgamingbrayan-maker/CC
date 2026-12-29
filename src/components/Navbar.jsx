@@ -1,276 +1,292 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutGrid,
-  Package,
+  ChevronDown,
+  Layers,
+  LogIn,
+  LogOut,
+  MapPin,
+  Menu,
   Minus,
   Moon,
   Plus,
   ShoppingCart,
   Sun,
   Trash2,
-  User,
-  LogOut,
-  LogIn,
-  UserPlus,
-  ShieldCheck,
-  ChevronDown,
   Trophy,
-  Layers,
+  User,
+  UserPlus,
 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext.jsx";
 import { useCart } from "../lib/CartContext.jsx";
+import { listarJuegos, listarSetsPorJuego } from "../lib/catalogos.js";
 import { alternarTema, useTema } from "../lib/tema.js";
+import { SEDE } from "../lib/tienda.js";
 import BuscadorNav from "./BuscadorNav.jsx";
+import MenuCelular from "./MenuCelular.jsx";
+import "../estilos/encabezado.css";
 
-export default function Navbar() {
-  const { user, esAdmin, logout } = useAuth();
-  const { items, total, subtotal, cambiarCantidad, quitar } = useCart();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [menuAbierto, setMenuAbierto] = useState(false);
-  const menuRef = useRef(null);
-  const [carritoAbierto, setCarritoAbierto] = useState(false);
-  const carritoRef = useRef(null);
-  const tema = useTema();
+// Botón con un panel debajo. Se cierra al hacer clic fuera o con Escape.
+function Desplegable({ className, etiqueta, boton, children }) {
+  const [abierto, setAbierto] = useState(false);
+  const cajaRef = useRef(null);
+  const botonRef = useRef(null);
+  const cerrar = () => setAbierto(false);
 
   useEffect(() => {
-    function cerrarAlClickFuera(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuAbierto(false);
-      }
-      if (carritoRef.current && !carritoRef.current.contains(e.target)) {
-        setCarritoAbierto(false);
-      }
+    if (!abierto) return;
+    function clicFuera(e) {
+      if (!cajaRef.current?.contains(e.target)) setAbierto(false);
     }
-    document.addEventListener("mousedown", cerrarAlClickFuera);
-    return () => document.removeEventListener("mousedown", cerrarAlClickFuera);
-  }, []);
+    function tecla(e) {
+      if (e.key !== "Escape") return;
+      setAbierto(false);
+      botonRef.current?.focus();
+    }
+    document.addEventListener("mousedown", clicFuera);
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.removeEventListener("mousedown", clicFuera);
+      document.removeEventListener("keydown", tecla);
+    };
+  }, [abierto]);
+
+  return (
+    <div className={`cab-desplegable ${className}`} ref={cajaRef}>
+      <button
+        type="button"
+        ref={botonRef}
+        className="cab-icono"
+        aria-label={etiqueta}
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+      >
+        {boton}
+      </button>
+      {abierto && <div className="cab-panel">{children(cerrar)}</div>}
+    </div>
+  );
+}
+
+function MenuCuenta({ cerrar }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   async function salir() {
     await logout();
-    setMenuAbierto(false);
+    cerrar();
     navigate("/", { replace: true });
   }
 
+  if (!user) {
+    return (
+      <div className="cab-lista">
+        <Link to="/login" onClick={cerrar}><LogIn size={18} />Iniciar sesión</Link>
+        <Link to="/login" state={{ modo: "registro" }} onClick={cerrar}><UserPlus size={18} />Crear cuenta</Link>
+      </div>
+    );
+  }
+
   return (
-    <nav className="navbar">
-      <div className="navbar-inner">
-        {/* Logo de marca */}
-        <Link to="/" className="logo">
-          <span className="logo-brand">CapsuleCorp</span>
-          <span className="logo-tag">Gaming</span>
-        </Link>
+    <>
+      <div className="cab-quien">
+        {user.user_metadata?.nombre && <strong>{user.user_metadata.nombre}</strong>}
+        <span>{user.email}</span>
+      </div>
+      <div className="cab-lista">
+        <Link to="/perfil" onClick={cerrar}><User size={18} />Mi perfil</Link>
+        <Link to="/perfil?tab=coleccion" onClick={cerrar}><Layers size={18} />Mi colección</Link>
+        <Link to="/perfil?tab=torneos" onClick={cerrar}><Trophy size={18} />Mis torneos</Link>
+        <button type="button" onClick={salir}><LogOut size={18} />Cerrar sesión</button>
+      </div>
+    </>
+  );
+}
 
-        {/* Botones de navegación principal (Catálogo, Accesorios, Pre-Ventas) */}
-        <div className="navbar-nav-group">
-          <Link
-            to="/"
-            className={`nav-pill ${location.pathname === "/" || location.pathname.startsWith("/carta") ? "active" : ""}`}
-            title="Ver catálogo completo de cartas"
-          >
-            <LayoutGrid size={15} />
-            <span>Catálogo</span>
-          </Link>
-          <Link
-            to="/accesorios"
-            className={`nav-pill ${location.pathname.startsWith("/accesorios") ? "active" : ""}`}
-            title="Ver fundas, playmats, cajas y dados"
-          >
-            <Package size={15} />
-            <span>Accesorios</span>
-          </Link>
-          <Link
-            to="/catalogo/5"
-            className={`nav-pill nav-pill-preventa ${location.pathname === "/catalogo/5" ? "active" : ""}`}
-            title="Productos en preventa oficial"
-          >
-            <span className="dot-preventa-pulse" />
-            <span>Pre-Ventas</span>
-          </Link>
-          {esAdmin && (
-            <Link
-              to="/admin/pedidos"
-              className={`nav-pill ${location.pathname.startsWith("/admin") ? "active" : ""}`}
-            >
-              <ShieldCheck size={15} />
-              <span>Administrar</span>
+function MiniCarrito({ cerrar }) {
+  const { items, subtotal, cambiarCantidad, quitar } = useCart();
+
+  if (items.length === 0) return <p className="cab-vacio">Tu carrito está vacío.</p>;
+
+  return (
+    <>
+      <ul className="cab-productos">
+        {items.slice(0, 5).map((i) => (
+          <li key={`${i.tipo}-${i.item_id}`}>
+            <Link to={`/${i.tipo}/${i.item_id}`} onClick={cerrar} tabIndex={-1} aria-hidden="true">
+              {i.imagen ? <img src={i.imagen} alt="" /> : <span className="cab-sin-img" />}
             </Link>
-          )}
-        </div>
+            <div>
+              <Link to={`/${i.tipo}/${i.item_id}`} className="cab-nombre" onClick={cerrar}>{i.nombre}</Link>
+              <div className="cab-cantidad">
+                <button type="button" onClick={() => cambiarCantidad(i.tipo, i.item_id, -1)} aria-label="Quitar uno">
+                  <Minus size={14} />
+                </button>
+                <span>{i.cantidad}</span>
+                <button
+                  type="button"
+                  onClick={() => cambiarCantidad(i.tipo, i.item_id, 1)}
+                  disabled={i.stock != null && i.cantidad >= i.stock}
+                  aria-label="Agregar uno"
+                >
+                  <Plus size={14} />
+                </button>
+                <button type="button" onClick={() => quitar(i.tipo, i.item_id)} aria-label={`Quitar ${i.nombre}`}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+            <strong>${(i.precio * i.cantidad).toLocaleString("es-CO")}</strong>
+          </li>
+        ))}
+      </ul>
+      {items.length > 5 && <p className="cab-mas">y {items.length - 5} producto(s) más</p>}
+      <div className="cab-pie">
+        <p>Subtotal <strong>${subtotal.toLocaleString("es-CO")} COP</strong></p>
+        <Link to="/carrito" className="ui-boton ui-boton-principal ui-boton-ancho" onClick={cerrar}>
+          Ver carrito completo
+        </Link>
+      </div>
+    </>
+  );
+}
 
-        {/* Barra de búsqueda global proporcional */}
-        <div className="navbar-busqueda">
-          <BuscadorNav />
-        </div>
+// Un juego de la barra negra. Con mouse se abre al pasar; con teclado o toque, con la flecha.
+function JuegoNav({ juego, sets, actual }) {
+  const [abierto, setAbierto] = useState(false);
+  const flechaRef = useRef(null);
+  const ruta = `/catalogo/${juego.id}`;
+  const cerrar = () => setAbierto(false);
 
-        {/* Sección de herramientas: Tema, Cuenta de Usuario, Carrito */}
-        <div className="navbar-iconos">
+  return (
+    <li
+      onPointerEnter={(e) => e.pointerType === "mouse" && setAbierto(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && cerrar()}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && cerrar()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !abierto) return;
+        cerrar();
+        flechaRef.current?.focus();
+      }}
+    >
+      <Link to={ruta} aria-current={actual ? "page" : undefined} onClick={cerrar}>{juego.nombre}</Link>
+      {sets.length > 0 && (
+        <button
+          type="button"
+          ref={flechaRef}
+          aria-label={`Sets de ${juego.nombre}`}
+          aria-expanded={abierto}
+          onClick={(e) => setAbierto((v) => (e.detail > 0 && e.nativeEvent.pointerType === "mouse" ? true : !v))}
+        >
+          <ChevronDown size={16} />
+        </button>
+      )}
+      {abierto && sets.length > 0 && (
+        <div className={`cab-sets ${sets.length > 8 ? "cab-sets-doble" : ""}`}>
+          <Link to={ruta} className="cab-sets-todas" onClick={cerrar}>Todas las cartas de {juego.nombre}</Link>
+          <div>
+            {sets.map((s) => (
+              <Link key={s} to={`${ruta}?set=${encodeURIComponent(s)}`} onClick={cerrar}>{s}</Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export default function Navbar() {
+  const { user, esAdmin } = useAuth();
+  const { total } = useCart();
+  const { pathname } = useLocation();
+  const tema = useTema();
+  const [juegos, setJuegos] = useState([]);
+  const [sets, setSets] = useState({});
+  const [menuCelular, setMenuCelular] = useState(false);
+
+  useEffect(() => {
+    listarJuegos().then(setJuegos);
+    listarSetsPorJuego().then(setSets);
+  }, []);
+
+  const nombre = user ? user.user_metadata?.nombre || user.email?.split("@")[0] : "Entrar";
+  const enAccesorios = pathname.startsWith("/accesorio");
+  const cambiarA = tema === "claro" ? "oscuro" : "claro";
+
+  return (
+    <header className="cab">
+      <div className="cab-sup">
+        <div className="cab-ancho">
           <button
             type="button"
-            className="icono-btn tema-btn"
-            onClick={alternarTema}
-            aria-label={tema === "claro" ? "Cambiar a tema oscuro" : "Cambiar a tema claro"}
-            title={tema === "claro" ? "Tema oscuro" : "Tema claro"}
+            className="cab-icono cab-abrir"
+            aria-label="Abrir menú"
+            aria-haspopup="dialog"
+            onClick={() => setMenuCelular(true)}
           >
-            {tema === "claro" ? <Moon size={18} /> : <Sun size={18} />}
+            <Menu size={24} />
           </button>
 
-          <div className="usuario" ref={menuRef}>
+          <Link to="/" className="cab-logo">CapsuleCorp <span>Gaming</span></Link>
+
+          <p className="cab-sede">
+            <MapPin size={20} aria-hidden="true" />
+            <span>Recoge en tienda<strong>{SEDE}</strong></span>
+          </p>
+
+          <BuscadorNav juegos={juegos} />
+
+          <div className="cab-acciones">
             <button
               type="button"
-              className={`usuario-pill-btn ${menuAbierto ? "active" : ""}`}
-              aria-label="Cuenta de usuario"
-              onClick={() => setMenuAbierto((v) => !v)}
+              className="cab-icono cab-tema"
+              onClick={alternarTema}
+              aria-label={`Cambiar a tema ${cambiarA}`}
+              title={`Tema ${cambiarA}`}
             >
-              <div className="usuario-avatar-circulo">
-                <User size={15} />
-              </div>
-              <span className="usuario-pill-nombre">
-                {user ? (user.user_metadata?.nombre || user.email?.split("@")[0]) : "Mi Cuenta"}
-              </span>
-              <ChevronDown size={14} className={`usuario-chevron ${menuAbierto ? "rotate" : ""}`} />
+              {tema === "claro" ? <Moon size={22} /> : <Sun size={22} />}
             </button>
 
-            {menuAbierto && (
-              <div className="usuario-menu">
-                {user ? (
-                  <>
-                    <div className="usuario-menu-header">
-                      {user.user_metadata?.nombre && (
-                        <p className="usuario-nombre">{user.user_metadata.nombre}</p>
-                      )}
-                      <p className="usuario-email">{user.email}</p>
-                    </div>
-                    <div className="usuario-menu-links">
-                      <Link to="/perfil" onClick={() => setMenuAbierto(false)}>
-                        <User size={15} />
-                        <span>Mi perfil</span>
-                      </Link>
-                      <Link to="/perfil?tab=coleccion" onClick={() => setMenuAbierto(false)}>
-                        <Layers size={15} />
-                        <span>Mi colección</span>
-                      </Link>
-                      <Link to="/perfil?tab=torneos" onClick={() => setMenuAbierto(false)}>
-                        <Trophy size={15} />
-                        <span>Mis torneos</span>
-                      </Link>
-                    </div>
-                    <div className="usuario-menu-footer">
-                      <button type="button" className="usuario-btn-logout" onClick={salir}>
-                        <LogOut size={15} />
-                        <span>Cerrar sesión</span>
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="usuario-menu-links">
-                    <Link to="/login" onClick={() => setMenuAbierto(false)}>
-                      <LogIn size={15} />
-                      <span>Iniciar sesión</span>
-                    </Link>
-                    <Link to="/login" state={{ modo: "registro" }} onClick={() => setMenuAbierto(false)}>
-                      <UserPlus size={15} />
-                      <span>Crear cuenta</span>
-                    </Link>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="carrito-nav" ref={carritoRef}>
-            <button
-              type="button"
-              className="icono-btn carrito"
-              aria-label="Carrito de compras"
-              onClick={() => setCarritoAbierto((v) => !v)}
+            <Desplegable
+              className="cab-cuenta"
+              etiqueta={user ? `Cuenta de ${nombre}` : "Entrar o crear cuenta"}
+              boton={<><span>{nombre}</span><User size={22} /></>}
             >
-              <ShoppingCart size={20} />
-              {total > 0 && <span className="carrito-badge">{total}</span>}
-            </button>
+              {(cerrar) => <MenuCuenta cerrar={cerrar} />}
+            </Desplegable>
 
-            {carritoAbierto && (
-              <div className="mini-carrito">
-                {items.length === 0 ? (
-                  <p className="mini-vacio">Tu carrito está vacío.</p>
-                ) : (
-                  <>
-                    <div className="mini-lista">
-                      {items.slice(0, 5).map((i) => (
-                        <div className="mini-item" key={`${i.tipo}-${i.item_id}`}>
-                          <Link
-                            to={`/${i.tipo}/${i.item_id}`}
-                            className="mini-item-img"
-                            onClick={() => setCarritoAbierto(false)}
-                          >
-                            {i.imagen ? (
-                              <img src={i.imagen} alt={i.nombre} />
-                            ) : (
-                              <span className="mini-sin-img" />
-                            )}
-                          </Link>
-                          <div className="mini-detalle">
-                            <Link
-                              to={`/${i.tipo}/${i.item_id}`}
-                              className="mini-nombre"
-                              onClick={() => setCarritoAbierto(false)}
-                            >
-                              {i.nombre}
-                            </Link>
-                            <div className="mini-controles">
-                              <button
-                                type="button"
-                                onClick={() => cambiarCantidad(i.tipo, i.item_id, -1)}
-                                aria-label="Quitar uno"
-                              >
-                                <Minus size={12} />
-                              </button>
-                              <span>{i.cantidad}</span>
-                              <button
-                                type="button"
-                                onClick={() => cambiarCantidad(i.tipo, i.item_id, 1)}
-                                disabled={i.stock != null && i.cantidad >= i.stock}
-                                aria-label="Agregar uno"
-                              >
-                                <Plus size={12} />
-                              </button>
-                              <button
-                                type="button"
-                                className="mini-quitar"
-                                onClick={() => quitar(i.tipo, i.item_id)}
-                                aria-label={`Quitar ${i.nombre}`}
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
-                          </div>
-                          <span className="mini-precio">
-                            ${(i.precio * i.cantidad).toLocaleString("es-CO")}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    {items.length > 5 && (
-                      <p className="mini-mas">y {items.length - 5} producto(s) más…</p>
-                    )}
-                    <p className="mini-subtotal">
-                      Subtotal <strong>${subtotal.toLocaleString("es-CO")} COP</strong>
-                    </p>
-                    <Link
-                      to="/carrito"
-                      className="mini-ver"
-                      onClick={() => setCarritoAbierto(false)}
-                    >
-                      Ver carrito completo
-                    </Link>
-                  </>
-                )}
-              </div>
-            )}
+            <Desplegable
+              className="cab-carrito"
+              etiqueta={`Carrito de compras, ${total} ${total === 1 ? "producto" : "productos"}`}
+              boton={<><ShoppingCart size={22} />{total > 0 && <b>{total}</b>}</>}
+            >
+              {(cerrar) => <MiniCarrito cerrar={cerrar} />}
+            </Desplegable>
           </div>
         </div>
       </div>
-    </nav>
+
+      <nav className="cab-nav" aria-label="Tienda">
+        <ul className="cab-ancho">
+          {juegos.map((j) => (
+            <JuegoNav key={j.id} juego={j} sets={sets[j.id] ?? []} actual={pathname === `/catalogo/${j.id}`} />
+          ))}
+          <li>
+            <Link to="/accesorios" aria-current={enAccesorios ? "page" : undefined}>Accesorios</Link>
+          </li>
+          {esAdmin && (
+            <li className="cab-admin">
+              <Link to="/admin/pedidos" aria-current={pathname.startsWith("/admin") ? "page" : undefined}>
+                Administrar
+              </Link>
+            </li>
+          )}
+        </ul>
+      </nav>
+
+      {menuCelular && (
+        <MenuCelular juegos={juegos} sets={sets} esAdmin={esAdmin} onCerrar={() => setMenuCelular(false)} />
+      )}
+    </header>
   );
 }

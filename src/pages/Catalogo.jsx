@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useLocation, Link } from "react-router-dom";
 import { listarJuegos, listarExpansiones } from "../lib/catalogos.js";
 import { supabase } from "../lib/supabase.js";
 import Cargando from "../components/Cargando.jsx";
 
 export default function Catalogo({ onAgregar }) {
+  const { search, key } = useLocation();
   const { juegoId } = useParams();               // lee el numero de la URL (viene como texto)
   const [juegos, setJuegos] = useState([]);
   const juego = juegos.find((j) => j.id === Number(juegoId));
@@ -44,6 +45,11 @@ export default function Catalogo({ onAgregar }) {
     setPrecioMax(0);
     listarExpansiones(juegoId).then(setExpansiones);
   }, [juegoId]);                            // se vuelve a ejecutar si cambias de juego
+
+  // Los menús del encabezado abren el catálogo con el set ya elegido (?set=…).
+  useEffect(() => {
+    setExpansionSel(new URLSearchParams(search).get("set") ?? "");
+  }, [juegoId, search, key]);
 
   // Opciones de expansión: las registradas en la tabla + las que traigan las cartas.
   const opcionesExpansion = useMemo(() => {

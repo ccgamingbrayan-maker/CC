@@ -1,7 +1,8 @@
 import Navbar from './components/Navbar.jsx';
 import Home from './pages/Home.jsx';
 import Catalogo from './pages/Catalogo.jsx';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import AgregarCarta from './pages/AgregarCarta.jsx';
 import Accesorios from './pages/Accesorios.jsx';
 import DetalleAccesorio from './pages/DetalleAccesorio.jsx';
@@ -17,6 +18,7 @@ import Clientes from './pages/Clientes.jsx';
 import PedidosAdmin from './pages/PedidosAdmin.jsx';
 import Cobros from './pages/Cobros.jsx';
 import RutaAdmin from './components/RutaAdmin.jsx';
+import Footer from './components/Footer.jsx';
 import Cargando from './components/Cargando.jsx';
 import NotFound from './pages/NotFound.jsx';
 import { useCart } from './lib/CartContext.jsx';
@@ -33,67 +35,78 @@ function RutaTorneosGuard() {
 
 export default function App() {
   const { agregar } = useCart();
+  const { pathname } = useLocation();
+  const tipo = useNavigationType();
+
+  // Al abrir otra página se empieza desde arriba; con "atrás" el navegador vuelve a donde ibas.
+  useEffect(() => {
+    if (tipo !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, tipo]);
 
   return (
     <>
       <Navbar />
 
-      <Routes>
-        <Route path='/' element={<Home />} />
-        <Route path='/catalogo/:juegoId' element={<Catalogo onAgregar={agregar} />} />
-        <Route path='/accesorios' element={<Accesorios onAgregar={agregar} />} />
-        <Route path='/accesorio/:accesorioId' element={<DetalleAccesorio onAgregar={agregar} />} />
-        <Route path='/carta/:cartaId' element={<DetalleCarta onAgregar={agregar} />} />
-        <Route path='/carrito' element={<Carrito />} />
-        <Route path='/checkout' element={<Checkout />} />
-        <Route path='/torneos' element={<RutaTorneosGuard />} />
-        <Route path='/login' element={<Login />} />
-        <Route path='/restablecer-clave' element={<RestablecerClave />} />
-        <Route path='/confirmar-cuenta' element={<ConfirmarCuenta />} />
-        <Route path='/perfil' element={<Perfil />} />
-        <Route
-          path='/admin/agregar'
-          element={
-            <RutaAdmin>
-              <AgregarCarta />
-            </RutaAdmin>
-          }
-        />
-        <Route
-          path='/admin/torneos'
-          element={
-            <RutaAdmin>
-              <Torneos />
-            </RutaAdmin>
-          }
-        />
-        <Route
-          path='/admin/clientes'
-          element={
-            <RutaAdmin>
-              <Clientes />
-            </RutaAdmin>
-          }
-        />
-        <Route
-          path='/admin/pedidos'
-          element={
-            <RutaAdmin>
-              <PedidosAdmin />
-            </RutaAdmin>
-          }
-        />
-        <Route
-          path='/admin/cobros'
-          element={
-            <RutaAdmin>
-              <Cobros />
-            </RutaAdmin>
-          }
-        />
-        <Route path='/clientes' element={<Navigate to='/admin/clientes' replace />} />
-        <Route path='*' element={<NotFound />} />
-      </Routes>
+      <div className='pagina'>
+        <Routes>
+          <Route path='/' element={<Home />} />
+          <Route path='/catalogo/:juegoId' element={<Catalogo onAgregar={agregar} />} />
+          <Route path='/accesorios' element={<Accesorios onAgregar={agregar} />} />
+          <Route path='/accesorio/:accesorioId' element={<DetalleAccesorio onAgregar={agregar} />} />
+          <Route path='/carta/:cartaId' element={<DetalleCarta onAgregar={agregar} />} />
+          <Route path='/carrito' element={<Carrito />} />
+          <Route path='/checkout' element={<Checkout />} />
+          <Route path='/torneos' element={<RutaTorneosGuard />} />
+          <Route path='/login' element={<Login />} />
+          <Route path='/restablecer-clave' element={<RestablecerClave />} />
+          <Route path='/confirmar-cuenta' element={<ConfirmarCuenta />} />
+          <Route path='/perfil' element={<Perfil />} />
+          <Route
+            path='/admin/agregar'
+            element={
+              <RutaAdmin>
+                <AgregarCarta />
+              </RutaAdmin>
+            }
+          />
+          <Route
+            path='/admin/torneos'
+            element={
+              <RutaAdmin>
+                <Torneos />
+              </RutaAdmin>
+            }
+          />
+          <Route
+            path='/admin/clientes'
+            element={
+              <RutaAdmin>
+                <Clientes />
+              </RutaAdmin>
+            }
+          />
+          <Route
+            path='/admin/pedidos'
+            element={
+              <RutaAdmin>
+                <PedidosAdmin />
+              </RutaAdmin>
+            }
+          />
+          <Route
+            path='/admin/cobros'
+            element={
+              <RutaAdmin>
+                <Cobros />
+              </RutaAdmin>
+            }
+          />
+          <Route path='/clientes' element={<Navigate to='/admin/clientes' replace />} />
+          <Route path='*' element={<NotFound />} />
+        </Routes>
+      </div>
+
+      {!pathname.startsWith('/admin') && <Footer />}
     </>
   );
 }
