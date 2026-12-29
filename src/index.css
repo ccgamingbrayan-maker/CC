@@ -9472,8 +9472,8 @@ img {
 
 .torneo-table th.col-prize-heading,
 .torneo-table td.col-prize {
-  width: 300px;
-  min-width: 300px;
+  width: 380px;
+  min-width: 380px;
 }
 
 .torneo-table th {
@@ -14040,6 +14040,15 @@ img {
   vertical-align: middle;
 }
 
+.torneo-table th.col-puesto-heading,
+.torneo-table td.col-puesto {
+  width: 72px;
+  min-width: 72px;
+  text-align: center;
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
 .torneo-table tbody tr:hover {
   background: rgba(91, 63, 209, 0.02);
 }
@@ -14143,7 +14152,9 @@ img {
 
 /* Selector rápido de puesto inline */
 .select-puesto-inline {
-  padding: 4px 8px;
+  width: 64px;
+  min-width: 64px;
+  padding: 4px 2px;
   border-radius: 6px;
   border: 1px solid var(--borde, #DAD3C6);
   background: var(--bg, #F8F7F4);
@@ -14152,6 +14163,7 @@ img {
   color: var(--texto, #1E1E24);
   outline: none;
   cursor: pointer;
+  text-align: center;
 }
 
 .select-puesto-inline.p-oro {

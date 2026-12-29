@@ -1726,7 +1726,7 @@ export default function Torneos() {
                           <tr>
                             <th style={{ width: "50px", textAlign: "center" }}>Pos</th>
                             <th>Jugador / Bandai ID</th>
-                            <th style={{ width: "150px" }}>Puesto</th>
+                            <th className="col-puesto-heading">Puesto</th>
                             <th style={{ width: "100px", textAlign: "center" }}>Wins</th>
                             <th style={{ width: "110px", textAlign: "center" }}>🪙 CC Coins</th>
                             <th>Mazo</th>
@@ -1799,15 +1799,16 @@ export default function Torneos() {
                                   <select
                                     className={`select-puesto-inline ${es1 ? "p-oro" : es2 ? "p-plata" : es3 ? "p-bronce" : es4 ? "p-top4" : ""}`}
                                     value={pVal}
+                                    aria-label={`Puesto de ${p.nombre}`}
                                     onChange={(e) => handleCambiarPuesto(p, e.target.value)}
                                   >
-                                    <option value="Participante">Participante</option>
-                                    <option value="1">🏆 1° Lugar</option>
-                                    <option value="2">🥈 2° Lugar</option>
-                                    <option value="3">🥉 3° Lugar</option>
-                                    <option value="4">⭐ 4° Lugar</option>
-                                    <option value="Top 8">Top 8</option>
-                                    <option value="Top 16">Top 16</option>
+                                    <option value="Participante">—</option>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="Top 8">T8</option>
+                                    <option value="Top 16">T16</option>
                                   </select>
                                 </td>
 
