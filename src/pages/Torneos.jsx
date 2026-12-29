@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Cargando from "../components/Cargando.jsx";
 import {
@@ -6,33 +6,25 @@ import {
   Calendar,
   MapPin,
   Users,
-  DollarSign,
   Plus,
   Clock,
   Sparkles,
   Search,
-  Filter,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
-  ChevronRight,
-  ExternalLink,
   Edit2,
   Trash2,
   X,
   Layers,
-  ArrowRight,
   MessageCircle,
   Check,
   TrendingUp,
   CreditCard,
   Award,
   Coins,
-  Percent,
   Mail,
   UserCheck,
   Camera,
-  Download,
   RefreshCw,
   Gift,
   Package,
@@ -51,7 +43,6 @@ import {
   guardarProductoCatalogo,
   eliminarProductoCatalogo,
   ajustarStockCatalogo,
-  descontarStockCatalogoPorTorneo,
   revertirDescuentoStockCatalogoPorTorneo,
   obtenerResumenStockTorneo,
   calcularPremiacionOficialOnePiece,
@@ -225,29 +216,23 @@ export default function Torneos() {
   const [importTexto, setImportTexto] = useState("");
   const [importJuego, setImportJuego] = useState("One Piece TCG");
   const [importNombre, setImportNombre] = useState("Torneo Store Championship OP-09 (Bandai TCG+)");
-  const [importFormato, setImportFormato] = useState("Estándar Suizo (4 Rondas)");
-  const [importFecha, setImportFecha] = useState(() => {
+  const importFormato = "Estándar Suizo (4 Rondas)";
+  const importFecha = useMemo(() => {
     const d = new Date();
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().slice(0, 16);
-  });
-  const [importLugar, setImportLugar] = useState("Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)");
+  }, []);
+  const importLugar = "Sede Capsule Corp Gaming - Cali (Cra 34 # 4-50)";
   const [importCosto, setImportCosto] = useState("26000");
-  const [participantesParseados, setParticipantesParseados] = useState([]);
+  const participantesParseados = useMemo(
+    () => importTexto.trim() ? parsearTextoBandai(importTexto) : [],
+    [importTexto]
+  );
   const [torneoDestinoImportacion, setTorneoDestinoImportacion] = useState(null);
 
   useEffect(() => {
     cargarDatos();
   }, []);
-
-  useEffect(() => {
-    if (importTexto.trim()) {
-      const parsed = parsearTextoBandai(importTexto);
-      setParticipantesParseados(parsed);
-    } else {
-      setParticipantesParseados([]);
-    }
-  }, [importTexto]);
 
   function abrirModalImportar(torneoExistente = null) {
     setTorneoDestinoImportacion(torneoExistente);
@@ -261,7 +246,6 @@ export default function Torneos() {
       setImportCosto("26000");
     }
     setImportTexto("");
-    setParticipantesParseados([]);
     setModalImportarAbierto(true);
   }
 
