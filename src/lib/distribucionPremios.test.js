@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  calcularReparticionPersonalizada,
   formatearPicks,
   repartirPicksDivisibles,
   seleccionarSobreBase,
@@ -56,4 +57,78 @@ test('elige el sobre de precio unitario más cercano cuando no hay base seleccio
 
   assert.equal(seleccionarSobreBase(catalogo, null, 'One Piece TCG').id, 'eb05');
   assert.equal(seleccionarSobreBase(catalogo, 'premium-box', 'One Piece TCG').id, 'premium-box');
+});
+
+test('reserva la rifa desde cinco jugadores y deja el efectivo incompleto en saldo', () => {
+  const participantes = Array.from({ length: 12 }, (_, indice) => ({
+    id: `p${indice + 1}`,
+    puesto: String(indice + 1),
+    wins: 2,
+  }));
+  const reparto = calcularReparticionPersonalizada({
+    participantes,
+    costoInscripcion: 27000,
+    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 22000 },
+    productosSeleccionados: [
+      { producto: { id: 'binder', nombre: 'Carpeta', categoria: 'Accesorios', valorCop: 100000 }, cantidad: 1 },
+    ],
+  });
+
+  assert.equal(reparto.totalInscripcionCOP, 324000);
+  assert.equal(reparto.montoCcCoinsCOP, 48000);
+  assert.equal(reparto.poolRestanteCOP, 276000);
+  assert.equal(reparto.sobresRifa, 1);
+  assert.equal(reparto.costoProductosCOP, 100000);
+  assert.equal(reparto.saldoRestanteCOP, 22000);
+  assert.equal(reparto.productosConfigurados.find((producto) => producto.puesto === 'rifa').cantidad, 1);
+  assert.ok(reparto.premiosPorParticipante.get('p1').some((premio) => premio.catalogoId === 'binder'));
+});
+
+test('no reserva rifa en torneos de cuatro participantes y no fuerza premios sobre el presupuesto', () => {
+  const participantes = Array.from({ length: 4 }, (_, indice) => ({
+    id: `p${indice + 1}`,
+    puesto: String(indice + 1),
+    wins: 1,
+  }));
+  const reparto = calcularReparticionPersonalizada({
+    participantes,
+    costoInscripcion: 27000,
+    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 22000 },
+    productosSeleccionados: [
+      { producto: { id: 'box', nombre: 'Caja', categoria: 'Cajas', valorCop: 200000 }, cantidad: 1 },
+    ],
+  });
+
+  assert.equal(reparto.sobresRifa, 0);
+  assert.equal(reparto.productosSinAsignar.length, 1);
+  assert.equal(reparto.costoProductosCOP, 0);
+  assert.equal(reparto.saldoRestanteCOP, 34000);
+});
+
+test('divide un producto entre puestos según su presupuesto y cuenta una unidad de stock', () => {
+  const participantes = Array.from({ length: 4 }, (_, indice) => ({
+    id: `p${indice + 1}`,
+    puesto: String(indice + 1),
+    wins: 0,
+  }));
+  const reparto = calcularReparticionPersonalizada({
+    participantes,
+    costoInscripcion: 25000,
+    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 20000 },
+    productosSeleccionados: [
+      {
+        producto: { id: 'carpeta', nombre: 'Carpeta', categoria: 'Accesorios', valorCop: 40000, divisible: true, partes: 4 },
+        cantidad: 1,
+      },
+    ],
+  });
+
+  assert.equal(reparto.productosConfigurados.find((producto) => producto.catalogoId === 'carpeta').cantidad, 1);
+  assert.equal(
+    [...reparto.premiosPorParticipante.values()].flat()
+      .filter((premio) => premio.catalogoId === 'carpeta')
+      .reduce((total, premio) => total + premio.cantidad, 0),
+    4
+  );
+  assert.equal(reparto.costoProductosCOP, 40000);
 });

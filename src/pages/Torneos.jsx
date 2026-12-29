@@ -37,16 +37,16 @@ import {
   guardarParticipante,
   eliminarParticipante,
   calcularMetricasTorneo,
-  guardarProductosPremiosTorneo,
-  asignarProductosPremiosTorneo,
   listarCatalogoPremios,
   guardarProductoCatalogo,
   eliminarProductoCatalogo,
   ajustarStockCatalogo,
+  descontarStockCatalogoPorTorneo,
   revertirDescuentoStockCatalogoPorTorneo,
   obtenerResumenStockTorneo,
   calcularPremiacionOficialOnePiece,
-  aplicarPremiacionOficialTorneo,
+  guardarReparticionPersonalizadaTorneo,
+  listarSaldosPremiosTorneo,
   PRECIO_SOBRE_DEFECTO,
   sortearRifaTorneo,
   cargarKitsMensualesBandai,
@@ -63,7 +63,10 @@ import {
   parsearTextoBandai,
   EJEMPLO_BANDAI_TEXTO,
 } from "../lib/bandaiParser.js";
-import { seleccionarSobreBase } from "../lib/distribucionPremios.js";
+import {
+  calcularReparticionPersonalizada,
+  seleccionarSobreBase,
+} from "../lib/distribucionPremios.js";
 import { useAuth } from "../lib/AuthContext.jsx";
 
 const JUEGOS_FILTRO = [
@@ -112,6 +115,12 @@ export default function Torneos() {
   const [modalTorneoAbierto, setModalTorneoAbierto] = useState(false);
   const [torneoEditando, setTorneoEditando] = useState(null);
   const [torneoDetalle, setTorneoDetalle] = useState(null);
+  const [modalRepartirPremiosAbierto, setModalRepartirPremiosAbierto] = useState(false);
+  const [seleccionProductosReparto, setSeleccionProductosReparto] = useState({});
+  const [productoBaseRepartoId, setProductoBaseRepartoId] = useState("");
+  const [guardandoReparto, setGuardandoReparto] = useState(false);
+  const [saldosPremios, setSaldosPremios] = useState([]);
+  const [errorSaldosPremios, setErrorSaldosPremios] = useState("");
 
   // Formulario de Torneo
   const [formNombre, setFormNombre] = useState("");
@@ -170,21 +179,16 @@ export default function Torneos() {
     }
   }, [catEdicionId]);
 
-  // Selector y Vinculación desde Catálogo a Torneo
-  const [premioCatSeleccionadoId, setPremioCatSeleccionadoId] = useState("");
-  const [premioCatPuesto, setPremioCatPuesto] = useState("1");
-  const [premioCatCantidad, setPremioCatCantidad] = useState("1");
   const [descontandoStock, setDescontandoStock] = useState(false);
 
   // Apartado de Productos de Premiación
-  const [asignandoProductos, setAsignandoProductos] = useState(false);
   const [mensajeProdPremio, setMensajeProdPremio] = useState("");
 
   // Edición rápida de premio individual
   const [editandoPremioId, setEditandoPremioId] = useState(null);
   const [textoPremioEdicion, setTextoPremioEdicion] = useState("");
 
-  // Sorteo de Rifa Obligatoria
+  // Sorteo del sobre reservado para la rifa
   const [sorteandoRifa, setSorteandoRifa] = useState(false);
   const [notifRifa, setNotifRifa] = useState("");
 
@@ -273,13 +277,6 @@ export default function Torneos() {
     const stockWinner = prodWinner?.stock ?? 7;
     const stockPacks = prodPack?.stock ?? 56;
 
-    const calculo = calcularPremiacionOficialOnePiece(
-      participantesParseados.length,
-      participantesParseados,
-      prodSobres?.valorCop || 22000
-    );
-
-    // Construir lista de productos de premiación del torneo
     const productosPremiosTorneo = [];
     if (prodWinner && stockWinner > 0) {
       productosPremiosTorneo.push({
@@ -291,34 +288,6 @@ export default function Torneos() {
         imagen: prodWinner.imagen,
         valorCop: 0,
       });
-    }
-
-    if (prodSobres) {
-      for (let pos = 1; pos <= calculo.puestosPremiados; pos++) {
-        const cant = calculo.sobresPorPuesto[pos];
-        if (cant > 0) {
-          productosPremiosTorneo.push({
-            id: `pp-top${pos}-${Date.now()}`,
-            catalogoId: prodSobres.id,
-            nombre: prodSobres.nombre,
-            puesto: String(pos),
-            cantidad: cant,
-            imagen: prodSobres.imagen,
-            valorCop: prodSobres.valorCop,
-          });
-        }
-      }
-      if (calculo.sobresRifa > 0) {
-        productosPremiosTorneo.push({
-          id: `pp-rifa-${Date.now()}`,
-          catalogoId: prodSobres.id,
-          nombre: `${prodSobres.nombre} (Sobre de Rifa)`,
-          puesto: "rifa",
-          cantidad: 1,
-          imagen: prodSobres.imagen,
-          valorCop: prodSobres.valorCop,
-        });
-      }
     }
 
     if (prodPack && stockPacks > 0) {
@@ -341,18 +310,16 @@ export default function Torneos() {
       const ccCoins = Math.max(0, wins);
 
       const items = [];
+      const productos = [];
 
-      if (numP === 1 && stockWinner > 0) {
+      if (numP === 1 && prodWinner && stockWinner > 0) {
         items.push(prodWinner ? `1x ${prodWinner.nombre}` : "1x Sobre Winner Oficial");
+        if (prodWinner) productos.push({ ...prodWinner, catalogoId: prodWinner.id, cantidad: 1, puesto: "1", valorCop: 0 });
       }
 
-      const sobresPuesto = calculo.sobresPorPuesto[numP];
-      if (sobresPuesto && sobresPuesto > 0) {
-        items.push(`${sobresPuesto}x ${prodSobres?.nombre || "Sobres Oficiales OP-09"}`);
-      }
-
-      if (stockPacks > 0) {
+      if (prodPack && stockPacks > 0) {
         items.push(prodPack ? `1x ${prodPack.nombre}` : "1x Tournament Pack");
+        if (prodPack) productos.push({ ...prodPack, catalogoId: prodPack.id, cantidad: 1, puesto: "todos", valorCop: 0 });
       }
 
       const premioTexto = items.join(" + ");
@@ -364,6 +331,7 @@ export default function Torneos() {
         montoPagado: costo,
         estadoPago: "pagado",
         premioGanado: premioTexto,
+        productosPremios: productos,
       };
     });
 
@@ -373,6 +341,7 @@ export default function Torneos() {
         costoInscripcion: costo,
         participantes: participantesConPremios,
         productosPremios: torneoDestinoImportacion.productosPremios?.length > 0 ? torneoDestinoImportacion.productosPremios : productosPremiosTorneo,
+        productoBasePremioId: torneoDestinoImportacion.productoBasePremioId || prodSobres?.id || null,
         estado: "finalizado",
       });
       setModalImportarAbierto(false);
@@ -389,10 +358,11 @@ export default function Torneos() {
       lugar: importLugar.trim(),
       costoInscripcion: costo,
       cupoMaximo: Math.max(participantesParseados.length, 16),
-      premios: `100% de la inscripción en premios ($26.000 COP por jugador): Cada victoria otorga 1 CC Coin ($2.000 COP descontados para el Prize Wall) + Pool restante en Sobres Oficiales OP-09 (${calculo.sobresTop} al Top ${calculo.puestosPremiados} y ${calculo.sobresRifa} a la Rifa) + 1 Winner Pack al 1° y Tournament Packs a todos.`,
+      premios: "Premiación pendiente de repartir desde el catálogo. Las CC Coins se calculan por victoria; el saldo restante se asigna a productos y sobres.",
       estado: "finalizado",
-      notas: `Importado automáticamente desde Bandai TCG+ (${participantesParseados.length} jugadores). 100% entregado en premios entre CC Coins y sobres.`,
+      notas: `Importado automáticamente desde Bandai TCG+ (${participantesParseados.length} jugadores). Reparte los premios antes de descontar inventario.`,
       productosPremios: productosPremiosTorneo,
+      productoBasePremioId: prodSobres?.id || null,
       participantes: participantesConPremios,
     };
 
@@ -418,7 +388,105 @@ export default function Torneos() {
     setItemsPrizeWall(dataPW);
     setSaldosCcCoins(dataSaldos);
     setCanjesPrizeWall(dataCanjes);
+    try {
+      setSaldosPremios(await listarSaldosPremiosTorneo());
+      setErrorSaldosPremios("");
+    } catch (error) {
+      setSaldosPremios([]);
+      setErrorSaldosPremios(error?.message || "No se pudo consultar la caja de saldos.");
+    }
     setCargando(false);
+  }
+
+  function abrirModalRepartirPremios() {
+    if (!torneoDetalle) return;
+    if (torneoDetalle.stockPremiosDescontado) {
+      window.alert("Revierte el descuento de inventario antes de cambiar la premiación.");
+      return;
+    }
+
+    const sobresConStock = catalogoPremios.filter(
+      (producto) => String(producto.categoria || "").trim().toLowerCase() === "sobres"
+        && Number(producto.stock) > 0
+        && Number(producto.valorCop) > 0
+    );
+    const sobre = seleccionarSobreBase(
+      sobresConStock,
+      torneoDetalle.productoBasePremioId,
+      torneoDetalle.juego,
+      PRECIO_SOBRE_DEFECTO
+    );
+    setProductoBaseRepartoId(sobre?.id || "");
+
+    const seleccionInicial = {};
+    for (const producto of torneoDetalle.productosPremios || []) {
+      const catalogoId = producto.catalogoId || producto.id;
+      if (
+        !catalogoId
+        || catalogoId === sobre?.id
+        || producto.puesto === "rifa"
+        || Number(producto.valorCop) <= 0
+      ) continue;
+      seleccionInicial[catalogoId] = (seleccionInicial[catalogoId] || 0) + (Number(producto.cantidad) || 0);
+    }
+    setSeleccionProductosReparto(seleccionInicial);
+    setModalRepartirPremiosAbierto(true);
+  }
+
+  async function handleGuardarReparticion() {
+    if (!torneoDetalle || !previsualizacionReparto?.reparto) return;
+    setGuardandoReparto(true);
+    try {
+      const resultado = await guardarReparticionPersonalizadaTorneo(
+        torneoDetalle.id,
+        previsualizacionReparto.reparto,
+        productoBaseRepartoId || null
+      );
+      setTorneoDetalle(resultado.torneo);
+      setTorneos((prev) => prev.map((torneo) => (
+        torneo.id === resultado.torneo.id ? resultado.torneo : torneo
+      )));
+      setSaldosPremios(resultado.saldos);
+      setErrorSaldosPremios("");
+      setModalRepartirPremiosAbierto(false);
+      setMensajeProdPremio("Premiación guardada. El inventario sigue sin descontar.");
+      setTimeout(() => setMensajeProdPremio(""), 6000);
+    } catch (error) {
+      window.alert(error?.message || "No se pudo guardar la distribución de premios.");
+    } finally {
+      setGuardandoReparto(false);
+    }
+  }
+
+  async function handleDescontarStockPremios() {
+    if (!torneoDetalle) return;
+    if (!torneoDetalle.productosPremios?.length) {
+      window.alert("Primero reparte y guarda los premios del torneo.");
+      return;
+    }
+    setDescontandoStock(true);
+    try {
+      const resultado = await descontarStockCatalogoPorTorneo(torneoDetalle.id);
+      if (resultado?.error) throw new Error(resultado.error);
+      if (resultado?.torneo) {
+        setTorneoDetalle(resultado.torneo);
+        setTorneos((prev) => prev.map((torneo) => (
+          torneo.id === resultado.torneo.id ? resultado.torneo : torneo
+        )));
+        setCatalogoPremios(resultado.catalogo || await listarCatalogoPremios());
+        const detalle = (resultado.itemsDescontados || [])
+          .map((item) => `${item.descontado}x ${item.nombre}`)
+          .join(", ");
+        setMensajeProdPremio(detalle
+          ? `Inventario descontado: ${detalle}.`
+          : "Inventario descontado.");
+        setTimeout(() => setMensajeProdPremio(""), 6000);
+      }
+    } catch (error) {
+      window.alert(error?.message || "No se pudo descontar el inventario.");
+    } finally {
+      setDescontandoStock(false);
+    }
   }
 
   async function handleCanjearItem(e) {
@@ -620,53 +688,31 @@ export default function Torneos() {
     }
   }
 
-  // --- HANDLER DE RIFA OBLIGATORIA & PREMIACIÓN OFICIAL ---
+  // --- SORTEO DEL SOBRE RESERVADO PARA LA RIFA ---
   async function handleSortearRifa() {
     if (!torneoDetalle) return;
     setSorteandoRifa(true);
-    setNotifRifa("🎲 Sorteando 1 sobre de rifa entre los jugadores fuera del Top...");
+    setNotifRifa("🎲 Sorteando entre participantes con máximo un sobre de tienda...");
 
     setTimeout(async () => {
-      const res = await sortearRifaTorneo(torneoDetalle.id);
-      setSorteandoRifa(false);
-      if (res.error) {
-        alert(res.error);
-        setNotifRifa("");
-        return;
-      }
-      setTorneoDetalle(res.torneo);
-      setNotifRifa(`🎉 ¡Ganador del Sobre de Rifa: ${res.ganador.nickname || res.ganador.nombre} (Puesto #${res.ganador.puesto})!`);
-      await cargarDatos();
-      setTimeout(() => setNotifRifa(""), 6000);
-    }, 600);
-  }
-
-  async function handleRecalcularPremiacionOficial(descontar = false) {
-    if (!torneoDetalle) return;
-    try {
-      const res = await aplicarPremiacionOficialTorneo(torneoDetalle.id, {
-        descontarStock: descontar,
-        productoBaseId: torneoDetalle.productoBasePremioId,
-      });
-      if (res?.torneo) {
-        setTorneoDetalle(res.torneo);
-        setTorneos((prev) => prev.map((t) => (t.id === res.torneo.id ? res.torneo : t)));
-        const catActualizado = await listarCatalogoPremios();
-        setCatalogoPremios(catActualizado);
-
-        if (descontar && res.itemsDescontados?.length > 0) {
-          const descTexto = res.itemsDescontados
-            .map((i) => `${i.descontado}x ${i.nombre} (quedan ${i.stockRestante})`)
-            .join(" • ");
-          setMensajeProdPremio(`Premios sincronizados y descontados: ${descTexto}`);
-        } else {
-          setMensajeProdPremio("Premiación oficial 100% calculada y asignada a los participantes.");
+      try {
+        const res = await sortearRifaTorneo(torneoDetalle.id);
+        if (res.error) {
+          alert(res.error);
+          setNotifRifa("");
+          return;
         }
-        setTimeout(() => setMensajeProdPremio(""), 6000);
+        setTorneoDetalle(res.torneo);
+        setNotifRifa(`🎉 ¡Ganador de la rifa: ${res.ganador.nickname || res.ganador.nombre}!`);
+        await cargarDatos();
+        setTimeout(() => setNotifRifa(""), 6000);
+      } catch (error) {
+        alert(error?.message || "No se pudo sortear la rifa.");
+        setNotifRifa("");
+      } finally {
+        setSorteandoRifa(false);
       }
-    } catch (error) {
-      window.alert(error?.message || "No se pudo calcular la premiación.");
-    }
+    }, 600);
   }
 
   async function handleRevertirStock() {
@@ -787,97 +833,6 @@ export default function Torneos() {
     }
   }
 
-  // --- VINCULACIÓN DESDE CATÁLOGO AL TORNEO ---
-  async function handleVincularPremioDesdeCatalogo(e) {
-    e.preventDefault();
-    if (!torneoDetalle) return;
-    const catItem = catalogoPremios.find((c) => c.id === premioCatSeleccionadoId);
-    if (!catItem) {
-      alert("Por favor selecciona un producto del catálogo.");
-      return;
-    }
-
-    const cant = Math.max(1, parseInt(premioCatCantidad, 10) || 1);
-    const nuevoProd = {
-      id: `torneo-premio-${Date.now()}`,
-      catalogoId: catItem.id,
-      nombre: catItem.nombre,
-      juego: catItem.juego,
-      categoria: catItem.categoria,
-      imagen: catItem.imagen,
-      puesto: premioCatPuesto,
-      cantidad: cant,
-      valorCop: catItem.valorCop || 0,
-    };
-
-    const listaActual = torneoDetalle.productosPremios || [];
-    const nuevaLista = [...listaActual, nuevoProd];
-
-    const actualizado = await guardarProductosPremiosTorneo(torneoDetalle.id, nuevaLista);
-    if (actualizado) {
-      setTorneoDetalle(actualizado);
-      setTorneos((prev) => prev.map((t) => (t.id === actualizado.id ? actualizado : t)));
-      setPremioCatSeleccionadoId("");
-      setPremioCatCantidad("1");
-      setMensajeProdPremio(`"${catItem.nombre}" vinculado a la premiación del torneo.`);
-      setTimeout(() => setMensajeProdPremio(""), 4000);
-    }
-  }
-
-  // Asignar premios y descontar automáticamente del stock del catálogo
-  async function handleAsignarYDescontarStock() {
-    if (!torneoDetalle) return;
-    setDescontandoStock(true);
-    setMensajeProdPremio("");
-    const res = await asignarProductosPremiosTorneo(torneoDetalle.id, { descontarStock: true });
-    if (res && res.torneo) {
-      setTorneoDetalle(res.torneo);
-      setTorneos((prev) => prev.map((t) => (t.id === res.torneo.id ? res.torneo : t)));
-
-      // Recargar catálogo para actualizar números de stock en pantalla
-      const catActualizado = await listarCatalogoPremios();
-      setCatalogoPremios(catActualizado);
-
-      if (res.itemsDescontados && res.itemsDescontados.length > 0) {
-        const descTexto = res.itemsDescontados
-          .map((i) => `${i.descontado}x ${i.nombre} (quedan ${i.stockRestante} en stock)`)
-          .join(" • ");
-        setMensajeProdPremio(`Premios asignados y descontados del inventario: ${descTexto}`);
-      } else {
-        setMensajeProdPremio("Premios asignados a los participantes según su puesto en el torneo.");
-      }
-      setTimeout(() => setMensajeProdPremio(""), 6000);
-    }
-    setDescontandoStock(false);
-  }
-
-  async function handleEliminarProductoPremio(prodId) {
-    if (!torneoDetalle) return;
-    const listaActual = torneoDetalle.productosPremios || [];
-    const nuevaLista = listaActual.filter((p) => p.id !== prodId);
-
-    const actualizado = await guardarProductosPremiosTorneo(torneoDetalle.id, nuevaLista);
-    if (actualizado) {
-      setTorneoDetalle(actualizado);
-      setTorneos((prev) => prev.map((t) => (t.id === actualizado.id ? actualizado : t)));
-    }
-  }
-
-  async function handleAsignarProductosPremios() {
-    if (!torneoDetalle) return;
-    setAsignandoProductos(true);
-    setMensajeProdPremio("");
-    const res = await asignarProductosPremiosTorneo(torneoDetalle.id, { descontarStock: false });
-    const actualizado = res?.torneo || res;
-    if (actualizado) {
-      setTorneoDetalle(actualizado);
-      setTorneos((prev) => prev.map((t) => (t.id === actualizado.id ? actualizado : t)));
-      setMensajeProdPremio("Productos asignados a los ganadores según su puesto (sin descontar stock).");
-      setTimeout(() => setMensajeProdPremio(""), 5000);
-    }
-    setAsignandoProductos(false);
-  }
-
   async function handleEliminarParticipante(pId) {
     if (!torneoDetalle) return;
     const actualizado = await eliminarParticipante(torneoDetalle.id, pId);
@@ -957,6 +912,32 @@ export default function Torneos() {
     },
     { torneosActivos: 0, totalJugadores: 0, totalRecaudado: 0, totalDeuda: 0, totalGanancia: 0 }
   );
+  const productoBaseReparto = catalogoPremios.find(
+    (producto) => producto.id === productoBaseRepartoId
+  ) || null;
+  const productosSeleccionadosReparto = catalogoPremios.flatMap((producto) => {
+    const cantidad = Math.max(0, Math.floor(Number(seleccionProductosReparto[producto.id]) || 0));
+    if (cantidad === 0 || producto.id === productoBaseRepartoId || Number(producto.valorCop) <= 0) return [];
+    return [{ producto, cantidad }];
+  });
+  const previsualizacionReparto = useMemo(() => {
+    if (!torneoDetalle) return null;
+    try {
+      return {
+        reparto: calcularReparticionPersonalizada({
+          participantes: torneoDetalle.participantes || [],
+          productosSeleccionados: productosSeleccionadosReparto,
+          productoSobre: productoBaseReparto,
+          costoInscripcion: torneoDetalle.costoInscripcion || 0,
+        }),
+        error: "",
+      };
+    } catch (error) {
+      return { reparto: null, error: error?.message || "No se pudo calcular la distribución." };
+    }
+  }, [torneoDetalle, productosSeleccionadosReparto, productoBaseReparto]);
+  const saldoActualTorneo = saldosPremios.find((saldo) => saldo.torneoId === torneoDetalle?.id);
+  const totalCajaSaldos = saldosPremios.reduce((total, saldo) => total + saldo.montoCop, 0);
 
   function formatearFecha(iso) {
     if (!iso) return "Fecha por definir";
@@ -1097,6 +1078,30 @@ export default function Torneos() {
           </div>
         </div>
       </div>
+
+      <section className="torneo-saldos-caja" aria-labelledby="torneo-saldos-title">
+        <div className="tsc-heading">
+          <div>
+            <h2 id="torneo-saldos-title">Caja de saldos</h2>
+            <p>Remanentes de premiaciones guardados entre todos los torneos.</p>
+          </div>
+          <strong>${totalCajaSaldos.toLocaleString("es-CO")} COP</strong>
+        </div>
+        {errorSaldosPremios ? (
+          <p className="tsc-error">No se pudo cargar la caja: {errorSaldosPremios}</p>
+        ) : saldosPremios.length === 0 ? (
+          <p className="tsc-empty">Aún no hay saldos registrados.</p>
+        ) : (
+          <div className="tsc-entries">
+            {saldosPremios.map((saldo) => (
+              <div key={saldo.id} className="tsc-entry">
+                <span>{saldo.nombreTorneo}</span>
+                <strong>${saldo.montoCop.toLocaleString("es-CO")}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* TOOLBAR DE FILTROS */}
       <div className="torneos-filter-toolbar">
@@ -1399,12 +1404,26 @@ export default function Torneos() {
 
             {/* Contenido modal */}
             <div className="torneo-modal-body">
-              {/* Barra Compacta de Métricas Oficiales 100% Retorno (1 sola fila limpia) */}
+              {/* Resumen económico del torneo */}
               {(() => {
+                const sobreBase = seleccionarSobreBase(
+                  catalogoPremios,
+                  torneoDetalle.productoBasePremioId,
+                  torneoDetalle.juego,
+                  PRECIO_SOBRE_DEFECTO
+                );
                 const calculoPremios = calcularPremiacionOficialOnePiece(
                   torneoDetalle.participantes?.length || 0,
-                  torneoDetalle.participantes || []
+                  torneoDetalle.participantes || [],
+                  sobreBase?.valorCop || PRECIO_SOBRE_DEFECTO,
+                  torneoDetalle.costoInscripcion || 26000
                 );
+                const repartoGuardado = saldoActualTorneo?.torneoId === torneoDetalle.id;
+                const sobresAsignados = repartoGuardado
+                  ? (torneoDetalle.productosPremios || [])
+                    .filter((producto) => (producto.catalogoId || producto.id) === torneoDetalle.productoBasePremioId)
+                    .reduce((total, producto) => total + (Number(producto.cantidad) || 0), 0)
+                  : calculoPremios.totalSobresTienda;
                 return (
                   <div className="torneo-compact-kpi-bar">
                     <div className="tck-pill">
@@ -1416,7 +1435,7 @@ export default function Torneos() {
                       <strong className="tck-val text-accent">{calculoPremios.numJugadores} Jugadores</strong>
                     </div>
                     <div className="tck-pill">
-                      <span className="tck-label">Recaudo 100%</span>
+                      <span className="tck-label">Recaudo total</span>
                       <strong className="tck-val text-green">${calculoPremios.totalInscripcionCOP.toLocaleString("es-CO")}</strong>
                     </div>
                     <div className="tck-pill">
@@ -1424,12 +1443,12 @@ export default function Torneos() {
                       <strong className="tck-val text-gold">🪙 {calculoPremios.totalWins} Coins (${calculoPremios.montoCcCoinsCOP.toLocaleString("es-CO")})</strong>
                     </div>
                     <div className="tck-pill">
-                      <span className="tck-label">Sobres Tienda</span>
-                      <strong className="tck-val text-cyan">📦 {calculoPremios.totalSobresTienda} Sobres (${calculoPremios.poolRestanteCOP.toLocaleString("es-CO")})</strong>
+                      <span className="tck-label">Sobres base</span>
+                      <strong className="tck-val text-cyan">📦 {sobresAsignados} sobres</strong>
                     </div>
                     <div className="tck-pill tck-guarantee">
-                      <CheckCircle2 size={13} className="text-green" />
-                      <span>100% Retorno en Premios</span>
+                      {repartoGuardado ? <CheckCircle2 size={13} className="text-green" /> : <Clock size={13} />}
+                      <span>{repartoGuardado ? "Reparto guardado" : "Falta repartir"}</span>
                     </div>
                   </div>
                 );
@@ -1452,7 +1471,7 @@ export default function Torneos() {
                   onClick={() => setTabGestionTorneo("economia")}
                 >
                   <Coins size={15} />
-                  <span>Economía Oficial 100% & Rifa</span>
+                  <span>Economía y rifa</span>
                 </button>
 
                 <button
@@ -1873,7 +1892,7 @@ export default function Torneos() {
               )}
 
               {/* ========================================================= */}
-              {/* PESTAÑA 2: ECONOMÍA OFICIAL 100% Y RIFA                  */}
+              {/* PESTAÑA 2: ECONOMÍA Y RIFA                             */}
               {/* ========================================================= */}
               {tabGestionTorneo === "economia" && (
                 <div className="torneo-tab-content">
@@ -1891,6 +1910,28 @@ export default function Torneos() {
                       torneoDetalle.costoInscripcion || 26000
                     );
                     const nombreSobre = sobreBase?.nombre || "Sobre de tienda";
+                    const productosTorneo = torneoDetalle.productosPremios || [];
+                    const repartoGuardado = saldoActualTorneo?.torneoId === torneoDetalle.id;
+                    const baseId = torneoDetalle.productoBasePremioId;
+                    const sobresPorPuesto = repartoGuardado
+                      ? productosTorneo
+                        .filter((producto) => (producto.catalogoId || producto.id) === baseId && /^\d+$/.test(String(producto.puesto)))
+                        .reduce((resultado, producto) => {
+                          const puesto = Number(producto.puesto);
+                          resultado[puesto] = (resultado[puesto] || 0) + (Number(producto.cantidad) || 0);
+                          return resultado;
+                        }, {})
+                      : calculoPremios.sobresPorPuesto;
+                    const sobresRifa = repartoGuardado
+                      ? productosTorneo
+                        .filter((producto) => (producto.catalogoId || producto.id) === baseId && producto.puesto === "rifa")
+                        .reduce((total, producto) => total + (Number(producto.cantidad) || 0), 0)
+                      : calculoPremios.sobresRifa;
+                    const valorProductos = productosTorneo.reduce(
+                      (total, producto) => total + Math.max(0, Number(producto.valorCop) || 0) * Math.max(0, Number(producto.cantidad) || 0),
+                      0
+                    );
+                    const saldoCaja = repartoGuardado ? saldoActualTorneo.montoCop : calculoPremios.saldoRestanteCOP;
                     return (
                       <>
                         <div className="torneo-economic-pool-card">
@@ -1901,24 +1942,33 @@ export default function Torneos() {
                               </div>
                               <div>
                                 <div className="tep-title-row">
-                                  <strong>Modelo Oficial de Premiación • 100% Retorno en Premios</strong>
+                                  <strong>Reparto del recaudo</strong>
                                   <span className="badge-tep-guarantee">
                                     <CheckCircle2 size={13} />
-                                    <span>Garantía de Retorno Total</span>
+                                    <span>CC Coins, premios y saldo</span>
                                   </span>
                                 </div>
                                 <p>
-                                  La inscripción de ${(torneoDetalle.costoInscripcion || 26000).toLocaleString("es-CO")} COP se entrega 100% a los jugadores: cada victoria otorga 1 CC Coin ($2.000 COP) para el Prize Wall y el saldo restante financia {nombreSobre} (${calculoPremios.precioSobre.toLocaleString("es-CO")} c/u) para el Top y la rifa obligatoria.
+                                  Cada victoria genera 1 CC Coin. El resto del pozo se reparte en productos del catálogo según el porcentaje de cada puesto; lo que no complete otro producto queda en la caja de saldos.
                                 </p>
                               </div>
                             </div>
+                            <button
+                              type="button"
+                              className="btn-repartir-premios"
+                              onClick={abrirModalRepartirPremios}
+                              disabled={torneoDetalle.stockPremiosDescontado}
+                            >
+                              <Gift size={15} />
+                              <span>Repartir premiación</span>
+                            </button>
                           </div>
 
                           <div className="tep-grid">
                             <div className="tep-col">
                               <span className="tep-label">Recaudo Total ({calculoPremios.numJugadores} jugadores)</span>
                               <strong className="tep-value">${calculoPremios.totalInscripcionCOP.toLocaleString("es-CO")} COP</strong>
-                              <small className="tep-sub">Inscripción $26.000 COP c/u</small>
+                              <small className="tep-sub">${(torneoDetalle.costoInscripcion || 26000).toLocaleString("es-CO")} COP por jugador</small>
                             </div>
 
                             <div className="tep-col highlight-coins">
@@ -1928,21 +1978,21 @@ export default function Torneos() {
                             </div>
 
                             <div className="tep-col highlight-packs">
-                              <span className="tep-label">Pozo Restante en Sobres Tienda</span>
+                              <span className="tep-label">Pozo después de CC Coins</span>
                               <strong className="tep-value">${calculoPremios.poolRestanteCOP.toLocaleString("es-CO")} COP</strong>
-                              <small className="tep-sub">📦 {calculoPremios.totalSobresTienda} Sobres ({calculoPremios.sobresRifa} Rifa + {calculoPremios.sobresTop} Top {calculoPremios.puestosPremiados})</small>
+                              <small className="tep-sub">{repartoGuardado ? `$${valorProductos.toLocaleString("es-CO")} en productos asignados` : "Pendiente de asignar desde el catálogo"}</small>
                             </div>
 
                             <div className="tep-col">
-                              <span className="tep-label">Kits Bandai Oficiales</span>
-                              <strong className="tep-value">1 Winner + {calculoPremios.numJugadores} Packs</strong>
-                              <small className="tep-sub">1 Winner Pack (1°) + Tournament Packs (Todos)</small>
+                              <span className="tep-label">{repartoGuardado ? "Saldo en caja" : "Saldo estimado"}</span>
+                              <strong className="tep-value">${saldoCaja.toLocaleString("es-CO")} COP</strong>
+                              <small className="tep-sub">{repartoGuardado ? "Acumulado con los demás torneos" : "Se guarda al confirmar el reparto"}</small>
                             </div>
                           </div>
 
                           <div className="tep-footer-bar">
                             <span className="tep-footer-note">
-                              Total entregado a jugadores: <strong>${calculoPremios.retornoPremiosTotalCOP.toLocaleString("es-CO")} COP</strong> ({calculoPremios.porcentajeRetorno}% exacto del recaudo).
+                              Sobre base: <strong>{nombreSobre}</strong> · Valor unitario: <strong>${calculoPremios.precioSobre.toLocaleString("es-CO")} COP</strong> · El inventario se descuenta por separado.
                             </span>
                           </div>
                         </div>
@@ -1951,74 +2001,81 @@ export default function Torneos() {
                         <div className="torneo-prize-breakdown-card">
                           <h4 className="tpb-title">
                             <Trophy size={16} className="text-accent" />
-                            <span>Distribución Oficial por Posición ({calculoPremios.numJugadores} Jugadores)</span>
+                            <span>{repartoGuardado ? "Premios asignados" : "Estimación por puesto"} ({calculoPremios.numJugadores} jugadores)</span>
                           </h4>
                           <div className="tpb-grid">
-                            <div className="tpb-col tpb-gold">
-                              <span className="tpb-pos">🏆 1° Lugar (Campeón)</span>
-                              <strong>{calculoPremios.sobresPorPuesto[1] ?? 0}x {nombreSobre}</strong>
-                              <p>+ 1 Winner Pack Oficial + 1 Tournament Pack + 1 CC Coin por victoria</p>
-                            </div>
-                            <div className="tpb-col tpb-silver">
-                              <span className="tpb-pos">🥈 2° Lugar (Subcampeón)</span>
-                              <strong>{calculoPremios.sobresPorPuesto[2] ?? 0}x {nombreSobre}</strong>
-                              <p>+ 1 Tournament Pack Oficial + 1 CC Coin por victoria</p>
-                            </div>
-                            <div className="tpb-col tpb-bronze">
-                              <span className="tpb-pos">🥉 3° Lugar</span>
-                              <strong>{calculoPremios.sobresPorPuesto[3] ?? 0}x {nombreSobre}</strong>
-                              <p>+ 1 Tournament Pack Oficial + 1 CC Coin por victoria</p>
-                            </div>
-                            <div className="tpb-col tpb-star">
-                              <span className="tpb-pos">⭐ 4° Lugar</span>
-                              <strong>{calculoPremios.sobresPorPuesto[4] ?? 0}x {nombreSobre}</strong>
-                              <p>+ 1 Tournament Pack Oficial + 1 CC Coin por victoria</p>
-                            </div>
+                            {[1, 2, 3, 4].map((puesto, indice) => {
+                              const premiosPuesto = repartoGuardado
+                                ? (torneoDetalle.participantes || []).flatMap((participante) => {
+                                  const puestoParticipante = parseInt(String(participante.puesto || "").replace(/\D/g, ""), 10);
+                                  return puestoParticipante === puesto ? participante.productosPremios || [] : [];
+                                }).filter((producto) => producto.puesto !== "rifa")
+                                : [];
+                              const descripcion = repartoGuardado
+                                ? premiosPuesto.map((producto) => `${producto.cantidad}x ${producto.nombre}`).join(" · ")
+                                : `${sobresPorPuesto[puesto] ?? 0}x ${nombreSobre}`;
+                              return (
+                                <div key={puesto} className={`tpb-col ${["tpb-gold", "tpb-silver", "tpb-bronze", "tpb-star"][indice]}`}>
+                                  <span className="tpb-pos">{["🏆 1° Lugar", "🥈 2° Lugar", "🥉 3° Lugar", "⭐ 4° Lugar"][indice]}</span>
+                                  <strong>{descripcion || "Sin premio asignado"}</strong>
+                                  <p>CC Coins por victorias se registran aparte.</p>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
 
-                        {/* BARRA DE RIFA OBLIGATORIA */}
-                        <div className="torneo-rifa-bar">
-                          <div className="trb-info">
-                            <Gift size={22} className="text-accent" />
-                            <div>
-                              <strong>Sobre de Rifa Oficial (1 Sobre de Tienda)</strong>
-                              <p>
-                                Obligatorio en cada torneo. Financiado con el pozo de inscripciones y sorteado exclusivamente entre los jugadores que no quedaron en el Top premiado.
-                              </p>
-                            </div>
+                        {calculoPremios.numJugadores < 5 ? (
+                          <div className="torneo-rifa-nota">
+                            <Gift size={18} />
+                            <span>{calculoPremios.numJugadores === 4 ? "No aplica rifa para torneos de 4 participantes." : "La rifa está disponible desde 5 participantes."}</span>
                           </div>
+                        ) : sobresRifa > 0 ? (
+                          <div className="torneo-rifa-bar">
+                            <div className="trb-info">
+                              <Gift size={22} className="text-accent" />
+                              <div>
+                                <strong>Sobre reservado para la rifa ({sobresRifa})</strong>
+                                <p>Elegibles: participantes que recibieron máximo 1 sobre de tienda. Se habilita desde 5 jugadores.</p>
+                              </div>
+                            </div>
 
-                          <div className="trb-action-wrap">
-                            {torneoDetalle.ganadorRifa ? (
-                              <div className="trb-winner-pill">
-                                <Sparkles size={14} className="text-accent" />
-                                <span>
-                                  Ganador: <strong>{torneoDetalle.ganadorRifa.nickname || torneoDetalle.ganadorRifa.nombre}</strong> (Puesto #{torneoDetalle.ganadorRifa.puesto || "-"})
-                                </span>
+                            <div className="trb-action-wrap">
+                              {torneoDetalle.ganadorRifa ? (
+                                <div className="trb-winner-pill">
+                                  <Sparkles size={14} className="text-accent" />
+                                  <span>
+                                    Ganador: <strong>{torneoDetalle.ganadorRifa.nickname || torneoDetalle.ganadorRifa.nombre}</strong>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="btn-re-sortear"
+                                    onClick={handleSortearRifa}
+                                    disabled={sorteandoRifa || !repartoGuardado}
+                                  >
+                                    <RefreshCw size={12} className={sorteandoRifa ? "spin" : ""} />
+                                    <span>Re-sortear</span>
+                                  </button>
+                                </div>
+                              ) : (
                                 <button
                                   type="button"
-                                  className="btn-re-sortear"
+                                  className="btn-sortear-rifa-primary"
                                   onClick={handleSortearRifa}
-                                  disabled={sorteandoRifa}
+                                  disabled={sorteandoRifa || !repartoGuardado}
                                 >
-                                  <RefreshCw size={12} className={sorteandoRifa ? "spin" : ""} />
-                                  <span>Re-sortear</span>
+                                  <Sparkles size={14} />
+                                  <span>{sorteandoRifa ? "Sorteando..." : repartoGuardado ? "Sortear rifa" : "Guarda el reparto para sortear"}</span>
                                 </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn-sortear-rifa-primary"
-                                onClick={handleSortearRifa}
-                                disabled={sorteandoRifa || !torneoDetalle.participantes || torneoDetalle.participantes.length === 0}
-                              >
-                                <Sparkles size={14} />
-                                <span>{sorteandoRifa ? "Sorteando..." : "🎲 Sortear Sobre de Rifa"}</span>
-                              </button>
-                            )}
+                              )}
+                            </div>
                           </div>
-                        </div>
+                        ) : (
+                          <div className="torneo-rifa-nota">
+                            <Gift size={18} />
+                            <span>No hay un sobre reservado. Reparte la premiación para calcular si el pozo alcanza.</span>
+                          </div>
+                        )}
 
                         {notifRifa && (
                           <div className="trb-notification-banner">
@@ -2040,8 +2097,8 @@ export default function Torneos() {
                   {/* PANEL DE CONTROL DE SINCRONIZACIÓN DE STOCK Y PRODUCTOS DE TORNEO */}
                   {(() => {
                     const resumenStock = obtenerResumenStockTorneo(torneoDetalle);
-                    const sobresDisponibles = catalogoPremios.filter(
-                      (c) => String(c.categoria || "").trim().toLowerCase() === "sobres"
+                    const productoBase = catalogoPremios.find(
+                      (producto) => producto.id === torneoDetalle.productoBasePremioId
                     );
 
                     return (
@@ -2056,11 +2113,11 @@ export default function Torneos() {
                                 <h4 className="tsip-title">Sincronización de Premios con Inventario</h4>
                                 <span className="badge-tep-guarantee">
                                   <Sparkles size={13} />
-                                  <span>Repartición 100% Oficial</span>
+                                  <span>Descuento independiente</span>
                                 </span>
                               </div>
                               <p className="tsip-sub">
-                                Sincroniza los sobres de tienda y los kits oficiales de Bandai con el stock real del catálogo. Al descontar, las unidades se restan de la base de datos de la tienda.
+                                Guarda la distribución sin tocar el inventario. Cuando confirmes la entrega, descuenta aquí las unidades asignadas.
                               </p>
                             </div>
                           </div>
@@ -2078,30 +2135,24 @@ export default function Torneos() {
                           </div>
                         </div>
 
-                        {/* Selector de expansión de sobres base */}
                         <div className="tsip-booster-select-row">
                           <div className="tsip-bs-info">
-                            <strong className="tsip-bs-label">Producto Base (Sobres de Tienda para Top y Rifa):</strong>
+                            <strong className="tsip-bs-label">Sobre base:</strong>
                             <span className="tsip-bs-desc">
-                              Selecciona la expansión de sobres oficial disponible que se repartirá en este torneo.
+                              {productoBase
+                                ? `${productoBase.nombre} • $${Number(productoBase.valorCop || 0).toLocaleString("es-CO")} COP`
+                                : "Se elige dentro de Repartir premiación."}
                             </span>
                           </div>
-                          <select
-                            className="tsip-booster-select"
-                            value={torneoDetalle.productoBasePremioId || ""}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setTorneoDetalle((prev) => ({ ...prev, productoBasePremioId: val }));
-                              guardarTorneo({ ...torneoDetalle, productoBasePremioId: val });
-                            }}
+                          <button
+                            type="button"
+                            className="btn-sync-action secondary"
+                            onClick={abrirModalRepartirPremios}
+                            disabled={torneoDetalle.stockPremiosDescontado}
                           >
-                            <option value="">-- Detección automática según juego ({torneoDetalle.juego}) --</option>
-                            {sobresDisponibles.map((sob) => (
-                              <option key={sob.id} value={sob.id}>
-                                {sob.nombre} • Stock: {sob.stock} uds (${(sob.valorCop || 22000).toLocaleString("es-CO")} COP)
-                              </option>
-                            ))}
-                          </select>
+                            <Gift size={14} />
+                            <span>Repartir premiación</span>
+                          </button>
                         </div>
 
                         {/* Checklist de disponibilidad en tiempo real */}
@@ -2134,34 +2185,23 @@ export default function Torneos() {
                           </div>
                         )}
 
-                        {/* Botones de acción de sincronización */}
                         <div className="tsip-action-bar">
                           <div className="tsip-left-actions">
                             {torneoDetalle.stockPremiosDescontado ? (
                               <span className="tsip-recalc-status">
-                                Inventario descontado. Revierte el descuento antes de recalcular.
+                                Inventario descontado. Revierte el descuento para cambiar la premiación.
                               </span>
                             ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn-sync-action secondary"
-                                  onClick={() => handleRecalcularPremiacionOficial(false)}
-                                  title="Asigna los premios sin descontar unidades del inventario"
-                                >
-                                  <Sparkles size={14} />
-                                  <span>Asignar sin descontar stock</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-sync-action primary"
-                                  onClick={() => handleRecalcularPremiacionOficial(true)}
-                                  title="Asigna los premios y descuenta las unidades del inventario"
-                                >
-                                  <CheckCircle2 size={14} />
-                                  <span>Asignar y descontar stock</span>
-                                </button>
-                              </>
+                              <button
+                                type="button"
+                                className="btn-sync-action primary"
+                                onClick={handleDescontarStockPremios}
+                                disabled={descontandoStock || !torneoDetalle.productosPremios?.length || !resumenStock?.todoSuficiente}
+                                title="Descuenta las unidades asignadas del inventario"
+                              >
+                                <CheckCircle2 size={14} />
+                                <span>{descontandoStock ? "Descontando..." : "Descontar inventario"}</span>
+                              </button>
                             )}
                           </div>
 
@@ -2204,10 +2244,10 @@ export default function Torneos() {
                   <div className="prize-products-header-row" style={{ marginTop: "24px" }}>
                     <div>
                       <div className="pp-title-with-badge">
-                        <h4 className="pp-title">Premios Adicionales / Personalizados</h4>
+                        <h4 className="pp-title">Productos configurados</h4>
                       </div>
                       <p className="pp-subtitle">
-                        Si el torneo tiene premios especiales adicionales (playmats, cajas completas, cartas promo), puedes vincularlos aquí.
+                        Asignación por puesto y unidades que se descontarán del inventario.
                       </p>
                     </div>
 
@@ -2231,104 +2271,10 @@ export default function Torneos() {
                     </div>
                   )}
 
-                  {/* Selector y Vinculación desde el Catálogo */}
-                  <form onSubmit={handleVincularPremioDesdeCatalogo} className="prize-catalog-link-box">
-                    <div className="pcl-title-row">
-                      <span className="pcl-label">Seleccionar Producto del Catálogo de Premios:</span>
-                      <button
-                        type="button"
-                        className="btn-link-nuevo-cat"
-                        onClick={() => setModalCatalogoAbierto(true)}
-                      >
-                        + Crear nuevo producto en catálogo
-                      </button>
-                    </div>
-
-                    <div className="pcl-form-grid">
-                      <div className="pcl-select-wrap">
-                        <select
-                          className="pcl-product-select"
-                          value={premioCatSeleccionadoId}
-                          onChange={(e) => setPremioCatSeleccionadoId(e.target.value)}
-                        >
-                          <option value="">-- Seleccionar producto del catálogo general --</option>
-                          {catalogoPremios.map((cp) => (
-                            <option key={cp.id} value={cp.id}>
-                              {cp.nombre} — Stock: {cp.stock} ({cp.categoria} • {cp.juego})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="pcl-puesto-wrap">
-                        <select
-                          value={premioCatPuesto}
-                          onChange={(e) => setPremioCatPuesto(e.target.value)}
-                        >
-                          <option value="1">🏆 1° Lugar (Campeón)</option>
-                          <option value="2">🥈 2° Lugar (Subcampeón)</option>
-                          <option value="3">🥉 3° Lugar</option>
-                          <option value="4">⭐ 4° Lugar</option>
-                          <option value="top4">🎖️ Top 4 (Puestos 1 al 4)</option>
-                          <option value="top8">🎖️ Top 8 (Puestos 1 al 8)</option>
-                          <option value="todos">🎁 Todos los Participantes (Asistencia)</option>
-                        </select>
-                      </div>
-
-                      <div className="pcl-cant-wrap">
-                        <input
-                          type="number"
-                          min="1"
-                          placeholder="Cant."
-                          value={premioCatCantidad}
-                          onChange={(e) => setPremioCatCantidad(e.target.value)}
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        className="btn-vincular-cat-prize"
-                        disabled={!premioCatSeleccionadoId}
-                      >
-                        <Plus size={15} />
-                        <span>Vincular Premio</span>
-                      </button>
-                    </div>
-
-                    {/* Previsualización del ítem de catálogo seleccionado */}
-                    {(() => {
-                      const selItem = catalogoPremios.find((c) => c.id === premioCatSeleccionadoId);
-                      if (!selItem) return null;
-                      return (
-                        <div className="pcl-preview-banner">
-                          <div className="pcl-preview-thumb">
-                            {selItem.imagen ? (
-                              <img src={selItem.imagen} alt={selItem.nombre} />
-                            ) : (
-                              <Package size={20} />
-                            )}
-                          </div>
-                          <div className="pcl-preview-info">
-                            <strong>{selItem.nombre}</strong>
-                            <span>
-                              Categoría: {selItem.categoria} • Juego: {selItem.juego}
-                              {selItem.valorCop > 0 && ` • Valor Est.: $${Number(selItem.valorCop).toLocaleString("es-CO")} COP`}
-                            </span>
-                          </div>
-                          <div className="pcl-preview-stock">
-                            <span className={`cat-stock-pill ${selItem.stock > 0 ? "has-stock" : "no-stock"}`}>
-                              Stock en inventario: <strong>{selItem.stock} unidades</strong>
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </form>
-
                   {/* Grilla de productos ya vinculados a este torneo */}
                   <div className="prize-products-list-wrapper">
                     <div className="pp-list-header">
-                      <h5>Premios Configurados para este Torneo ({torneoDetalle.productosPremios?.length || 0})</h5>
+                      <h5>Premios del torneo ({torneoDetalle.productosPremios?.length || 0})</h5>
                       <span className="pp-list-counter">
                         {torneoDetalle.participantes?.length || 0} jugadores inscritos
                       </span>
@@ -2337,106 +2283,280 @@ export default function Torneos() {
                     {(!torneoDetalle.productosPremios || torneoDetalle.productosPremios.length === 0) ? (
                       <div className="pp-empty-state">
                         <Package size={34} />
-                        <p>Aún no has vinculado productos de premiación a este torneo.</p>
-                        <small>Selecciona arriba un producto del catálogo (cajas, sobres, cartas promo) para asignarlo automáticamente a los ganadores.</small>
+                        <p>La premiación todavía no está repartida.</p>
+                        <small>Elige productos del catálogo y revisa cómo se asignan antes de guardar.</small>
+                        <button type="button" className="btn-repartir-premios" onClick={abrirModalRepartirPremios}>
+                          <Gift size={15} />
+                          <span>Repartir premiación</span>
+                        </button>
                       </div>
                     ) : (
-                      <>
-                        <div className="prize-products-grid">
-                          {torneoDetalle.productosPremios.map((prod) => {
-                            const puestoLabel =
-                              prod.puesto === "1" ? "🏆 1° Lugar" :
-                              prod.puesto === "2" ? "🥈 2° Lugar" :
-                              prod.puesto === "3" ? "🥉 3° Lugar" :
-                              prod.puesto === "4" ? "⭐ 4° Lugar" :
-                              prod.puesto === "top4" ? "🎖️ Top 4" :
-                              prod.puesto === "top8" ? "🎖️ Top 8" :
-                              prod.puesto === "todos" ? "🎁 Todos los participantes" :
-                              `Puesto ${prod.puesto}`;
+                      <div className="prize-products-grid">
+                        {torneoDetalle.productosPremios.map((prod) => {
+                          const puestoLabel =
+                            prod.puesto === "1" ? "🏆 1° Lugar" :
+                            prod.puesto === "2" ? "🥈 2° Lugar" :
+                            prod.puesto === "3" ? "🥉 3° Lugar" :
+                            prod.puesto === "4" ? "⭐ 4° Lugar" :
+                            prod.puesto === "top4" ? "🎖️ Top 4" :
+                            prod.puesto === "top8" ? "🎖️ Top 8" :
+                            prod.puesto === "todos" ? "🎁 Todos los participantes" :
+                            prod.puesto === "rifa" ? "🎲 Rifa" :
+                            prod.puesto === "divisible" ? "Producto divisible" :
+                            `Puesto ${prod.puesto}`;
 
-                            const catProd = catalogoPremios.find(
-                              (c) => c.id === prod.catalogoId || c.nombre.toLowerCase().trim() === prod.nombre.toLowerCase().trim()
-                            );
+                          const catProd = catalogoPremios.find(
+                            (c) => c.id === prod.catalogoId || c.nombre.toLowerCase().trim() === prod.nombre.toLowerCase().trim()
+                          );
 
-                            return (
-                              <div key={prod.id} className="prize-product-card">
-                                <div className="pp-card-thumb-wrap">
-                                  {prod.imagen ? (
-                                    <img src={prod.imagen} alt={prod.nombre} className="pp-card-thumb-img" />
-                                  ) : (
-                                    <div className="pp-card-thumb-fallback">
-                                      <Package size={22} />
-                                    </div>
-                                  )}
-                                  <span className="pp-card-qty-badge">{prod.cantidad}x</span>
-                                </div>
-
-                                <div className="pp-card-details">
-                                  <span className="pp-card-puesto-tag">{puestoLabel}</span>
-                                  <strong className="pp-card-name" title={prod.nombre}>{prod.nombre}</strong>
-                                  <div className="pp-card-meta-row">
-                                    {catProd ? (
-                                      <span className="pp-card-cat-stock">
-                                        Stock en catálogo: <strong>{catProd.stock}</strong>
-                                      </span>
-                                    ) : (
-                                      prod.valorCop > 0 && (
-                                        <span className="pp-card-valor">
-                                          ${Number(prod.valorCop).toLocaleString("es-CO")} COP
-                                        </span>
-                                      )
-                                    )}
+                          return (
+                            <div key={prod.id} className="prize-product-card">
+                              <div className="pp-card-thumb-wrap">
+                                {prod.imagen ? (
+                                  <img src={prod.imagen} alt={prod.nombre} className="pp-card-thumb-img" />
+                                ) : (
+                                  <div className="pp-card-thumb-fallback">
+                                    <Package size={22} />
                                   </div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  className="btn-del-prize-prod"
-                                  onClick={() => handleEliminarProductoPremio(prod.id)}
-                                  title="Quitar este producto de la premiación de este torneo"
-                                >
-                                  <Trash2 size={14} />
-                                </button>
+                                )}
+                                <span className="pp-card-qty-badge">{prod.cantidad}x</span>
                               </div>
-                            );
-                          })}
-                        </div>
 
-                        {/* Barra de acción para descontar stock */}
-                        <div className="pp-action-footer-bar">
-                          <div className="pp-af-info">
-                            <strong>Descuento automático de inventario:</strong>
-                            <span>Al pulsar el botón se asignan los premios a los ganadores según su puesto y se descuentan las unidades correspondientes del catálogo.</span>
-                          </div>
-
-                          <div className="pp-af-btns">
-                            <button
-                              type="button"
-                              className="btn-asignar-sin-descontar"
-                              onClick={handleAsignarProductosPremios}
-                              disabled={asignandoProductos}
-                              title="Asigna los premios en texto sin alterar el stock del catálogo"
-                            >
-                              Solo Asignar sin Descontar
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-asignar-descontar-primary"
-                              onClick={handleAsignarYDescontarStock}
-                              disabled={descontandoStock}
-                              title="Asigna los premios y descuenta las unidades del inventario"
-                            >
-                              <Sparkles size={15} />
-                              <span>{descontandoStock ? "Descontando stock…" : "Asignar y Descontar del Catálogo"}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </>
+                              <div className="pp-card-details">
+                                <span className="pp-card-puesto-tag">{puestoLabel}</span>
+                                <strong className="pp-card-name" title={prod.nombre}>{prod.nombre}</strong>
+                                <div className="pp-card-meta-row">
+                                  {catProd ? (
+                                    <span className="pp-card-cat-stock">
+                                      Stock en catálogo: <strong>{catProd.stock}</strong>
+                                    </span>
+                                  ) : null}
+                                  {Number(prod.valorCop) > 0 && (
+                                    <span className="pp-card-valor">
+                                      ${Number(prod.valorCop).toLocaleString("es-CO")} COP
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {modalRepartirPremiosAbierto && torneoDetalle && (
+        <div
+          className="torneo-modal-backdrop reparto-modal-backdrop"
+          onClick={() => setModalRepartirPremiosAbierto(false)}
+        >
+          <div
+            className="torneo-modal-dialog modal-large reparto-modal-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reparto-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="torneo-modal-header">
+              <div className="torneo-modal-header-info">
+                <div className="modal-badge-row">
+                  <span className="modal-badge">Reparto personalizado</span>
+                  <span className="modal-state-badge">{torneoDetalle.participantes?.length || 0} participantes</span>
+                </div>
+                <h2 id="reparto-modal-title" className="modal-title">Repartir premiación</h2>
+                <p className="modal-subtitle">Elige productos; el resto se completa en sobres y el efectivo incompleto va a la caja.</p>
+              </div>
+              <button
+                type="button"
+                className="btn-modal-close"
+                onClick={() => setModalRepartirPremiosAbierto(false)}
+                aria-label="Cerrar reparto"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {(() => {
+              const reparto = previsualizacionReparto?.reparto;
+              const sobresDisponibles = catalogoPremios.filter(
+                (producto) => String(producto.categoria || "").trim().toLowerCase() === "sobres"
+              );
+              const productosDisponibles = catalogoPremios.filter(
+                (producto) => producto.id !== productoBaseRepartoId
+              );
+              const montoSeleccionado = productosSeleccionadosReparto.reduce(
+                (total, seleccion) => total + (Number(seleccion.producto.valorCop) || 0) * seleccion.cantidad,
+                0
+              );
+              const noAsignadosPorProducto = (reparto?.productosSinAsignar || []).reduce((resultado, producto) => {
+                resultado.set(producto.id, (resultado.get(producto.id) || 0) + producto.cantidad);
+                return resultado;
+              }, new Map());
+
+              return (
+                <>
+                  <div className="torneo-modal-body reparto-modal-body">
+                    <div className="reparto-layout">
+                      <div className="reparto-main">
+                        <label className="reparto-base-select">
+                          <span>Sobre para completar el pozo</span>
+                          <select
+                            value={productoBaseRepartoId}
+                            onChange={(e) => setProductoBaseRepartoId(e.target.value)}
+                          >
+                            <option value="">No usar sobres; guardar el restante en caja</option>
+                            {sobresDisponibles.map((producto) => (
+                              <option
+                                key={producto.id}
+                                value={producto.id}
+                                disabled={producto.stock < 1 || Number(producto.valorCop) <= 0}
+                              >
+                                {producto.nombre} · ${Number(producto.valorCop || 0).toLocaleString("es-CO")} · Stock {producto.stock}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <div className="reparto-list-heading">
+                          <div>
+                            <h3>Productos del catálogo</h3>
+                            <p>La cantidad elegida es de unidades de producto; las piezas divisibles se reparten por puesto.</p>
+                          </div>
+                        </div>
+
+                        <div className="reparto-product-list">
+                          {productosDisponibles.map((producto) => {
+                            const cantidad = Number(seleccionProductosReparto[producto.id]) || 0;
+                            const sinPrecio = Number(producto.valorCop) <= 0;
+                            const stockAgotado = Number(producto.stock) <= 0;
+                            return (
+                              <div key={producto.id} className={`reparto-product-row ${cantidad > 0 ? "selected" : ""}`}>
+                                <div className="reparto-product-image">
+                                  {producto.imagen ? <img src={producto.imagen} alt="" /> : <Package size={18} />}
+                                </div>
+                                <div className="reparto-product-info">
+                                  <strong>{producto.nombre}</strong>
+                                  <span>{producto.categoria} · Stock {producto.stock}{producto.divisible ? ` · ${producto.partes} piezas` : ""}</span>
+                                </div>
+                                <div className="reparto-product-price">
+                                  {sinPrecio ? <span>Sin valor</span> : `$${Number(producto.valorCop).toLocaleString("es-CO")}`}
+                                </div>
+                                <label className="reparto-quantity">
+                                  <span>Unidades</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max={Math.max(0, Number(producto.stock) || 0)}
+                                    step="1"
+                                    value={cantidad}
+                                    disabled={sinPrecio || stockAgotado}
+                                    aria-label={`Unidades de ${producto.nombre}`}
+                                    onChange={(e) => setSeleccionProductosReparto((actual) => ({
+                                      ...actual,
+                                      [producto.id]: Math.min(
+                                        Math.max(0, Number(producto.stock) || 0),
+                                        Math.floor(Number(e.target.value) || 0)
+                                      ),
+                                    }))}
+                                  />
+                                </label>
+                              </div>
+                            );
+                          })}
+                          {productosDisponibles.length === 0 && (
+                            <p className="reparto-empty">No hay otros productos en el catálogo para seleccionar.</p>
+                          )}
+                        </div>
+                        <p className="reparto-kit-note">
+                          Los kits Bandai gratuitos ya asignados se conservan aparte y no consumen el pozo.
+                        </p>
+                      </div>
+
+                      <aside className="reparto-summary">
+                        <div className="reparto-pool-total">
+                          <span>Pozo después de CC Coins</span>
+                          <strong>${(reparto?.poolRestanteCOP || 0).toLocaleString("es-CO")}</strong>
+                          <small>Recaudo ${((reparto?.totalInscripcionCOP) || 0).toLocaleString("es-CO")} − CC Coins ${((reparto?.montoCcCoinsCOP) || 0).toLocaleString("es-CO")}</small>
+                        </div>
+
+                        {reparto ? (
+                          <>
+                            <dl className="reparto-totals">
+                              <div><dt>Productos asignados</dt><dd>${reparto.costoProductosCOP.toLocaleString("es-CO")}</dd></div>
+                              {montoSeleccionado > reparto.costoProductosCOP && (
+                                <div><dt>Productos no asignados</dt><dd>${(montoSeleccionado - reparto.costoProductosCOP).toLocaleString("es-CO")}</dd></div>
+                              )}
+                              <div><dt>Sobres para puestos</dt><dd>{Object.values(reparto.sobresPorPuesto).reduce((a, b) => a + b, 0)}</dd></div>
+                              <div><dt>Sobre de rifa</dt><dd>{reparto.sobresRifa}</dd></div>
+                              <div className="reparto-balance"><dt>Queda en caja</dt><dd>${reparto.saldoRestanteCOP.toLocaleString("es-CO")}</dd></div>
+                            </dl>
+
+                            <div className="reparto-preview">
+                              <h3>Vista por puesto</h3>
+                              {Array.from({ length: reparto.puestosPremiados }, (_, indice) => indice + 1).map((puesto) => {
+                                const jugadores = (torneoDetalle.participantes || []).filter(
+                                  (participante) => parseInt(String(participante.puesto || "").replace(/\D/g, ""), 10) === puesto
+                                );
+                                const premios = jugadores.flatMap(
+                                  (jugador) => reparto.premiosPorParticipante.get(jugador.id) || []
+                                );
+                                const descripcion = premios.map((premio) => `${premio.cantidad}x ${premio.nombre}`).join(" · ");
+                                return (
+                                  <div key={puesto} className="reparto-preview-row">
+                                    <span>{puesto}°</span>
+                                    <strong>{descripcion || "Sin producto asignado"}</strong>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </>
+                        ) : (
+                          <p className="reparto-error">{previsualizacionReparto?.error || "No se pudo calcular la distribución."}</p>
+                        )}
+                      </aside>
+                    </div>
+
+                    {noAsignadosPorProducto.size > 0 && (
+                      <div className="reparto-warning">
+                        <AlertCircle size={16} />
+                        <span>
+                          No se asignarán: {[...noAsignadosPorProducto.entries()].map(([id, cantidad]) => {
+                            const producto = catalogoPremios.find((item) => item.id === id);
+                            return `${cantidad}x ${producto?.nombre || "producto"}`;
+                          }).join(", ")}. Ese valor queda disponible en caja.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="reparto-modal-footer">
+                    <button
+                      type="button"
+                      className="btn-cancel"
+                      onClick={() => setModalRepartirPremiosAbierto(false)}
+                      disabled={guardandoReparto}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-reparto-save"
+                      onClick={handleGuardarReparticion}
+                      disabled={guardandoReparto || !reparto || torneoDetalle.stockPremiosDescontado || !torneoDetalle.participantes?.length}
+                    >
+                      <CheckCircle2 size={16} />
+                      {guardandoReparto ? "Guardando..." : "Guardar reparto"}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -2715,9 +2835,9 @@ export default function Torneos() {
                       <Package size={18} />
                     </div>
                     <div className="ipci-text">
-                      <strong>Premiación 100% en Productos de la Tienda (Catálogo)</strong>
+                      <strong>Productos pendientes de repartir</strong>
                       <p>
-                        No se entrega dinero en efectivo ni se requiere ingresar premios manualmente. Los premios (Displays, Sobres Oficiales, Tournament Packs y Cartas Winner) se vinculan automáticamente desde el Catálogo de Premios físicos según los puestos y se descuentan del inventario al confirmar.
+                        El torneo se crea con las CC Coins por victorias. Después eliges los premios del catálogo y revisas la asignación; el inventario no se descuenta al guardar.
                       </p>
                     </div>
                   </div>
@@ -2733,7 +2853,7 @@ export default function Torneos() {
                   </div>
                   {participantesParseados.length > 0 && (
                     <span className="parsed-pool-calc">
-                      <Sparkles size={13} /> Premiación física de catálogo activa
+                      <Sparkles size={13} /> Productos físicos pendientes de asignar
                     </span>
                   )}
                 </div>
@@ -2747,9 +2867,12 @@ export default function Torneos() {
                   <div className="parsed-table-wrap">
                     {/* Resumen Económico del Torneo a Importar */}
                     {(() => {
+                      const sobreBase = seleccionarSobreBase(catalogoPremios, null, importJuego, PRECIO_SOBRE_DEFECTO);
                       const calculoPrev = calcularPremiacionOficialOnePiece(
                         participantesParseados.length,
-                        participantesParseados
+                        participantesParseados,
+                        sobreBase?.valorCop || PRECIO_SOBRE_DEFECTO,
+                        Number(importCosto) || 26000
                       );
                       return (
                         <div className="import-economic-summary-banner">
@@ -2762,12 +2885,14 @@ export default function Torneos() {
                             <strong>${calculoPrev.montoCcCoinsCOP.toLocaleString("es-CO")} COP ({calculoPrev.totalWins} Wins)</strong>
                           </div>
                           <div className="ies-item highlight-packs">
-                            <span>📦 Pool Sobres Tienda</span>
-                            <strong>${calculoPrev.poolRestanteCOP.toLocaleString("es-CO")} COP ({calculoPrev.totalSobresTienda} Sobres)</strong>
+                            <span>Pozo después de CC Coins</span>
+                            <strong>${calculoPrev.poolRestanteCOP.toLocaleString("es-CO")} COP</strong>
                           </div>
                           <div className="ies-item highlight-payout">
-                            <span>Retorno de Premios</span>
-                            <strong className="text-green">100% (${calculoPrev.retornoPremiosTotalCOP.toLocaleString("es-CO")} COP)</strong>
+                            <span>Rifa al repartir</span>
+                            <strong className="text-green">
+                              {calculoPrev.sobresRifa ? "1 sobre reservado" : participantesParseados.length === 4 ? "No aplica con 4" : participantesParseados.length < 5 ? "Disponible desde 5" : "Pozo insuficiente"}
+                            </strong>
                           </div>
                         </div>
                       );
@@ -2783,19 +2908,20 @@ export default function Torneos() {
                           <th>Victorias</th>
                           <th>🪙 CC Coins</th>
                           <th>OMW %</th>
-                          <th>Premio Total Asignado</th>
+                          <th>Premios de tienda</th>
                         </tr>
                       </thead>
                       <tbody>
                         {(() => {
                           const calculoPrev = calcularPremiacionOficialOnePiece(
                             participantesParseados.length,
-                            participantesParseados
+                            participantesParseados,
+                            seleccionarSobreBase(catalogoPremios, null, importJuego, PRECIO_SOBRE_DEFECTO)?.valorCop || PRECIO_SOBRE_DEFECTO,
+                            Number(importCosto) || 26000
                           );
                           return participantesParseados.map((p, idx) => {
                             const numP = parseInt(String(p.puesto || "").replace(/\D/g, ""), 10);
                             const isTop = numP && numP <= calculoPrev.puestosPremiados;
-                            const sobresTop = calculoPrev.sobresPorPuesto[numP] || 0;
                             const wins = p.wins !== undefined && p.wins !== null
                               ? Number(p.wins)
                               : Math.floor((Number(p.puntos) || 0) / 3);
@@ -2826,11 +2952,8 @@ export default function Torneos() {
                                 <td className="cell-omw">{p.omw || "-"}</td>
                                 <td className="cell-prize">
                                   <span className="prize-preview-badge">
-                                    🪙 {ccCoins} Coins + {numP === 1
-                                      ? `🏆 Winner + ${sobresTop}x Sobres + Pack`
-                                      : isTop
-                                      ? `${numP === 2 ? "🥈" : numP === 3 ? "🥉" : "⭐"} ${sobresTop}x Sobres + Pack`
-                                      : "🎁 1x Tournament Pack (Elegible Rifa)"}
+                                    {numP === 1 ? "Winner Pack si hay stock · " : ""}
+                                    Sobres y productos pendientes
                                   </span>
                                 </td>
                               </tr>
@@ -2839,12 +2962,18 @@ export default function Torneos() {
                         })()}
                       </tbody>
                     </table>
-                    {participantesParseados.length >= 4 && (
+                    {participantesParseados.length >= 5 && (
                       <div className="import-rifa-note">
                         <Gift size={15} />
                         <span>
-                          <strong>1 Sobre de Rifa Oficial Incluido:</strong> Se sorteará al registrar el torneo entre los {Math.max(0, participantesParseados.length - (participantesParseados.length > 12 ? (participantesParseados.length >= 16 ? 6 : 5) : 4))} participantes fuera del Top premiado.
+                          <strong>Rifa:</strong> se reserva un sobre al guardar el reparto; participan quienes reciban máximo 1 sobre de tienda.
                         </span>
+                      </div>
+                    )}
+                    {participantesParseados.length === 4 && (
+                      <div className="import-rifa-note">
+                        <Gift size={15} />
+                        <span>No aplica rifa para torneos de 4 participantes.</span>
                       </div>
                     )}
                   </div>

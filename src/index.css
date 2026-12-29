@@ -9260,6 +9260,439 @@ img {
   max-width: 960px;
 }
 
+.reparto-modal-backdrop {
+  z-index: 10020;
+}
+
+.torneo-modal-dialog.reparto-modal-dialog {
+  max-width: 1120px;
+  max-height: 94vh;
+}
+
+.torneo-modal-body.reparto-modal-body {
+  padding: 18px 24px;
+}
+
+.reparto-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(290px, 0.85fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.reparto-main {
+  min-width: 0;
+}
+
+.reparto-base-select {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 22px;
+  color: var(--texto);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reparto-base-select select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--texto);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.reparto-list-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.reparto-list-heading h3,
+.reparto-preview h3 {
+  margin: 0;
+  color: var(--texto);
+  font-size: 15px;
+}
+
+.reparto-list-heading p {
+  margin: 4px 0 0;
+  color: var(--texto-suave);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.reparto-product-list {
+  max-height: 390px;
+  overflow: auto;
+  border-top: 1px solid var(--borde);
+}
+
+.reparto-product-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) minmax(80px, auto) 82px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--t10);
+}
+
+.reparto-product-row.selected {
+  background: rgba(91, 63, 209, 0.09);
+}
+
+.reparto-product-image {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  color: var(--texto-suave);
+  background: var(--img-fondo);
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.reparto-product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.reparto-product-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.reparto-product-info strong {
+  overflow: hidden;
+  color: var(--texto);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reparto-product-info span,
+.reparto-product-price {
+  color: var(--texto-suave);
+  font-size: 11px;
+}
+
+.reparto-product-price {
+  color: #b7aaff;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.reparto-quantity {
+  display: grid;
+  gap: 3px;
+  color: var(--texto-suave);
+  font-size: 10px;
+}
+
+.reparto-quantity input {
+  width: 72px;
+  height: 32px;
+  padding: 0 7px;
+  color: var(--texto);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+}
+
+.reparto-quantity input:focus-visible,
+.reparto-base-select select:focus-visible,
+.reparto-modal-dialog button:focus-visible {
+  outline: 2px solid #a99aff;
+  outline-offset: 2px;
+}
+
+.reparto-kit-note,
+.reparto-empty {
+  margin: 10px 0 0;
+  color: var(--texto-suave);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.reparto-summary {
+  position: sticky;
+  top: 0;
+  padding: 16px;
+  background: linear-gradient(160deg, rgba(91, 63, 209, 0.17), var(--t04) 60%);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+
+.reparto-pool-total {
+  display: grid;
+  gap: 7px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.reparto-pool-total span {
+  color: var(--texto-suave);
+  font-size: 12px;
+}
+
+.reparto-pool-total strong {
+  color: var(--texto);
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.reparto-pool-total small {
+  color: var(--texto-suave);
+  font-size: 10px;
+}
+
+.reparto-totals {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0;
+}
+
+.reparto-totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--texto-suave);
+  font-size: 12px;
+}
+
+.reparto-totals dd {
+  margin: 0;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.reparto-totals .reparto-balance {
+  padding-top: 9px;
+  color: #b7aaff;
+  border-top: 1px solid var(--borde);
+  font-weight: 700;
+}
+
+.reparto-totals .reparto-balance dd {
+  color: #b7aaff;
+}
+
+.reparto-preview {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--borde);
+}
+
+.reparto-preview-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  color: var(--texto);
+  font-size: 11px;
+}
+
+.reparto-preview-row > span {
+  color: #b7aaff;
+  font-weight: 800;
+}
+
+.reparto-preview-row strong {
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.reparto-warning,
+.reparto-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  color: #ffd58a;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.reparto-error {
+  color: #ffb4b4;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.reparto-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px;
+  background: var(--fondo-panel);
+  border-top: 1px solid var(--borde);
+}
+
+.btn-repartir-premios,
+.btn-reparto-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: #fff;
+  background: var(--acento);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-repartir-premios:disabled,
+.btn-reparto-save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-reparto-save {
+  min-width: 160px;
+}
+
+.torneo-saldos-caja {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+  gap: 18px;
+  align-items: center;
+  margin: 0 0 22px;
+  padding: 16px 20px;
+  background: var(--fondo-panel);
+  border: 1px solid var(--borde);
+  border-left: 3px solid #8e7af0;
+  border-radius: 10px;
+}
+
+.tsc-heading h2 {
+  margin: 0;
+  color: var(--texto);
+  font-size: 15px;
+}
+
+.tsc-heading p,
+.tsc-empty,
+.tsc-error {
+  margin: 4px 0 0;
+  color: var(--texto-suave);
+  font-size: 11px;
+}
+
+.tsc-heading > strong {
+  display: block;
+  margin-top: 8px;
+  color: #b7aaff;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tsc-entries {
+  display: grid;
+  gap: 6px;
+  max-height: 150px;
+  overflow: auto;
+}
+
+.tsc-entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 5px;
+  color: var(--texto-suave);
+  border-bottom: 1px solid var(--t08);
+  font-size: 11px;
+}
+
+.tsc-entry span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tsc-entry strong {
+  color: var(--texto);
+  white-space: nowrap;
+}
+
+.tsc-error {
+  color: #ffb4b4;
+}
+
+.torneo-rifa-nota {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  color: var(--texto-suave);
+  background: var(--t04);
+  border: 1px solid var(--borde);
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.btn-repartir-premios:focus-visible,
+.btn-reparto-save:focus-visible {
+  outline: 2px solid #b7aaff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .reparto-modal-body {
+    padding: 14px;
+  }
+
+  .reparto-layout,
+  .torneo-saldos-caja {
+    grid-template-columns: 1fr;
+  }
+
+  .reparto-summary {
+    position: static;
+  }
+
+  .reparto-product-row {
+    grid-template-columns: 40px minmax(0, 1fr) 72px;
+    gap: 9px;
+  }
+
+  .reparto-product-image {
+    width: 38px;
+    height: 38px;
+  }
+
+  .reparto-product-price {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .reparto-quantity {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .reparto-modal-footer {
+    padding: 12px 14px;
+  }
+}
+
 .torneo-modal-header {
   display: flex;
   justify-content: space-between;

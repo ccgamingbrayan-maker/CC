@@ -66,3 +66,264 @@ export function formatearPicks(picks) {
   if (picks.length === 1) return String(picks[0]);
   return `${picks.slice(0, -1).join(', ')} y ${picks[picks.length - 1]}`;
 }
+
+const PORCENTAJES_PREMIO = {
+  top4: [45, 28, 18, 9],
+  top5: [40, 25, 16, 12, 7],
+  top6: [38, 22, 15, 12, 5, 8],
+};
+
+function puestoMaximoPremiado(numJugadores) {
+  if (numJugadores > 12) return numJugadores >= 16 ? 6 : 5;
+  return Math.min(4, numJugadores);
+}
+
+function porcentajesParaTorneo(numJugadores) {
+  if (numJugadores >= 16) return PORCENTAJES_PREMIO.top6;
+  if (numJugadores > 12) return PORCENTAJES_PREMIO.top5;
+  return PORCENTAJES_PREMIO.top4;
+}
+
+export function calcularReparticionPersonalizada({
+  participantes = [],
+  productosSeleccionados = [],
+  productoSobre = null,
+  costoInscripcion = 0,
+  valorPorWinCcCoin = 2000,
+}) {
+  const jugadores = Array.isArray(participantes) ? participantes : [];
+  const numJugadores = jugadores.length;
+  const costo = Math.max(0, Number(costoInscripcion) || 0);
+  const totalInscripcionCOP = numJugadores * costo;
+  const totalWins = jugadores.reduce((total, jugador) => total + winsDe(jugador), 0);
+  const montoCcCoinsCOP = totalWins * valorPorWinCcCoin;
+  const poolRestanteCOP = Math.max(0, totalInscripcionCOP - montoCcCoinsCOP);
+  const precioSobre = Math.max(0, Number(productoSobre?.valorCop) || 0);
+  const sobresRifa = numJugadores >= 5 && precioSobre > 0 && poolRestanteCOP >= precioSobre ? 1 : 0;
+  const presupuestoPremios = poolRestanteCOP - sobresRifa * precioSobre;
+  const puestosPremiados = puestoMaximoPremiado(numJugadores);
+  const pesos = porcentajesParaTorneo(numJugadores).slice(0, puestosPremiados);
+  const participantesPorPuesto = new Map();
+  for (const jugador of jugadores) {
+    const puesto = numeroPuesto(jugador.puesto);
+    if (!puesto || puesto > puestosPremiados) continue;
+    const grupo = participantesPorPuesto.get(puesto) || [];
+    grupo.push(jugador);
+    participantesPorPuesto.set(puesto, grupo);
+  }
+  for (const grupo of participantesPorPuesto.values()) {
+    grupo.sort((a, b) => winsDe(b) - winsDe(a) || String(a.id).localeCompare(String(b.id)));
+  }
+  const pesosActivos = pesos
+    .map((peso, indice) => ({ puesto: indice + 1, peso }))
+    .filter(({ puesto }) => participantesPorPuesto.has(puesto));
+  const sumaPesos = pesosActivos.reduce((total, entrada) => total + entrada.peso, 0);
+  const presupuestoPorPuesto = new Map(
+    pesosActivos.map(({ puesto, peso }) => [
+      puesto,
+      sumaPesos > 0 ? (presupuestoPremios * peso) / sumaPesos : 0,
+    ])
+  );
+
+  const premiosPorParticipante = new Map(jugadores.map((jugador) => [jugador.id, []]));
+  const productosConfigurados = [];
+  const productosSinAsignar = [];
+  const presupuestoDisponible = new Map(presupuestoPorPuesto);
+  const costoPorPuesto = new Map([...presupuestoPorPuesto.keys()].map((puesto) => [puesto, 0]));
+  const cantidadPorPuesto = new Map([...presupuestoPorPuesto.keys()].map((puesto) => [puesto, 0]));
+  let costoProductosCOP = 0;
+
+  const agregarPremio = (jugador, producto, cantidad, puesto, extras = {}) => {
+    if (!jugador || cantidad <= 0) return;
+    const premios = premiosPorParticipante.get(jugador.id);
+    const existente = premios.find(
+      (premio) => premio.catalogoId === producto.id && premio.puesto === String(puesto)
+    );
+    if (existente) {
+      existente.cantidad += cantidad;
+      if (extras.picks) existente.picks = [...(existente.picks || []), ...extras.picks];
+    } else {
+      premios.push({
+        id: `${producto.id}-${puesto}-${premios.length}`,
+        catalogoId: producto.id,
+        nombre: producto.nombre,
+        categoria: producto.categoria,
+        imagen: producto.imagen,
+        cantidad,
+        puesto: String(puesto),
+        valorCop: Number(producto.valorCop) || 0,
+        ...extras,
+      });
+    }
+  };
+
+  const jugadorParaPuesto = (puesto, indice) => {
+    const grupo = participantesPorPuesto.get(puesto) || [];
+    return grupo.length > 0 ? grupo[indice % grupo.length] : null;
+  };
+
+  for (const seleccionado of productosSeleccionados) {
+    const producto = seleccionado.producto;
+    const cantidad = Math.max(0, Math.floor(Number(seleccionado.cantidad) || 0));
+    const precio = Math.max(0, Number(producto?.valorCop) || 0);
+    if (!producto || cantidad === 0 || precio === 0) continue;
+
+    for (let copia = 0; copia < cantidad; copia += 1) {
+      if (producto.divisible === true) {
+        const partes = Number(producto.partes);
+        if (!Number.isInteger(partes) || partes < 2) {
+          throw new Error(`El producto divisible "${producto.nombre}" debe tener al menos 2 partes.`);
+        }
+        const costoParte = precio / partes;
+        const costoTemporal = new Map(presupuestoDisponible);
+        const asignacionPartes = [];
+        for (let parte = 1; parte <= partes; parte += 1) {
+          const puestos = [...costoTemporal.keys()];
+          let asignado = false;
+          for (let indice = 0; indice < puestos.length; indice += 1) {
+            const puesto = puestos[(parte - 1 + indice) % puestos.length];
+            if (costoTemporal.get(puesto) + 1e-7 < costoParte) continue;
+            costoTemporal.set(puesto, costoTemporal.get(puesto) - costoParte);
+            asignacionPartes.push({ puesto, parte });
+            asignado = true;
+            break;
+          }
+          if (!asignado) break;
+        }
+        if (asignacionPartes.length !== partes) {
+          productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad: 1 });
+          continue;
+        }
+
+        for (const [puesto, presupuesto] of costoTemporal) {
+          presupuestoDisponible.set(puesto, presupuesto);
+        }
+        const partesPorPuesto = new Map();
+        for (const { puesto, parte } of asignacionPartes) {
+          const indiceParte = cantidadPorPuesto.get(puesto);
+          agregarPremio(jugadorParaPuesto(puesto, indiceParte), producto, 1, puesto, {
+            divisible: true,
+            partes,
+            picks: [copia * partes + parte],
+          });
+          cantidadPorPuesto.set(puesto, indiceParte + 1);
+          partesPorPuesto.set(puesto, (partesPorPuesto.get(puesto) || 0) + 1);
+          costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + costoParte);
+        }
+        costoProductosCOP += precio;
+        productosConfigurados.push({
+          id: `reparto-${producto.id}-${productosConfigurados.length}`,
+          catalogoId: producto.id,
+          nombre: producto.nombre,
+          categoria: producto.categoria,
+          imagen: producto.imagen,
+          cantidad: 1,
+          puesto: 'divisible',
+          valorCop: precio,
+          divisible: true,
+          partes,
+          repartoPorPuesto: Object.fromEntries(partesPorPuesto),
+        });
+        continue;
+      }
+
+      const puesto = [...presupuestoDisponible.keys()].find(
+        (actual) => presupuestoDisponible.get(actual) + 1e-7 >= precio
+      );
+      const jugador = puesto ? jugadorParaPuesto(puesto, cantidadPorPuesto.get(puesto)) : null;
+      if (!puesto || !jugador) {
+        productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad: 1 });
+        continue;
+      }
+
+      presupuestoDisponible.set(puesto, presupuestoDisponible.get(puesto) - precio);
+      costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + precio);
+      cantidadPorPuesto.set(puesto, cantidadPorPuesto.get(puesto) + 1);
+      costoProductosCOP += precio;
+      agregarPremio(jugador, producto, 1, puesto);
+      productosConfigurados.push({
+        id: `reparto-${producto.id}-${productosConfigurados.length}`,
+        catalogoId: producto.id,
+        nombre: producto.nombre,
+        categoria: producto.categoria,
+        imagen: producto.imagen,
+        cantidad: 1,
+        puesto: String(puesto),
+        valorCop: precio,
+      });
+    }
+  }
+
+  const sobresPorPuesto = {};
+  const sobresConfigurados = [];
+  let costoSobresCOP = 0;
+  if (productoSobre && precioSobre > 0) {
+    for (const [puesto, presupuesto] of presupuestoDisponible) {
+      const cantidad = Math.floor((presupuesto + 1e-7) / precioSobre);
+      if (cantidad <= 0) continue;
+      const indiceInicial = cantidadPorPuesto.get(puesto);
+      if (!jugadorParaPuesto(puesto, indiceInicial)) continue;
+      sobresPorPuesto[puesto] = cantidad;
+      for (let sobre = 0; sobre < cantidad; sobre += 1) {
+        const indice = cantidadPorPuesto.get(puesto);
+        const jugador = jugadorParaPuesto(puesto, indice);
+        agregarPremio(jugador, productoSobre, 1, puesto);
+        cantidadPorPuesto.set(puesto, indice + 1);
+      }
+      sobresConfigurados.push({
+        id: `reparto-sobres-${productoSobre.id}-${puesto}`,
+        catalogoId: productoSobre.id,
+        nombre: productoSobre.nombre,
+        categoria: productoSobre.categoria,
+        imagen: productoSobre.imagen,
+        cantidad,
+        puesto: String(puesto),
+        valorCop: precioSobre,
+      });
+      const costoPuesto = cantidad * precioSobre;
+      presupuestoDisponible.set(puesto, presupuesto - costoPuesto);
+      costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + costoPuesto);
+      costoSobresCOP += costoPuesto;
+    }
+  }
+  productosConfigurados.push(...sobresConfigurados);
+
+  if (sobresRifa > 0 && productoSobre) {
+    productosConfigurados.push({
+      id: `reparto-rifa-${productoSobre.id}`,
+      catalogoId: productoSobre.id,
+      nombre: `${productoSobre.nombre} (Rifa)`,
+      categoria: productoSobre.categoria,
+      imagen: productoSobre.imagen,
+      cantidad: sobresRifa,
+      puesto: 'rifa',
+      valorCop: precioSobre,
+    });
+  }
+
+  const saldoRestanteCOP = Math.max(
+    0,
+    Math.round(poolRestanteCOP - costoProductosCOP - costoSobresCOP - sobresRifa * precioSobre)
+  );
+
+  return {
+    numJugadores,
+    totalInscripcionCOP,
+    totalWins,
+    montoCcCoinsCOP,
+    poolRestanteCOP,
+    presupuestoPremios,
+    precioSobre,
+    sobresRifa,
+    sobresPorPuesto,
+    puestosPremiados,
+    presupuestoPorPuesto: Object.fromEntries(presupuestoPorPuesto),
+    costoPorPuesto: Object.fromEntries(costoPorPuesto),
+    costoProductosCOP,
+    costoSobresCOP,
+    saldoRestanteCOP,
+    productosConfigurados,
+    productosSinAsignar,
+    premiosPorParticipante,
+  };
+}

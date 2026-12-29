@@ -498,65 +498,46 @@ export async function revertirDescuentoStockCatalogoPorTorneo(torneoId) {
 
 export function obtenerResumenStockTorneo(torneo) {
   if (!torneo) return null;
-  const participantes = torneo.participantes || [];
   const catalogo = catalogoCache;
-
-  const prodWinner = catalogo.find((p) => p.categoria === 'Kits de Torneo' || p.nombre.toLowerCase().includes('winner'));
-  const prodPack = catalogo.find((p) => p.categoria === 'Sobres de Torneo' || p.nombre.toLowerCase().includes('tournament pack'));
-  const baseId = torneo.productoBasePremioId;
-  const prodSobres = seleccionarSobreBase(catalogo, baseId, torneo.juego || 'One Piece TCG', PRECIO_SOBRE_DEFECTO);
-
-  const precioSobre = prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO;
-  const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, precioSobre);
-  const requeridos = [];
-
-  if (prodSobres) {
-    requeridos.push({
-      id: prodSobres.id,
-      nombre: prodSobres.nombre,
-      categoria: prodSobres.categoria,
-      imagen: prodSobres.imagen,
-      requerido: calculo.totalSobresTienda,
-      stockActual: prodSobres.stock || 0,
-      suficiente: (prodSobres.stock || 0) >= calculo.totalSobresTienda,
-      detalle: `${calculo.sobresTop} para el Top + ${calculo.sobresRifa} para la Rifa`,
-    });
+  const requeridosPorProducto = new Map();
+  for (const producto of torneo.productosPremios || []) {
+    const productoId = producto.catalogoId || producto.id;
+    if (!productoId) continue;
+    const actual = requeridosPorProducto.get(productoId) || {
+      id: productoId,
+      nombre: producto.nombre,
+      categoria: producto.categoria || '',
+      imagen: producto.imagen || '',
+      requerido: 0,
+      puestos: [],
+    };
+    const cantidad = Math.max(0, entero(producto.cantidad));
+    const aplicaATodos = ['todos', 'participacion', 'participante'].includes(
+      String(producto.puesto || '').trim().toLowerCase()
+    );
+    actual.requerido += cantidad * (aplicaATodos ? (torneo.participantes || []).length : 1);
+    actual.puestos.push(producto.puesto);
+    requeridosPorProducto.set(productoId, actual);
   }
-  if (prodWinner) {
-    requeridos.push({
-      id: prodWinner.id,
-      nombre: prodWinner.nombre,
-      categoria: prodWinner.categoria,
-      imagen: prodWinner.imagen,
-      requerido: 1,
-      stockActual: prodWinner.stock || 0,
-      suficiente: (prodWinner.stock || 0) >= 1,
-      detalle: '1 sobre para el 1er Lugar (Campeón)',
-    });
-  }
-  if (prodPack) {
-    const req = participantes.length;
-    requeridos.push({
-      id: prodPack.id,
-      nombre: prodPack.nombre,
-      categoria: prodPack.categoria,
-      imagen: prodPack.imagen,
-      requerido: req,
-      stockActual: prodPack.stock || 0,
-      suficiente: (prodPack.stock || 0) >= req,
-      detalle: `${req} sobres (1 por cada jugador inscrito)`,
-    });
-  }
+  const requeridos = [...requeridosPorProducto.values()].map((item) => {
+    const producto = catalogo.find((p) => p.id === item.id);
+    const stockActual = producto?.stock || 0;
+    return {
+      ...item,
+      nombre: producto?.nombre || item.nombre,
+      categoria: producto?.categoria || item.categoria,
+      imagen: producto?.imagen || item.imagen,
+      stockActual,
+      suficiente: stockActual >= item.requerido,
+      detalle: item.puestos.map((puesto) => puesto === 'todos' ? 'participación' : puesto === 'rifa' ? 'rifa' : `puesto ${puesto}`).join(', '),
+    };
+  });
 
   return {
     requeridos,
     todoSuficiente: requeridos.every((r) => r.suficiente),
-    calculo,
     stockDescontado: !!torneo.stockPremiosDescontado,
     fechaDescuento: torneo.fechaUltimoDescuentoStock,
-    prodSobres,
-    prodWinner,
-    prodPack,
   };
 }
 
@@ -575,6 +556,106 @@ export async function guardarProductosPremiosTorneo(torneoId, productos) {
     .eq('id', torneoId);
   check(error);
   return cargarTorneo(torneoId);
+}
+
+export async function listarSaldosPremiosTorneo() {
+  const { data, error } = await supabase
+    .from('caja_saldos_torneos')
+    .select('id, torneo_id, nombre_torneo, fecha_torneo, monto_cop, actualizado_en')
+    .order('fecha_torneo', { ascending: false });
+  check(error);
+  return (data || []).map((fila) => ({
+    id: fila.id,
+    torneoId: fila.torneo_id,
+    nombreTorneo: fila.nombre_torneo,
+    fechaTorneo: fila.fecha_torneo,
+    montoCop: numero(fila.monto_cop),
+    actualizadoEn: fila.actualizado_en,
+  }));
+}
+
+function aplicaProductoAlPuesto(producto, puesto) {
+  const destino = String(producto.puesto || '').toLowerCase().trim();
+  if (destino === 'todos' || destino === 'participacion' || destino === 'participante') return true;
+  if (destino === 'top4') return puesto !== null && puesto <= 4;
+  if (destino === 'top8') return puesto !== null && puesto <= 8;
+  return puesto !== null && String(puesto) === destino;
+}
+
+function resumirProductos(productos) {
+  const premios = productos
+    .map((producto) => `${producto.cantidad > 1 ? `${producto.cantidad}x ` : '1x '}${producto.nombre}`)
+    .join(' + ');
+  return premios || null;
+}
+
+export async function guardarReparticionPersonalizadaTorneo(torneoId, reparto, productoBaseId) {
+  const torneo = await cargarTorneo(torneoId);
+  if (!torneo) throw new Error('Torneo no encontrado.');
+  if (torneo.stockPremiosDescontado) {
+    throw new Error('Revierte el descuento de inventario antes de cambiar la premiación.');
+  }
+
+  const catalogo = await listarCatalogoPremios();
+  const requeridos = new Map();
+  for (const producto of reparto.productosConfigurados || []) {
+    const id = producto.catalogoId || producto.id;
+    requeridos.set(id, (requeridos.get(id) || 0) + Math.max(0, entero(producto.cantidad)));
+  }
+  for (const [id, cantidad] of requeridos) {
+    const producto = catalogo.find((item) => item.id === id);
+    if (!producto) throw new Error(`El producto ${id} ya no existe en el catálogo.`);
+    if (producto.stock < cantidad) {
+      throw new Error(`Stock insuficiente para ${producto.nombre}: se necesitan ${cantidad} y hay ${producto.stock}.`);
+    }
+  }
+
+  const productosGratis = (torneo.productosPremios || []).filter(
+    (producto) => Number(producto.valorCop) === 0
+      || ['kits de torneo', 'sobres de torneo'].includes(String(producto.categoria || '').trim().toLowerCase())
+  );
+  const productosTorneo = [...(reparto.productosConfigurados || []), ...productosGratis];
+  const { error: errorTorneo } = await supabase
+    .from('torneos')
+    .update({
+      productos_premios: productosTorneo,
+      producto_base_premio_id: productoBaseId || null,
+      ganador_rifa: null,
+      actualizado_en: new Date().toISOString(),
+    })
+    .eq('id', torneoId);
+  check(errorTorneo);
+
+  for (const participante of torneo.participantes) {
+    const puesto = numeroPuesto(participante.puesto);
+    const premiosGratis = productosGratis.filter((producto) => aplicaProductoAlPuesto(producto, puesto));
+    const premiosRepartidos = reparto.premiosPorParticipante.get(participante.id) || [];
+    const productos = [...premiosRepartidos, ...premiosGratis];
+    const { error } = await supabase
+      .from('torneo_inscripciones')
+      .update({
+        premio_ganado: resumirProductos(productos),
+        productos_premios: productos,
+      })
+      .eq('id', participante.id);
+    check(error);
+  }
+
+  const { error: errorSaldo } = await supabase
+    .from('caja_saldos_torneos')
+    .upsert({
+      torneo_id: torneo.id,
+      nombre_torneo: torneo.nombre,
+      fecha_torneo: String(torneo.fecha || new Date().toISOString()).slice(0, 10),
+      monto_cop: reparto.saldoRestanteCOP,
+      actualizado_en: new Date().toISOString(),
+    }, { onConflict: 'torneo_id' });
+  check(errorSaldo);
+
+  return {
+    torneo: await cargarTorneo(torneoId),
+    saldos: await listarSaldosPremiosTorneo(),
+  };
 }
 
 export async function asignarProductosPremiosTorneo(torneoId, { descontarStock = false } = {}) {
@@ -641,10 +722,10 @@ export async function asignarProductosPremiosTorneo(torneoId, { descontarStock =
 // ---------------------------------------------------------------------------
 // Reglas oficiales de premiacion One Piece (Capsule Corp Gaming)
 // ---------------------------------------------------------------------------
-// - El 100% de la inscripcion se devuelve en premios.
+// - El recaudo se distribuye entre CC Coins, premios de catálogo y caja de saldos.
 // - Cada victoria = 1 CC Coin = $2.000 COP para el Prize Wall.
 // - Lo que queda del pozo se convierte en sobres de tienda.
-// - Rifa: 1 sobre para los que no quedaron en el Top premiado (con 4 jugadores o mas).
+// - Rifa: 1 sobre desde cinco jugadores, excepto torneos de cuatro.
 // - Con mas de 12 jugadores la premiacion en sobres se extiende al Top 5 (13-15) o Top 6 (16+).
 // - Todos reciben 1 Tournament Pack; el 1° recibe ademas el sobre Winner.
 export function calcularPremiacionOficialOnePiece(numJugadores, participantes = [], precioSobre = PRECIO_SOBRE_DEFECTO, costoInscripcionUnitario = COSTO_INSCRIPCION_DEFECTO) {
@@ -663,6 +744,7 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
       totalSobresTienda: 0,
       sobresRifa: 0,
       sobresTop: 0,
+      saldoRestanteCOP: 0,
       puestosPremiados: 4,
       esTopExtendido: false,
       sobresPorPuesto: {},
@@ -682,14 +764,16 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
   const montoCcCoinsCOP = totalWins * valorPorWinCcCoin;
   const poolRestanteCOP = Math.max(0, totalInscripcionCOP - montoCcCoinsCOP);
   const totalSobresTienda = Math.floor(poolRestanteCOP / precioSobre);
-  const sobresRifa = n >= 4 && totalSobresTienda >= 1 ? 1 : 0;
+  const sobresRifa = n >= 5 && totalSobresTienda >= 1 ? 1 : 0;
   const sobresTop = Math.max(0, totalSobresTienda - sobresRifa);
 
   const esTopExtendido = n > 12;
   const puestosPremiados = esTopExtendido ? (n >= 16 ? 6 : 5) : Math.min(4, n);
   const sobresPorPuesto = {};
 
-  if (puestosPremiados <= 4) {
+  if (sobresTop === 0) {
+    for (let puesto = 1; puesto <= puestosPremiados; puesto += 1) sobresPorPuesto[puesto] = 0;
+  } else if (puestosPremiados <= 4) {
     if (sobresTop <= 4) {
       sobresPorPuesto[1] = Math.max(1, sobresTop - 1);
       sobresPorPuesto[2] = sobresTop >= 2 ? 1 : 0;
@@ -717,8 +801,13 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
   }
 
   let suma = Object.values(sobresPorPuesto).reduce((a, b) => a + b, 0);
-  while (suma > sobresTop && sobresPorPuesto[1] > 1) {
-    sobresPorPuesto[1] -= 1;
+  while (suma > sobresTop) {
+    const puesto = Object.keys(sobresPorPuesto)
+      .map(Number)
+      .sort((a, b) => b - a)
+      .find((actual) => sobresPorPuesto[actual] > 0);
+    if (!puesto) break;
+    sobresPorPuesto[puesto] -= 1;
     suma -= 1;
   }
   while (suma < sobresTop) {
@@ -727,6 +816,7 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
   }
 
   const retornoPremiosTotalCOP = montoCcCoinsCOP + totalSobresTienda * precioSobre;
+  const saldoRestanteCOP = Math.max(0, poolRestanteCOP - totalSobresTienda * precioSobre);
   const porcentajeRetorno = totalInscripcionCOP > 0 ? Math.round((retornoPremiosTotalCOP / totalInscripcionCOP) * 100) : 100;
 
   return {
@@ -741,6 +831,7 @@ export function calcularPremiacionOficialOnePiece(numJugadores, participantes = 
     totalSobresTienda,
     sobresRifa,
     sobresTop,
+    saldoRestanteCOP,
     puestosPremiados,
     esTopExtendido,
     sobresPorPuesto,
@@ -833,30 +924,51 @@ export async function aplicarPremiacionOficialTorneo(torneoId, { descontarStock 
 export async function sortearRifaTorneo(torneoId) {
   const torneo = await cargarTorneo(torneoId);
   if (!torneo) return { error: 'Torneo no encontrado' };
+  if (torneo.participantes.length < 5) {
+    return { error: 'La rifa está disponible desde cinco participantes; no aplica para torneos de cuatro.' };
+  }
   const participantes = torneo.participantes;
   const catalogo = catalogoCache.length > 0 ? catalogoCache : await listarCatalogoPremios();
   const prodSobres = seleccionarSobreBase(catalogo, torneo.productoBasePremioId, torneo.juego || 'One Piece TCG', PRECIO_SOBRE_DEFECTO);
-  const calculo = calcularPremiacionOficialOnePiece(participantes.length, participantes, prodSobres?.valorCop || PRECIO_SOBRE_DEFECTO, torneo.costoInscripcion || COSTO_INSCRIPCION_DEFECTO);
-
+  const productoRifa = (torneo.productosPremios || []).find(
+    (producto) => producto.puesto === 'rifa'
+      && (producto.catalogoId || producto.id) === (torneo.productoBasePremioId || prodSobres?.id)
+      && Number(producto.cantidad) > 0
+  );
+  if (!productoRifa) {
+    return { error: 'Primero reparte y guarda la premiación con un sobre reservado para la rifa.' };
+  }
+  const productoBaseId = torneo.productoBasePremioId || productoRifa.catalogoId || productoRifa.id;
   const elegibles = participantes.filter((p) => {
-    const numP = numeroPuesto(p.puesto);
-    return !numP || numP > calculo.puestosPremiados;
+    const sobresTienda = (p.productosPremios || [])
+      .filter((producto) => producto.puesto !== 'rifa' && (producto.catalogoId || producto.id) === productoBaseId)
+      .reduce((total, producto) => total + Math.max(0, entero(producto.cantidad)), 0);
+    return sobresTienda <= 1;
   });
-  if (elegibles.length === 0) return { error: `No hay participantes fuera del Top ${calculo.puestosPremiados} para rifar.` };
+  if (elegibles.length === 0) return { error: 'No hay participantes elegibles: todos recibieron más de un sobre de tienda.' };
 
   const ganador = elegibles[Math.floor(Math.random() * elegibles.length)];
-  const nombreSobre = prodSobres?.nombre || 'Sobre Oficial OP-09';
+  const nombreSobre = prodSobres?.nombre || productoRifa.nombre.replace(/\s*\(Rifa\)$/i, '');
 
   const r0 = await supabase.from('torneos').update({ ganador_rifa: ganador.jugadorId }).eq('id', torneoId);
   check(r0.error);
 
   for (const p of participantes) {
-    let premio = (p.premioGanado || '').replace(/\s*\+\s*1x.*\(Ganador Rifa\)/gi, '').replace(/\s*\(Ganador Rifa\)/gi, '').trim();
-    if (p.id === ganador.id) premio = premio ? `${premio} + 1x ${nombreSobre} (Ganador Rifa)` : `1x ${nombreSobre} (Ganador Rifa)`;
-    if (premio !== (p.premioGanado || '')) {
-      const r = await supabase.from('torneo_inscripciones').update({ premio_ganado: premio || null }).eq('id', p.id);
-      check(r.error);
+    const productos = (p.productosPremios || []).filter((producto) => producto.puesto !== 'rifa');
+    if (p.id === ganador.id) {
+      productos.push({
+        ...productoRifa,
+        id: `rifa-${productoBaseId}`,
+        nombre: `${nombreSobre} (Sobre de Rifa)`,
+        cantidad: 1,
+        puesto: 'rifa',
+      });
     }
+    const { error } = await supabase
+      .from('torneo_inscripciones')
+      .update({ premio_ganado: resumirProductos(productos), productos_premios: productos })
+      .eq('id', p.id);
+    check(error);
   }
 
   return {
