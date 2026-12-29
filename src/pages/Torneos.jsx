@@ -906,18 +906,42 @@ export default function Torneos() {
   async function handleCambiarEstadoPago(p, nuevoEstado) {
     if (!torneoDetalle) return;
     const costo = Number(torneoDetalle.costoInscripcion || 0);
-    let nuevoPagado = p.montoPagado;
+    let nuevoPagado = Number(p.montoPagado) || 0;
     if (nuevoEstado === "pagado") nuevoPagado = costo;
     if (nuevoEstado === "debe") nuevoPagado = 0;
 
-    const actualizado = await guardarParticipante(torneoDetalle.id, {
-      ...p,
-      montoPagado: nuevoPagado,
-      estadoPago: nuevoEstado,
-    });
-    if (actualizado) {
-      setTorneoDetalle(actualizado);
-      await cargarDatos();
+    if (nuevoEstado === "abono") {
+      const montoSugerido =
+        p.estadoPago === "abono" && nuevoPagado > 0
+          ? nuevoPagado
+          : Math.max(1, Math.floor(costo / 2));
+      const escrito = window.prompt(
+        `Ingresa el total abonado hasta ahora por ${p.nombre} (COP). Debe ser menor al total de $${costo.toLocaleString("es-CO")}:`,
+        String(montoSugerido)
+      );
+      if (escrito === null) return;
+
+      const montoTexto = escrito.trim().replace(/[$.,\s]/g, "");
+      const montoAbonado = Number(montoTexto);
+      if (!/^\d+$/.test(montoTexto) || !Number.isSafeInteger(montoAbonado) || montoAbonado <= 0 || montoAbonado >= costo) {
+        window.alert(`El abono debe ser un valor entero mayor que $0 y menor que $${costo.toLocaleString("es-CO")}.`);
+        return;
+      }
+      nuevoPagado = montoAbonado;
+    }
+
+    try {
+      const actualizado = await guardarParticipante(torneoDetalle.id, {
+        ...p,
+        montoPagado: nuevoPagado,
+        estadoPago: nuevoEstado,
+      });
+      if (actualizado) {
+        setTorneoDetalle(actualizado);
+        await cargarDatos();
+      }
+    } catch (error) {
+      window.alert(error?.message || "No se pudo actualizar el estado de pago.");
     }
   }
 
@@ -1648,7 +1672,7 @@ export default function Torneos() {
                     <div className="tpa-left">
                       <h4 className="tpa-title">Tabla Oficial de Posiciones ({torneoDetalle.participantes?.length || 0})</h4>
                       <span className="tpa-subtitle">
-                        Cada victoria suma 1 CC Coin al Prize Wall. Haz clic en el estado de pago para alternar rápidamente entre Pagado y Debe.
+                        Cada victoria suma 1 CC Coin al Prize Wall. Marca el pago como Pagado, Abono o Debe; al elegir Abono se solicita el total abonado.
                       </span>
                     </div>
                     <div className="tpa-actions">
@@ -1706,7 +1730,7 @@ export default function Torneos() {
                             <th style={{ width: "100px", textAlign: "center" }}>Wins</th>
                             <th style={{ width: "110px", textAlign: "center" }}>🪙 CC Coins</th>
                             <th>Mazo</th>
-                            <th>Premio Ganado</th>
+                            <th className="col-prize-heading">Premio Ganado</th>
                             <th style={{ width: "95px" }}>Pagado</th>
                             <th style={{ width: "85px" }}>Deuda</th>
                             <th style={{ width: "160px", textAlign: "center" }}>Estado Pago</th>
@@ -1902,7 +1926,8 @@ export default function Torneos() {
                                       type="button"
                                       className={`btn-pay-status status-pagado ${p.estadoPago === "pagado" ? "active" : ""}`}
                                       onClick={() => handleCambiarEstadoPago(p, "pagado")}
-                                      title="Marcar como pagado completo ($26.000)"
+                                      aria-pressed={p.estadoPago === "pagado"}
+                                      title={`Marcar como pagado completo ($${costo.toLocaleString("es-CO")})`}
                                     >
                                       <Check size={11} />
                                       <span>Pagado</span>
@@ -1911,7 +1936,8 @@ export default function Torneos() {
                                       type="button"
                                       className={`btn-pay-status status-abono ${p.estadoPago === "abono" ? "active" : ""}`}
                                       onClick={() => handleCambiarEstadoPago(p, "abono")}
-                                      title="Marcar como abono parcial"
+                                      aria-pressed={p.estadoPago === "abono"}
+                                      title="Registrar el total abonado hasta ahora"
                                     >
                                       <span>Abono</span>
                                     </button>
@@ -1919,6 +1945,7 @@ export default function Torneos() {
                                       type="button"
                                       className={`btn-pay-status status-debe ${p.estadoPago === "debe" ? "active" : ""}`}
                                       onClick={() => handleCambiarEstadoPago(p, "debe")}
+                                      aria-pressed={p.estadoPago === "debe"}
                                       title="Marcar como pendiente (Debe)"
                                     >
                                       <Clock size={11} />
