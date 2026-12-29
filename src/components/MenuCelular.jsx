@@ -1,37 +1,13 @@
-import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, MapPin, X } from "lucide-react";
+import { ChevronDown, MapPin } from "lucide-react";
 import { SEDE } from "../lib/tienda.js";
+import Cajon from "./ui/Cajon.jsx";
 
 // Menú que entra desde la izquierda en pantallas angostas.
 export default function MenuCelular({ juegos, sets, esAdmin, onCerrar }) {
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const dialogo = ref.current;
-    dialogo.showModal();
-    return () => dialogo.close();
-  }, []);
-
   return (
-    <dialog
-      ref={ref}
-      className="cab-cajon"
-      aria-label="Menú"
-      onCancel={(e) => {
-        e.preventDefault();
-        onCerrar();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current || e.target.closest("a")) onCerrar();
-      }}
-    >
-      <div className="cab-cajon-cabeza">
-        <strong>Menú</strong>
-        <button type="button" className="cab-icono" aria-label="Cerrar menú" onClick={onCerrar}><X size={24} /></button>
-      </div>
-
-      <nav aria-label="Menú">
+    <Cajon titulo="Menú" className="cab-cajon" onCerrar={onCerrar}>
+      <nav aria-label="Menú" onClick={(e) => e.target.closest("a") && onCerrar()}>
         {juegos.map((j) => {
           const lista = sets[j.id] ?? [];
           const ruta = `/catalogo/${j.id}`;
@@ -54,6 +30,6 @@ export default function MenuCelular({ juegos, sets, esAdmin, onCerrar }) {
         <MapPin size={20} aria-hidden="true" />
         <span>Recoge en tienda<strong>{SEDE}</strong></span>
       </p>
-    </dialog>
+    </Cajon>
   );
 }

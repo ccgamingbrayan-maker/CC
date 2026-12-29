@@ -383,3 +383,65 @@ textarea::placeholder {
   padding: var(--esp-4) var(--esp-5);
   border-top: 1px solid var(--borde);
 }
+
+/* Panel lateral */
+.ui-cajon {
+  width: min(360px, 90vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--fondo-panel);
+  color: var(--texto);
+  animation: cajon-entra 0.2s ease-out;
+}
+
+.ui-cajon[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-cajon::backdrop {
+  background: var(--velo);
+}
+
+@keyframes cajon-entra {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+.ui-cajon-cabeza {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+}
+
+.ui-cajon-cabeza h2 {
+  font-size: var(--txt-4);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.ui-cajon-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ui-cajon :focus-visible {
+  outline-offset: -3px;
+}
+
+.ui-cajon-pie {
+  display: flex;
+  flex: none;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--borde);
+}

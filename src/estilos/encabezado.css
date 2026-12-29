@@ -540,42 +540,6 @@
 }
 
 /* Menú de celular */
-.cab-cajon {
-  width: min(340px, 88vw);
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  border: 0;
-  background: var(--fondo-panel);
-  color: var(--texto);
-  animation: cajon-entra 0.2s ease-out;
-}
-
-.cab-cajon::backdrop {
-  background: var(--velo);
-}
-
-@keyframes cajon-entra {
-  from {
-    transform: translateX(-100%);
-  }
-}
-
-.cab-cajon-cabeza {
-  position: sticky;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4);
-  border-bottom: 1px solid var(--borde);
-  background: var(--fondo-panel);
-  font-size: var(--txt-4);
-}
-
 .cab-cajon nav > a,
 .cab-cajon summary {
   display: flex;
@@ -627,10 +591,6 @@
 .cab-cajon a:hover,
 .cab-cajon summary:hover {
   background: var(--tono);
-}
-
-.cab-cajon :focus-visible {
-  outline-offset: -3px;
 }
 
 .cab-cajon .cab-sede {
