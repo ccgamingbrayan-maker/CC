@@ -443,10 +443,10 @@ VALUES (
     'proximo',
     '¡El primer evento oficial presencial de Riftbound en la ciudad! Se prestan mazos para nuevos jugadores.',
     '[
-      {"id":"p-13","nombre":"Brayan CC","nickname":"brayan_maker","email":"ccgamingbrayan@gmail.com","telefono":"3123456789","deck":"Ahri / Yasuo Aggro","montoPagado":25000,"estadoPago":"pagado","puesto":"1","premioGanado":"$100.000 COP + Pack Foil Promocional","notas":"Organizador"},
-      {"id":"p-14","nombre":"David Correa","nickname":"david_correa","email":"david.correa@gmail.com","telefono":"3186543210","deck":"Master Yi Wuju Control","montoPagado":25000,"estadoPago":"pagado","puesto":"2","premioGanado":"$60.000 COP + Cartas Promo","notas":""},
-      {"id":"p-15","nombre":"Julián Castro","nickname":"jcastro","email":"julian.castro@gmail.com","telefono":"3157894561","deck":"Jinx Burn","montoPagado":25000,"estadoPago":"pagado","puesto":"3","premioGanado":"$20.000 COP + Cartas Promo","notas":""},
-      {"id":"p-16","nombre":"Mateo Rivas","nickname":"mrivas","email":"mateo.rivas@gmail.com","telefono":"3109876543","deck":"Zed Shadow Midrange","montoPagado":25000,"estadoPago":"pagado","puesto":"4","premioGanado":"$20.000 COP + Cartas Promo","notas":""}
+      {"id":"p-13","nombre":"Brayan CC","nickname":"brayan_maker","email":"","telefono":"","deck":"Ahri / Yasuo Aggro","montoPagado":25000,"estadoPago":"pagado","puesto":"1","premioGanado":"$100.000 COP + Pack Foil Promocional","notas":"Organizador"},
+      {"id":"p-14","nombre":"David Correa","nickname":"david_correa","email":"","telefono":"","deck":"Master Yi Wuju Control","montoPagado":25000,"estadoPago":"pagado","puesto":"2","premioGanado":"$60.000 COP + Cartas Promo","notas":""},
+      {"id":"p-15","nombre":"Julián Castro","nickname":"jcastro","email":"","telefono":"","deck":"Jinx Burn","montoPagado":25000,"estadoPago":"pagado","puesto":"3","premioGanado":"$20.000 COP + Cartas Promo","notas":""},
+      {"id":"p-16","nombre":"Mateo Rivas","nickname":"mrivas","email":"","telefono":"","deck":"Zed Shadow Midrange","montoPagado":25000,"estadoPago":"pagado","puesto":"4","premioGanado":"$20.000 COP + Cartas Promo","notas":""}
     ]'::jsonb,
     NOW(),
     NOW()
