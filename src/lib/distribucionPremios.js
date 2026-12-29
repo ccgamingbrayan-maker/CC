@@ -309,6 +309,39 @@ export function calcularReparticionPersonalizada({
       costoPorPuesto.set(puesto, costoPorPuesto.get(puesto) + costoPuesto);
       costoSobresCOP += costoPuesto;
     }
+
+    const saldoPorPuestos = [...presupuestoDisponible.values()]
+      .reduce((total, disponible) => total + disponible, 0);
+    const sobresAdicionales = Math.floor((saldoPorPuestos + 1e-7) / precioSobre);
+    for (let indice = 0; indice < sobresAdicionales; indice += 1) {
+      const puesto = [...presupuestoDisponible.entries()]
+        .sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (!puesto || !descontarCostoProporcional(precioSobre)) break;
+
+      const jugador = jugadorParaPuesto(puesto, cantidadPorPuesto.get(puesto));
+      if (!jugador) break;
+      agregarPremio(jugador, productoSobre, 1, puesto);
+      cantidadPorPuesto.set(puesto, cantidadPorPuesto.get(puesto) + 1);
+      sobresPorPuesto[puesto] = (sobresPorPuesto[puesto] || 0) + 1;
+      const configuracionExistente = sobresConfigurados.find(
+        (producto) => producto.puesto === String(puesto)
+      );
+      if (configuracionExistente) {
+        configuracionExistente.cantidad += 1;
+      } else {
+        sobresConfigurados.push({
+          id: `reparto-sobres-${productoSobre.id}-${puesto}`,
+          catalogoId: productoSobre.id,
+          nombre: productoSobre.nombre,
+          categoria: productoSobre.categoria,
+          imagen: productoSobre.imagen,
+          cantidad: 1,
+          puesto: String(puesto),
+          valorCop: precioSobre,
+        });
+      }
+      costoSobresCOP += precioSobre;
+    }
   }
   productosConfigurados.push(...sobresConfigurados);
 

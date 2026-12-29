@@ -9710,6 +9710,13 @@ img {
   color: #b7aaff;
 }
 
+.reparto-balance-note {
+  margin: -7px 0 12px;
+  color: var(--texto-suave);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
 .reparto-selected-products {
   display: grid;
   gap: 7px;

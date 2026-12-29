@@ -2497,7 +2497,7 @@ export default function Torneos() {
                             })}
                           </div>
                           <p className="reparto-base-note">
-                            Desde 5 participantes se reserva un sobre para la rifa. Los demás se asignan con el saldo que alcance.
+                            Desde 5 participantes se reserva uno para la rifa. El saldo combinado compra sobres adicionales antes de dejar efectivo en caja.
                           </p>
                         </section>
 
@@ -2619,8 +2619,11 @@ export default function Torneos() {
                               <div><dt>Sobre base</dt><dd>{productoBaseReparto ? `$${Number(productoBaseReparto.valorCop).toLocaleString("es-CO")}` : "No elegido"}</dd></div>
                               <div><dt>Sobres para puestos</dt><dd>{Object.values(reparto.sobresPorPuesto).reduce((a, b) => a + b, 0)}</dd></div>
                               <div><dt>Sobre de rifa</dt><dd>{reparto.sobresRifa}</dd></div>
-                              <div className="reparto-balance"><dt>Queda en caja</dt><dd>${reparto.saldoRestanteCOP.toLocaleString("es-CO")}</dd></div>
+                              <div className="reparto-balance"><dt>Saldo efectivo en caja</dt><dd>${reparto.saldoRestanteCOP.toLocaleString("es-CO")}</dd></div>
                             </dl>
+                            <p className="reparto-balance-note">
+                              Los CC Coins (${reparto.montoCcCoinsCOP.toLocaleString("es-CO")}) ya se descontaron. Este es el efectivo que no completa otro producto.
+                            </p>
 
                             <div className="reparto-selected-products">
                               <h3>Tu selección</h3>

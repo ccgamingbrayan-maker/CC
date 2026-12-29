@@ -82,7 +82,7 @@ test('reserva la rifa desde cinco jugadores y deja el efectivo incompleto en sal
   assert.equal(reparto.poolRestanteCOP, 276000);
   assert.equal(reparto.sobresRifa, 1);
   assert.equal(reparto.costoProductosCOP, 100000);
-  assert.equal(reparto.saldoRestanteCOP, 22000);
+  assert.equal(reparto.saldoRestanteCOP, 0);
   assert.equal(reparto.productosConfigurados.find((producto) => producto.puesto === 'rifa').cantidad, 1);
   assert.ok(reparto.premiosPorParticipante.get('p1').some((premio) => premio.catalogoId === 'binder'));
 });
@@ -105,7 +105,7 @@ test('no reserva rifa en torneos de cuatro participantes y no fuerza premios sob
   assert.equal(reparto.sobresRifa, 0);
   assert.equal(reparto.productosSinAsignar.length, 1);
   assert.equal(reparto.costoProductosCOP, 0);
-  assert.equal(reparto.saldoRestanteCOP, 34000);
+  assert.equal(reparto.saldoRestanteCOP, 12000);
 });
 
 test('divide un producto entre participantes y cuenta una unidad de stock', () => {
@@ -179,4 +179,29 @@ test('distribuye las partes divisibles a todos por puesto y solo repite al compl
     reparto.productosConfigurados.find((producto) => producto.catalogoId === 'box').repartoPorPuesto,
     { 1: 2, 2: 2, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 }
   );
+});
+
+test('usa el saldo combinado de los puestos para asignar otro sobre antes de dejarlo en caja', () => {
+  const participantes = Array.from({ length: 12 }, (_, indice) => ({
+    id: `p${indice + 1}`,
+    puesto: String(indice + 1),
+    wins: 2,
+  }));
+  const reparto = calcularReparticionPersonalizada({
+    participantes,
+    costoInscripcion: 26000,
+    productoSobre: { id: 'eb05', nombre: 'Sobre EB05', categoria: 'Sobres', valorCop: 21000 },
+    productosSeleccionados: [
+      {
+        producto: { id: 'box', nombre: 'Premium Collection', categoria: 'Sobres', valorCop: 120000, divisible: true, partes: 12 },
+        cantidad: 1,
+      },
+    ],
+  });
+
+  assert.equal(reparto.poolRestanteCOP, 264000);
+  assert.equal(reparto.montoCcCoinsCOP, 48000);
+  assert.equal(Object.values(reparto.sobresPorPuesto).reduce((total, cantidad) => total + cantidad, 0), 5);
+  assert.equal(reparto.costoSobresCOP, 105000);
+  assert.equal(reparto.saldoRestanteCOP, 18000);
 });
