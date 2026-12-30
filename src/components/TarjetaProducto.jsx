@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
-import { imagenLiviana } from "../lib/portada.js";
+import FotoProducto from "./FotoProducto.jsx";
 import Boton from "./ui/Boton.jsx";
 
 function existencias(n) {
@@ -15,7 +15,7 @@ export default function TarjetaProducto({ producto: p, onAgregar }) {
   return (
     <li className={`cat-tarjeta ${p.agotado ? "cat-agotada" : ""}`}>
       <Link to={ruta} className="cat-foto" tabIndex={-1} aria-hidden="true">
-        {p.imagen ? <img src={imagenLiviana(p.imagen)} alt="" loading="lazy" /> : <span>Sin imagen</span>}
+        {p.imagen ? <FotoProducto producto={p} alt="" loading="lazy" /> : <span>Sin imagen</span>}
       </Link>
       <div className="cat-datos">
         <h2><Link to={ruta}>{p.nombre}</Link></h2>

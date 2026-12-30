@@ -1,0 +1,97 @@
+/* Brillo de las cartas foil: una franja tornasol que la cruza (::before) y un destello (::after) */
+.foil {
+  --x: 0.45;
+  --y: 0.3;
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radio-carta);
+  isolation: isolate;
+}
+
+.foil::before,
+.foil::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.foil::before {
+  background: linear-gradient(
+    112deg,
+    transparent 30%,
+    hsl(350 100% 62% / 0.55) 37%,
+    hsl(35 100% 58% / 0.7) 42%,
+    hsl(65 100% 62% / 0.75) 46%,
+    hsl(150 90% 60% / 0.8) 50%,
+    hsl(190 100% 62% / 0.8) 54%,
+    hsl(235 100% 70% / 0.7) 59%,
+    hsl(295 100% 68% / 0.55) 64%,
+    transparent 71%
+  );
+  background-position: calc(100% - var(--x) * 100%) 50%;
+  background-size: 280% 100%;
+  mix-blend-mode: hard-light;
+  opacity: 0.3;
+  transition: opacity 0.25s ease;
+}
+
+.foil::after {
+  background:
+    repeating-linear-gradient(112deg, transparent 0 5px, rgb(255 255 255 / 0.1) 6px 7px, transparent 8px 12px),
+    radial-gradient(circle at calc(var(--x) * 100%) calc(var(--y) * 100%), rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.12) 34%, transparent 64%);
+  mix-blend-mode: overlay;
+}
+
+.foil:hover::before,
+a:hover .foil::before {
+  opacity: 0.48;
+}
+
+/* En la página de la carta se mueve solo, y con el puntero se inclina */
+.ficha-foto {
+  perspective: 1000px;
+}
+
+.ficha-foto .foil {
+  box-shadow: var(--sombra-2);
+  transition: transform 0.18s ease-out;
+}
+
+.ficha-foto .foil::before {
+  animation: foil-vaiven 9s ease-in-out infinite alternate;
+}
+
+@keyframes foil-vaiven {
+  from { background-position: 85% 50%; }
+  to { background-position: 15% 50%; }
+}
+
+@media (hover: hover) {
+  .ficha-foto .foil:hover {
+    transform: rotateX(calc((0.5 - var(--y)) * 14deg)) rotateY(calc((var(--x) - 0.5) * 18deg));
+  }
+
+  .ficha-foto .foil:hover::before {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ficha-foto .foil,
+  .ficha-foto .foil:hover {
+    transform: none;
+  }
+
+  .ficha-foto .foil::before {
+    animation: none;
+  }
+}
+
+@media print {
+  .foil::before,
+  .foil::after {
+    display: none;
+  }
+}

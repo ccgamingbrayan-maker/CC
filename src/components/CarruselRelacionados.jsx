@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { imagenLiviana } from "../lib/portada.js";
+import FotoProducto from "./FotoProducto.jsx";
 import Boton from "./ui/Boton.jsx";
 import "../estilos/fila.css";
 
@@ -25,7 +25,7 @@ export default function CarruselRelacionados({ titulo, items }) {
         {items.map((it) => (
           <li key={`${it.tipo}-${it.id}`}>
             <Link to={`/${it.tipo}/${it.id}`}>
-              <span className="fila-foto">{it.imagen ? <img src={imagenLiviana(it.imagen)} alt="" loading="lazy" /> : "Sin imagen"}</span>
+              <span className="fila-foto">{it.imagen ? <FotoProducto producto={it} alt="" loading="lazy" /> : "Sin imagen"}</span>
               <span className="fila-nombre">{it.nombre}</span>
               {it.expansion && <span className="fila-set">{it.expansion}</span>}
               {it.precio != null && <strong>${Number(it.precio).toLocaleString("es-CO")}</strong>}

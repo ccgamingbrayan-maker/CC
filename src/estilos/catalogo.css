@@ -192,14 +192,14 @@
   box-shadow: var(--sombra-1);
 }
 
-.cat-foto :is(img, span) {
+.cat-foto :is(img, span:not(.foil)) {
   width: 100%;
   aspect-ratio: 0.716;
   border-radius: var(--radio-carta);
   object-fit: contain;
 }
 
-.cat-foto span {
+.cat-foto > span:not(.foil) {
   display: grid;
   place-items: center;
   border-radius: var(--radio-1);
@@ -209,7 +209,7 @@
   text-align: center;
 }
 
-.cat-agotada .cat-foto img {
+.cat-agotada .cat-foto :is(.foil, .cat-foto > img) {
   opacity: 0.55;
 }
 

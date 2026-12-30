@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Heart, MapPin, Pencil, ShoppingCart } from "lucide-react";
 import { useCart } from "../lib/CartContext.jsx";
-import { imagenLiviana } from "../lib/portada.js";
+import FotoProducto from "./FotoProducto.jsx";
 import Boton from "./ui/Boton.jsx";
 import Cantidad from "./ui/Cantidad.jsx";
 import "../estilos/ficha.css";
@@ -93,7 +93,7 @@ export default function FichaProducto({
 
         <div className="ficha-columnas">
           <div className="ficha-foto">
-            {imagen ? <img src={imagenLiviana(imagen)} alt={nombre} /> : <p>Sin imagen</p>}
+            {imagen ? <FotoProducto producto={{ tipo, nombre, imagen }} alt={nombre} /> : <p>Sin imagen</p>}
           </div>
 
           <div className="ficha-lado">

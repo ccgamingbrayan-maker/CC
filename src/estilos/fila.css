@@ -84,6 +84,19 @@
   object-fit: contain;
 }
 
+.fila-foto .foil {
+  height: 90%;
+  max-width: 86%;
+  min-height: 0;
+  aspect-ratio: 0.716;
+}
+
+.fila-foto .foil img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
 .fila-nombre {
   display: -webkit-box;
   margin-bottom: 6px;
