@@ -23,7 +23,7 @@
   width: 64%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 54%;
+  object-position: 60% 14%;
   mask-image: linear-gradient(90deg, transparent, #000 55%);
 }
 
@@ -46,7 +46,8 @@
 }
 
 .portada-principal h1 {
-  max-width: 11ch;
+  max-width: 14ch;
+  text-wrap: balance;
   margin: var(--esp-1) 0 22px;
   font-size: clamp(34px, 5vw, 60px);
   font-weight: 800;
@@ -74,11 +75,11 @@
   color: var(--sobre-barra);
 }
 
-.portada-aviso > :not(img) {
+.portada-aviso > :not(img, picture) {
   position: relative;
 }
 
-.portada-aviso > img {
+.portada-aviso img {
   position: absolute;
   top: 0;
   right: 0;
@@ -88,13 +89,18 @@
   mask-image: linear-gradient(90deg, transparent, #000 70%);
 }
 
-/* La imagen trae texto en el centro: solo se muestra el personaje de la derecha */
-.portada-aviso-riftbound > img {
-  width: auto;
-  max-width: none;
-  aspect-ratio: 0.86;
+/* Los logos se muestran completos, sin recortes ni degradado */
+.portada-aviso-preventas img {
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) 0;
+  object-fit: contain;
   object-position: 100% 50%;
-  mask-image: linear-gradient(90deg, transparent, #000 45%);
+  mask-image: none;
+}
+
+/* La imagen lleva el logo del juego en el centro: el degradado termina antes de llegar a él */
+.portada-aviso-riftbound img {
+  width: 56%;
+  mask-image: linear-gradient(90deg, transparent, #000 30%);
 }
 
 .portada-aviso h2 {
@@ -176,9 +182,9 @@
     font-size: 24px;
   }
 
-  .portada-aviso:not(.portada-aviso-riftbound) > img {
-    width: 45%;
-    mask-image: linear-gradient(90deg, transparent 15%, #000 90%);
+  .portada-aviso h2,
+  .portada-aviso p {
+    max-width: 46%;
   }
 }
 
@@ -189,13 +195,17 @@
 
   .portada-principal > img {
     width: 62%;
-    object-position: 50% 30%;
-    mask-image: linear-gradient(90deg, transparent 8%, #000 65%);
+    object-position: 58% 30%;
+    mask-image: linear-gradient(90deg, transparent 22%, #000 75%);
   }
 
   .portada-principal > div {
     height: 250px;
     padding: 0 var(--esp-4);
+  }
+
+  .portada-principal h1 {
+    max-width: 9ch;
   }
 
   .portada-avisos {

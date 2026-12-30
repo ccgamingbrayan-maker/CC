@@ -22,27 +22,30 @@ export default function Home() {
   return (
     <div className="portada">
       <section className="portada-principal">
-        <img src="/img/portada/one_piece.webp" alt="" fetchPriority="high" />
+        <img src="/img/portada/op18.webp" alt="" fetchPriority="high" />
         <div>
-          <p>One Piece Card Game</p>
-          <h1>The Time of Battle</h1>
+          <p>One Piece OP18</p>
+          <h1>The Dominance of God</h1>
           <Boton como={Link} to="/catalogo/1">Compra ahora</Boton>
         </div>
       </section>
 
       <div className="portada-ancho">
         <div className="portada-avisos">
-          <section className="portada-aviso">
-            <img src="/img/portada/patron-logo.webp" alt="" />
+          <section className="portada-aviso portada-aviso-preventas">
+            <picture>
+              <source media="(max-width: 1200px)" srcSet="/img/portada/capsulas-celular.webp" />
+              <img src="/img/portada/capsulas.webp" alt="" />
+            </picture>
             <h2>Preventas abiertas</h2>
             <p>{desde == null ? "Aparta los próximos lanzamientos" : `Desde $${Number(desde).toLocaleString("es-CO")}`}</p>
             <Link to="/catalogo/5">Ver preventas</Link>
           </section>
           <section className="portada-aviso portada-aviso-riftbound">
-            <img src="/img/portada/banner2.webp" alt="" />
-            <h2>Vendetta</h2>
-            <p>Riftbound Card Game</p>
-            <Link to="/catalogo/2">Compra ahora</Link>
+            <img src="/img/portada/legacy.webp" alt="" />
+            <h2>Legacy</h2>
+            <p>Riftbound, desde el 29 de enero</p>
+            <Link to="/catalogo/2">Ver Riftbound</Link>
           </section>
         </div>
 
