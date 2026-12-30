@@ -45,7 +45,7 @@ const FILTROS = [
 ];
 
 export default function CreadorDecks({ user }) {
-  const { agregar } = useCart();
+  const { agregar, cambiarCantidad } = useCart();
   const [decks, setDecks] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [procesando, setProcesando] = useState(false);
@@ -159,7 +159,8 @@ export default function CreadorDecks({ user }) {
       const tieneAAEnBase =
         (c.versiones?.normal?.imagen && c.versiones.normal.imagen.includes("_p")) ||
         (!c.versiones && c.imagen && c.imagen.includes("_p")) ||
-        !c.versiones?.normal?.imagen;
+        !c.versiones?.normal?.imagen ||
+        c.nombre === c.codigo;
       if (tieneAAEnBase) {
         necesitaReparacion = true;
         break;
@@ -173,7 +174,12 @@ export default function CreadorDecks({ user }) {
             codigo: c.codigo,
             cantidad: c.cantidad,
           }));
-          const cartasReparadas = await resolverCodigosOnePiece(itemsRaw, "normal");
+          const resueltas = await resolverCodigosOnePiece(itemsRaw, "normal");
+          // Una carta que no apareció vuelve con el código como nombre: esa se deja como estaba.
+          const cartasReparadas = deckSeleccionado.cartas.map((c, i) =>
+            resueltas[i].nombre === resueltas[i].codigo ? c : resueltas[i]
+          );
+          if (cartasReparadas.every((c, i) => c === deckSeleccionado.cartas[i])) return;
           const deckReparado = {
             ...deckSeleccionado,
             cartas: cartasReparadas,
@@ -740,19 +746,12 @@ export default function CreadorDecks({ user }) {
   }
 
   // Agregar todas las cartas faltantes disponibles al carrito de compra
-  function comprarTodasFaltantes() {
-    if (!analisisDeck) return;
-    let agregadas = 0;
-
-    for (const item of analisisDeck.cartas) {
-      if (item.faltan > 0 && item.enTienda) {
-        agregar({ tipo: "carta", id: item.enTienda.id });
-        agregadas++;
-      }
-    }
-
-    if (agregadas > 0) {
-      avisarAgregada("todas");
+  async function comprarTodasFaltantes() {
+    const comprables = (analisisDeck?.cartas || []).filter((c) => c.faltan > 0 && c.enTienda);
+    if (comprables.length === 0) return;
+    avisarAgregada("todas");
+    for (const c of comprables) {
+      await cambiarCantidad("carta", c.enTienda.id, Math.min(c.faltan, Number(c.enTienda.stock)));
     }
   }
 
@@ -866,7 +865,7 @@ export default function CreadorDecks({ user }) {
             </div>
           </header>
 
-          <div className="mazo-filtros" role="group" aria-label="Filtrar cartas">
+          <div className="ui-filtros" role="group" aria-label="Filtrar cartas">
             {FILTROS.map(([id, texto, cumple]) => {
               const cuantas = analisisDeck.cartas.filter(cumple).length;
               if (cuantas === 0 && id !== filtroTipo) return null;

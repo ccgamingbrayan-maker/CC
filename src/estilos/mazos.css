@@ -186,35 +186,6 @@
   margin-top: var(--esp-4);
 }
 
-.mazo-filtros {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--esp-2);
-  margin: var(--esp-4) 0 var(--esp-3);
-}
-
-.mazo-filtros button {
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--borde-campo);
-  border-radius: var(--radio-pildora);
-  background: var(--fondo-panel);
-  color: var(--texto);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.mazo-filtros button:hover {
-  background: var(--tono);
-}
-
-.mazo-filtros button[aria-pressed="true"] {
-  border-color: var(--acento);
-  background: var(--acento);
-  color: var(--sobre-acento);
-}
-
 .mazo-barra {
   display: flex;
   flex-wrap: wrap;

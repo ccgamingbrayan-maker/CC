@@ -1,0 +1,230 @@
+/* Mensajes del perfil */
+.cuenta-seccion > .ui-pestanas {
+  margin-bottom: var(--esp-4);
+}
+
+.mensajes-barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-4);
+}
+
+.mensajes-barra .ui-control {
+  flex: 1 1 220px;
+  width: auto;
+  min-width: 0;
+}
+
+.mensajes-lista {
+  overflow: hidden;
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.mensaje {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--esp-3);
+  padding: var(--esp-4) 20px;
+}
+
+.mensaje + .mensaje {
+  border-top: 1px solid var(--borde);
+}
+
+.mensaje > svg {
+  margin-top: 1px;
+  color: var(--texto-suave);
+}
+
+.mensaje h2 {
+  font-size: var(--txt-3);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.mensaje-nuevo {
+  cursor: pointer;
+}
+
+.mensaje-nuevo h2 {
+  font-weight: 750;
+}
+
+.mensaje-punto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: var(--esp-2);
+  border-radius: 50%;
+  background: var(--acento);
+}
+
+.mensaje-texto {
+  max-width: 75ch;
+  margin-top: var(--esp-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.mensaje-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+  margin-top: var(--esp-2);
+}
+
+.mensaje-enlace {
+  color: var(--enlace);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a.mensaje-enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alto-control);
+}
+
+.mensaje-acciones {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* Escribir un mensaje */
+.escribir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  align-items: start;
+  gap: var(--esp-5);
+}
+
+.escribir-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+
+.escribir-destinos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--esp-2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escribir-destinos legend {
+  margin-bottom: 6px;
+}
+
+.escribir-destinos label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--alto-control);
+  padding: 0 var(--esp-3);
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.escribir-destinos label:hover {
+  background: var(--tono);
+}
+
+.escribir-destinos label:has(:checked) {
+  border-color: var(--acento-borde);
+  background: var(--acento-fondo);
+}
+
+.escribir-destinos input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--acento);
+}
+
+.escribir-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.escribir-muestra > h2 {
+  margin-bottom: var(--esp-2);
+  font-size: var(--txt-2);
+  font-weight: 700;
+}
+
+.escribir-muestra > div + h2 {
+  margin-top: var(--esp-5);
+}
+
+.escribir-muestra dl {
+  display: grid;
+  gap: var(--esp-1);
+  margin-bottom: var(--esp-3);
+  padding-bottom: var(--esp-3);
+  border-bottom: 1px solid var(--borde);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.escribir-muestra dl div {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.escribir-muestra dt {
+  color: var(--texto-suave);
+}
+
+.escribir-muestra dd {
+  overflow-wrap: anywhere;
+}
+
+.escribir-muestra .cuenta-panel > .mensaje-enlace {
+  display: inline-block;
+  margin-top: var(--esp-3);
+}
+
+/* Enviados */
+.enviados-barra {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--esp-4);
+}
+
+.enviado .mensaje-pie {
+  margin-top: var(--esp-3);
+}
+
+.enviado .mensaje-pie .ui-boton {
+  margin-left: auto;
+}
+
+@media (max-width: 1180px) {
+  .escribir {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .escribir .ui-dos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--esp-4);
+  }
+
+  .mensaje {
+    padding: var(--esp-4);
+  }
+}

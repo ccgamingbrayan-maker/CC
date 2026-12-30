@@ -216,6 +216,36 @@ textarea::placeholder {
   color: var(--info);
 }
 
+/* Filtros de una lista */
+.ui-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin: var(--esp-4) 0 var(--esp-3);
+}
+
+.ui-filtros button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio-pildora);
+  background: var(--fondo-panel);
+  color: var(--texto);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-filtros button:hover {
+  background: var(--tono);
+}
+
+.ui-filtros button[aria-pressed="true"] {
+  border-color: var(--acento);
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
 /* Elegir una opción entre pocas */
 .ui-segmento {
   display: inline-flex;
