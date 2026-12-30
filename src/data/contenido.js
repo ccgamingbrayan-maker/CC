@@ -23,6 +23,14 @@ const CONTENIDO = {
     fotos: [{ imagen: `${FOTOS}double-pack-op18.webp`, texto: "Una unidad del Double Pack" }, SOBRE, ...DONES],
     incluye: ["8 Double Pack de OP18", "En total, 16 sobres de 12 cartas", "8 cartas DON!! al azar, de 2 diseños"],
   },
+  [`${FOTOS}caja-unleashed.webp`]: {
+    fotos: [{ imagen: `${FOTOS}sobre-unleashed.webp`, texto: "Sobre de Unleashed" }],
+    incluye: ["24 sobres de Unleashed", "14 cartas en cada sobre"],
+  },
+  [`${FOTOS}showdown-radiance.webp`]: {
+    fotos: [],
+    incluye: ["2 mazos listos para jugar, de 56 cartas: Evelynn y Seraphine", "2 sobres de Radiance", "2 tapetes de papel", "Reglamento"],
+  },
 };
 
 export const contenidoDe = (imagen) => CONTENIDO[imagen] ?? { fotos: [], incluye: [] };
