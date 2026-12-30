@@ -1,7 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { MessageCircle, ShoppingBag } from 'lucide-react';
 import { supabase } from '../lib/supabase.js';
+import { imagenLiviana } from '../lib/portada.js';
 import Cargando from '../components/Cargando.jsx';
+import Boton from '../components/ui/Boton.jsx';
+import Etiqueta from '../components/ui/Etiqueta.jsx';
+import Modal from '../components/ui/Modal.jsx';
+import '../estilos/admin.css';
 
 const ESTADOS = {
   pendiente: 'Pendiente de pago',
@@ -10,23 +15,16 @@ const ESTADOS = {
   entregado: 'Entregado',
   cancelado: 'Cancelado',
 };
-const COLORES = {
-  pendiente: 'var(--aviso)',
-  pagado: 'var(--ok)',
-  enviado: 'var(--info)',
-  entregado: 'var(--enlace)',
-  cancelado: 'var(--mal)',
-};
+const TONOS = { pendiente: 'aviso', pagado: 'info', enviado: 'info', entregado: 'ok', cancelado: 'mal' };
 const ACCIONES = {
   pendiente: [['pagado', 'Marcar pagado'], ['cancelado', 'Cancelar y devolver stock']],
   pagado: [['enviado', 'Marcar enviado'], ['entregado', 'Marcar entregado'], ['cancelado', 'Cancelar y devolver stock']],
   enviado: [['entregado', 'Marcar entregado']],
 };
 const FILTROS = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado', 'todos'];
-const SUAVE = 'var(--texto-suave)';
-const BORDE = '1px solid var(--borde)';
 
-const cop = (n) => `$${Number(n || 0).toLocaleString('es-CO')} COP`;
+const pesos = (n) => `$${Number(n || 0).toLocaleString('es-CO')}`;
+const cop = (n) => `${pesos(n)} COP`;
 
 function urlWhatsApp(tel, nombre, id) {
   const digitos = String(tel || '').replace(/\D/g, '');
@@ -42,6 +40,7 @@ export default function PedidosAdmin() {
   const [ocupado, setOcupado] = useState(null);
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
+  const [porCancelar, setPorCancelar] = useState(null);
 
   const cargar = useCallback(async () => {
     const { data, error: errorCarga } = await supabase
@@ -61,9 +60,7 @@ export default function PedidosAdmin() {
   }, [cargar]);
 
   async function cambiar(pedido, estado) {
-    if (estado === 'cancelado' && !window.confirm(`¿Cancelar el pedido #${pedido.id}? El stock vuelve a la tienda.`)) {
-      return;
-    }
+    setPorCancelar(null);
     setOcupado(pedido.id);
     setError('');
     setMensaje('');
@@ -90,125 +87,107 @@ export default function PedidosAdmin() {
     .reduce((s, p) => s + Number(p.total || 0), 0);
 
   return (
-    <section className='juegos'>
-      <div className='contenedor' style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px' }}>
+    <section className='admin'>
+      <header className='admin-cabeza'>
         <h1>Pedidos</h1>
+        <dl className='admin-cifras'>
+          <div><dt>Por cobrar</dt><dd>{cop(porCobrar)}</dd></div>
+          <div><dt>Cobrado</dt><dd>{cop(cobrado)}</dd></div>
+        </dl>
+      </header>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
-          <div style={{ border: BORDE, borderRadius: '12px', padding: '14px' }}>
-            <span style={{ color: SUAVE, fontSize: '12px' }}>Por cobrar (pendientes)</span>
-            <strong style={{ display: 'block', fontSize: '18px', color: 'var(--aviso)' }}>{cop(porCobrar)}</strong>
-          </div>
-          <div style={{ border: BORDE, borderRadius: '12px', padding: '14px' }}>
-            <span style={{ color: SUAVE, fontSize: '12px' }}>Cobrado (pagado, enviado, entregado)</span>
-            <strong style={{ display: 'block', fontSize: '18px', color: 'var(--ok)' }}>{cop(cobrado)}</strong>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
-          {FILTROS.map((f) => (
-            <button
-              key={f}
-              type='button'
-              onClick={() => setFiltro(f)}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '999px',
-                border: filtro === f ? '2px solid var(--acento)' : BORDE,
-                background: filtro === f ? 'var(--acento-fondo)' : 'transparent',
-                color: 'var(--texto)',
-                cursor: 'pointer',
-                fontSize: '13px',
-                fontWeight: 600,
-              }}
-            >
-              {f === 'todos' ? `Todos (${pedidos.length})` : `${ESTADOS[f]} (${conteo(f)})`}
-            </button>
-          ))}
-        </div>
-
-        {mensaje && <p style={{ color: 'var(--ok)', fontSize: '14px' }}>{mensaje}</p>}
-        {error && <p style={{ color: 'var(--mal)', fontSize: '14px' }}>{error}</p>}
-
-        {visibles.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 0', color: SUAVE }}>
-            <ShoppingBag size={36} style={{ opacity: 0.5 }} />
-            <p>No hay pedidos en esta lista.</p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {visibles.map((p) => {
-              const dir = p.direccion || {};
-              const wa = urlWhatsApp(p.telefono, p.nombre_cliente, p.id);
-              const acciones = ACCIONES[p.estado] || [];
-              return (
-                <div key={p.id} style={{ border: BORDE, borderRadius: '14px', padding: '16px', background: 'var(--fondo-panel)' }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
-                    <div>
-                      <strong style={{ fontSize: '16px' }}>Pedido #{p.id}</strong>
-                      <div style={{ color: SUAVE, fontSize: '12.5px' }}>
-                        {new Date(p.creado_en).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}
-                      </div>
-                    </div>
-                    <span style={{ color: COLORES[p.estado] || SUAVE, fontWeight: 700, fontSize: '13px' }}>
-                      {ESTADOS[p.estado] || p.estado}
-                    </span>
-                  </div>
-
-                  <div style={{ fontSize: '13.5px', lineHeight: 1.6, marginBottom: '10px' }}>
-                    <div><strong>{p.nombre_cliente || 'Sin nombre'}</strong> · {p.telefono || 'Sin teléfono'}</div>
-                    <div style={{ color: SUAVE }}>
-                      {p.metodo_entrega === 'envio'
-                        ? `Envío: ${dir.direccion || ''}, ${dir.ciudad || ''}`
-                        : 'Recoge en tienda (Cali)'}
-                    </div>
-                    {p.notas && <div style={{ color: SUAVE }}>Notas: {p.notas}</div>}
-                  </div>
-
-                  <ul style={{ margin: '0 0 10px 18px', padding: 0, fontSize: '13.5px' }}>
-                    {(p.items || []).map((it, idx) => (
-                      <li key={idx}>
-                        {it.cantidad} × {it.nombre} ({cop(Number(it.precio) * Number(it.cantidad))})
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                    <strong style={{ fontSize: '16px', color: 'var(--enlace)' }}>Total: {cop(p.total)}</strong>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {wa && (
-                        <a href={wa} target='_blank' rel='noreferrer' style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px', background: 'var(--ok-solido)', color: 'var(--sobre-solido)', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}>
-                          <MessageCircle size={15} /> WhatsApp
-                        </a>
-                      )}
-                      {acciones.map(([estado, texto]) => (
-                        <button
-                          key={estado}
-                          type='button'
-                          disabled={ocupado === p.id}
-                          onClick={() => cambiar(p, estado)}
-                          style={{
-                            padding: '8px 12px',
-                            borderRadius: '8px',
-                            border: estado === 'cancelado' ? '1px solid var(--mal-borde)' : BORDE,
-                            background: 'transparent',
-                            color: estado === 'cancelado' ? 'var(--mal)' : 'var(--texto)',
-                            cursor: ocupado === p.id ? 'not-allowed' : 'pointer',
-                            fontSize: '13px',
-                            fontWeight: 600,
-                          }}
-                        >
-                          {texto}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+      <div className='ui-filtros' role='group' aria-label='Filtrar pedidos'>
+        {FILTROS.map((f) => (
+          <button key={f} type='button' aria-pressed={filtro === f} onClick={() => setFiltro(f)}>
+            {f === 'todos' ? `Todos (${pedidos.length})` : `${ESTADOS[f]} (${conteo(f)})`}
+          </button>
+        ))}
       </div>
+
+      {mensaje && <p className='ui-mensaje-ok admin-aviso' role='status'>{mensaje}</p>}
+      {error && <p className='ui-mensaje-mal admin-aviso' role='alert'>{error}</p>}
+
+      {visibles.length === 0 ? (
+        <div className='admin-vacio'>
+          <ShoppingBag size={40} aria-hidden='true' />
+          <h2>No hay pedidos en esta lista</h2>
+        </div>
+      ) : (
+        visibles.map((p) => {
+          const dir = p.direccion || {};
+          const wa = urlWhatsApp(p.telefono, p.nombre_cliente, p.id);
+          return (
+            <article key={p.id} className='pedido'>
+              <header>
+                <h2>Pedido #{p.id}</h2>
+                <Etiqueta tono={TONOS[p.estado]}>{ESTADOS[p.estado] || p.estado}</Etiqueta>
+                <time dateTime={p.creado_en}>
+                  {new Date(p.creado_en).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}
+                </time>
+              </header>
+
+              <ul className='pedido-productos'>
+                {(p.items || []).map((it, idx) => (
+                  <li key={idx}>
+                    {it.imagen && <img src={imagenLiviana(it.imagen)} alt='' loading='lazy' />}
+                    <span>{it.cantidad} × {it.nombre}</span>
+                    <strong>{pesos(Number(it.precio) * Number(it.cantidad))}</strong>
+                  </li>
+                ))}
+                <li className='pedido-total'><span>Total</span><strong>{cop(p.total)}</strong></li>
+              </ul>
+
+              <dl className='pedido-datos'>
+                <div>
+                  <dt>Cliente</dt>
+                  <dd>{p.nombre_cliente || 'Sin nombre'}</dd>
+                  <dd>{p.telefono || 'Sin teléfono'}</dd>
+                </div>
+                <div>
+                  <dt>Entrega</dt>
+                  {p.metodo_entrega === 'envio'
+                    ? <dd>Envío a {[dir.direccion, dir.ciudad].filter(Boolean).join(', ') || 'dirección sin escribir'}</dd>
+                    : <dd>Recoge en tienda (Cali)</dd>}
+                </div>
+                {p.notas && <div><dt>Notas</dt><dd>{p.notas}</dd></div>}
+              </dl>
+
+              <footer>
+                {(ACCIONES[p.estado] || []).map(([estado, texto], i) => (
+                  <Boton
+                    key={estado}
+                    variante={estado === 'cancelado' ? 'peligro' : i === 0 ? 'principal' : 'secundario'}
+                    disabled={ocupado === p.id}
+                    onClick={() => (estado === 'cancelado' ? setPorCancelar(p) : cambiar(p, estado))}
+                  >
+                    {texto}
+                  </Boton>
+                ))}
+                {wa && (
+                  <Boton como='a' variante='secundario' className='pedido-whatsapp' href={wa} target='_blank' rel='noreferrer'>
+                    <MessageCircle size={18} aria-hidden='true' /> WhatsApp
+                  </Boton>
+                )}
+              </footer>
+            </article>
+          );
+        })
+      )}
+
+      {porCancelar && (
+        <Modal
+          titulo={`Cancelar el pedido #${porCancelar.id}`}
+          onCerrar={() => setPorCancelar(null)}
+          pie={
+            <>
+              <Boton variante='secundario' onClick={() => setPorCancelar(null)}>No cancelar</Boton>
+              <Boton variante='peligro' onClick={() => cambiar(porCancelar, 'cancelado')}>Cancelar pedido</Boton>
+            </>
+          }
+        >
+          <p>El pedido de {porCancelar.nombre_cliente || 'este cliente'} queda cancelado y los productos vuelven a la tienda.</p>
+        </Modal>
+      )}
     </section>
   );
 }

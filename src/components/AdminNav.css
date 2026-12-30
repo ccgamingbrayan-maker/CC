@@ -6,7 +6,7 @@
 .admin-nav-inner {
   display: flex;
   gap: 26px;
-  max-width: 1200px;
+  max-width: var(--ancho-max);
   margin: 0 auto;
   padding: 0 24px;
   overflow-x: auto;
@@ -22,7 +22,7 @@
   min-height: 48px;
   color: var(--texto-suave);
   border-bottom: 3px solid transparent;
-  font-size: 14px;
+  font-size: var(--txt-2);
   font-weight: 600;
   text-decoration: none;
 }
@@ -49,7 +49,7 @@
 
 .admin-nav ~ .juegos > .contenedor,
 .admin-nav ~ .crm-page-view {
-  max-width: 1200px;
+  max-width: var(--ancho-max);
 }
 
 .admin-nav ~ .juegos > .admin-view {
@@ -70,7 +70,7 @@
   .admin-nav-inner {
     justify-content: space-between;
     gap: 12px;
-    padding: 0 14px;
+    padding: 0 var(--esp-4);
   }
 
   .admin-nav a svg {
