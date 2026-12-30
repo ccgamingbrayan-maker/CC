@@ -1,18 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import {
-  Layers,
-  Plus,
-  Minus,
-  Trash2,
-  Search,
-  X,
-  Sparkles,
-  ChevronDown,
-  ChevronUp,
-  Image as ImageIcon,
-  Check,
-  Loader2,
-} from "lucide-react";
+import { ChevronDown, Layers, Plus, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import {
   buscarPrintsOnePiece,
@@ -22,6 +9,17 @@ import {
 } from "../lib/onepiece.js";
 import { buscarPrintsPokemon } from "../lib/pokemon.js";
 import { buscarCartaScryfall, buscarPrintsDesdeUri } from "../lib/scryfall.js";
+import Cargando from "./Cargando.jsx";
+import ResultadosCartas from "./coleccion/ResultadosCartas.jsx";
+import Vacio from "./perfil/Vacio.jsx";
+import Boton from "./ui/Boton.jsx";
+import Campo from "./ui/Campo.jsx";
+import Cantidad from "./ui/Cantidad.jsx";
+import Modal from "./ui/Modal.jsx";
+import Pestanas from "./ui/Pestanas.jsx";
+import Segmento from "./ui/Segmento.jsx";
+import "../estilos/fila.css";
+import "../estilos/coleccion.css";
 
 const CONDICIONES = [
   "Near Mint (NM)",
@@ -32,11 +30,26 @@ const CONDICIONES = [
 ];
 
 const JUEGOS_TABS = [
-  { id: "onepiece", label: "One Piece TCG", icono: "🏴‍☠️" },
-  { id: "pokemon", label: "Pokémon TCG", icono: "⚡" },
-  { id: "magic", label: "Magic: The Gathering", icono: "🧙" },
-  { id: "manual", label: "Entrada Manual", icono: "✍️" },
+  { id: "onepiece", texto: "One Piece" },
+  { id: "pokemon", texto: "Pokémon" },
+  { id: "magic", texto: "Magic" },
+  { id: "manual", texto: "Escribirla a mano" },
 ];
+
+const EJEMPLOS = {
+  onepiece: "Luffy, OP05-060, ST01",
+  pokemon: "Charizard, Pikachu",
+  magic: "Lightning Bolt",
+};
+
+const VERSIONES = [
+  { id: "normal", texto: "Normal" },
+  { id: "aa", texto: "Arte alternativo" },
+  { id: "todas", texto: "Todas" },
+];
+
+const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const siglas = (condicion) => condicion?.match(/\(([^)]+)\)/)?.[1] ?? condicion;
 
 // Detecta si una carta de One Piece es versión especial / alta rareza (Parallel, Alternate Art, Manga, SP)
 function esVersionEspecialOnePiece(c) {
@@ -92,6 +105,7 @@ export default function ColeccionFisica({ user }) {
   const [queryApi, setQueryApi] = useState("");
   const [resultadosApi, setResultadosApi] = useState([]);
   const [buscandoApi, setBuscandoApi] = useState(false);
+  const [ultimaBusqueda, setUltimaBusqueda] = useState("");
   const [cartaSeleccionada, setCartaSeleccionada] = useState(null);
 
   // Filtro de rareza / arte: "normal" (menor rareza por default) | "aa" (Alternate Art) | "todas"
@@ -233,6 +247,7 @@ export default function ColeccionFisica({ user }) {
       console.error("Error en búsqueda API:", error);
     } finally {
       setBuscandoApi(false);
+      setUltimaBusqueda(texto);
     }
   }
 
@@ -258,7 +273,7 @@ export default function ColeccionFisica({ user }) {
       juego: juegoActivo,
     });
     // Scroll automático suave al preview en móvil
-    if (typeof window !== "undefined" && window.innerWidth <= 768 && previewRef.current) {
+    if (typeof window !== "undefined" && window.innerWidth <= 768) {
       setTimeout(() => {
         previewRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }, 50);
@@ -456,687 +471,181 @@ export default function ColeccionFisica({ user }) {
     return coleccion.reduce((acc, c) => acc + (Number(c.cantidad) || 1), 0);
   }, [coleccion]);
 
-  if (cargandoColeccion) {
-    return (
-      <div className="perfil-panel coleccion-contenedor" style={{ textAlign: "center", padding: "48px 20px" }}>
-        <Loader2 size={36} className="spinner-icon" style={{ margin: "0 auto 12px auto", color: "var(--enlace)" }} />
-        <p style={{ color: "var(--texto-suave)", fontSize: "14px" }}>
-          Cargando tu colección física de cartas desde Supabase...
-        </p>
-      </div>
+  // La misma carta en su otra versión (normal o arte alternativo), si salió en la búsqueda.
+  const otraVersion = useMemo(() => {
+    if (juegoActivo !== "onepiece" || !cartaSeleccionada) return null;
+    const esAlterna = esVersionEspecialOnePiece(cartaSeleccionada);
+    const codigo = (cartaSeleccionada.codigo || "").split("_")[0];
+    return resultadosApi.find(
+      (c) =>
+        (c.numero === cartaSeleccionada.codigo || (c.numero && codigo && c.numero.startsWith(codigo))) &&
+        esVersionEspecialOnePiece(c) !== esAlterna
     );
+  }, [juegoActivo, cartaSeleccionada, resultadosApi]);
+
+  function abrirModal() {
+    setMostrarModal(true);
+    setCartaSeleccionada(null);
+    setResultadosApi([]);
+    setQueryApi("");
+    setUltimaBusqueda("");
   }
 
+  function cambiarJuego(id) {
+    setJuegoActivo(id);
+    setResultadosApi([]);
+    setCartaSeleccionada(null);
+    setUltimaBusqueda("");
+  }
+
+  let avisoResultados = "Escribe el nombre o el código de la carta y toca Buscar.";
+  if (resultadosApi.length > 0) avisoResultados = "No hay cartas en esta versión. Toca “Todas” para ver las demás.";
+  else if (ultimaBusqueda) avisoResultados = `No encontramos cartas con “${ultimaBusqueda}”.`;
+
+  const campoCondicion = (
+    <Campo etiqueta="Estado de la carta" como="select" value={formCondicion} onChange={(e) => setFormCondicion(e.target.value)}>
+      {CONDICIONES.map((c) => <option key={c} value={c}>{c}</option>)}
+    </Campo>
+  );
+
+  if (cargandoColeccion) return <Cargando texto="Cargando tu colección…" />;
+
   return (
-    <div className="perfil-panel coleccion-contenedor">
-      {/* CABECERA & RESUMEN MINIMALISTA */}
-      <div className="coleccion-header">
-        <div>
-          <h3 style={{ margin: "0 0 6px 0", display: "flex", alignItems: "center", gap: "8px" }}>
-            <Layers size={20} style={{ color: "var(--enlace)" }} />
-            Mi Colección Física de Cartas
-          </h3>
-          <p style={{ margin: 0, fontSize: "13px", color: "var(--texto-suave)" }}>
-            Registra y gestiona tus cartas físicas con sus fotos oficiales, rarezas y expansiones.
-          </p>
-        </div>
-
-        <div className="coleccion-header-actions">
-          <button
-            type="button"
-            className="auth-boton coleccion-btn-agregar"
-            onClick={() => {
-              setMostrarModal(true);
-              setCartaSeleccionada(null);
-              setResultadosApi([]);
-              setQueryApi("");
-            }}
-          >
-            <Plus size={16} />
-            <span>Agregar carta desde API</span>
-          </button>
-        </div>
-      </div>
-
-      {/* METRICAS MINIMALISTAS */}
-      <div className="coleccion-stats">
-        <div className="stat-card">
-          <span className="stat-numero">{totalCartasFisicas}</span>
-          <span className="stat-label">Cartas físicas</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-numero">{coleccion.length}</span>
-          <span className="stat-label">Cartas únicas</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-numero">{expansionesEnColeccion.length}</span>
-          <span className="stat-label">Expansiones</span>
-        </div>
-      </div>
-
-      {/* FILTROS Y BÚSQUEDA INTERNA */}
-      {coleccion.length > 0 && (
-        <div className="coleccion-filtros">
-          <div className="coleccion-search-box">
-            <Search size={15} style={{ color: "var(--texto-suave)" }} />
-            <input
-              type="text"
-              placeholder="Buscar en tu colección por nombre, código o expansión..."
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
-            {busqueda && (
-              <button
-                type="button"
-                className="btn-limpiar-search"
-                onClick={() => setBusqueda("")}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          <select
-            className="coleccion-select-expansion"
-            value={expansionFiltro}
-            onChange={(e) => setExpansionFiltro(e.target.value)}
-          >
-            <option value="todas">Todas las expansiones ({expansionesEnColeccion.length})</option>
-            {expansionesEnColeccion.map((exp) => (
-              <option key={exp} value={exp}>
-                {exp}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* ESTADO VACÍO */}
+    <>
       {coleccion.length === 0 ? (
-        <div className="perfil-vacio" style={{ padding: "48px 20px" }}>
-          <Layers size={44} style={{ opacity: 0.6, marginBottom: "14px" }} />
-          <h4 style={{ margin: "0 0 8px 0", color: "var(--texto)" }}>
-            Tu colección física está vacía
-          </h4>
-          <p style={{ maxWidth: "440px", margin: "0 auto 24px auto", fontSize: "14px", lineHeight: "1.6" }}>
-            Busca cualquier carta en la API oficial de One Piece, Pokémon o Magic para agregarla con su foto oficial, rareza y expansión en un solo clic.
-          </p>
-          <div className="coleccion-empty-actions">
-            <button
-              type="button"
-              className="auth-boton"
-              onClick={() => setMostrarModal(true)}
-            >
-              <Plus size={16} />
-              <span>Buscar en API</span>
-            </button>
-          </div>
-        </div>
-      ) : gruposPorExpansion.length === 0 ? (
-        <div className="perfil-vacio" style={{ padding: "36px 20px" }}>
-          <p>No se encontraron cartas que coincidan con la búsqueda.</p>
-          <button
-            type="button"
-            className="auth-enlace"
-            onClick={() => {
-              setBusqueda("");
-              setExpansionFiltro("todas");
-            }}
-          >
-            Restablecer filtros
-          </button>
-        </div>
+        <Vacio Icono={Layers} titulo="Tu colección está vacía">
+          <p>Busca tus cartas de One Piece, Pokémon o Magic y guárdalas aquí con su foto.</p>
+          <Boton onClick={abrirModal}><Plus size={18} aria-hidden="true" />Agregar carta</Boton>
+        </Vacio>
       ) : (
-        /* LISTADO AGRUPADO Y ORDENADO POR EXPANSIONES */
-        <div className="coleccion-expansiones-list">
+        <section className="cuenta-seccion">
+          <header className="cuenta-cabeza coleccion-cabeza">
+            <div>
+              <h1>Colección</h1>
+              <p className="cuenta-nota">
+                {contar(totalCartasFisicas, "carta", "cartas")}, {contar(coleccion.length, "distinta", "distintas")}, {contar(expansionesEnColeccion.length, "expansión", "expansiones")}
+              </p>
+            </div>
+            <Boton onClick={abrirModal}><Plus size={18} aria-hidden="true" />Agregar carta</Boton>
+          </header>
+
+          <div className="coleccion-barra">
+            <input type="search" className="ui-control" aria-label="Buscar en tu colección" placeholder="Busca por nombre, código o expansión" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+            <select className="ui-control" aria-label="Expansión" value={expansionFiltro} onChange={(e) => setExpansionFiltro(e.target.value)}>
+              <option value="todas">Todas las expansiones</option>
+              {expansionesEnColeccion.map((exp) => <option key={exp} value={exp}>{exp}</option>)}
+            </select>
+          </div>
+
+          {gruposPorExpansion.length === 0 && (
+            <div className="cuenta-panel cuenta-vacia">
+              <p>No tienes cartas que coincidan con esa búsqueda.</p>
+              <Boton variante="secundario" onClick={() => { setBusqueda(""); setExpansionFiltro("todas"); }}>Quitar filtros</Boton>
+            </div>
+          )}
+
           {gruposPorExpansion.map(({ expansion, cartas, totalCartas }) => {
-            const colapsado = !!expansionesColapsadas[expansion];
-
+            const abierta = !expansionesColapsadas[expansion];
             return (
-              <div key={expansion} className="coleccion-expansion-seccion">
-                <header
-                  className="expansion-header"
-                  onClick={() => toggleColapso(expansion)}
-                >
-                  <div className="expansion-header-info">
-                    <span className="expansion-icono">📦</span>
-                    <h4 className="expansion-titulo">{expansion}</h4>
-                    <span className="expansion-badge-count">
-                      {totalCartas} {totalCartas === 1 ? "carta" : "cartas"}
-                    </span>
-                  </div>
-                  <button type="button" className="btn-toggle-colapso" aria-label="Colapsar">
-                    {colapsado ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+              <section key={expansion} className="coleccion-grupo">
+                <h2>
+                  <button type="button" aria-expanded={abierta} onClick={() => toggleColapso(expansion)}>
+                    {expansion}
+                    <span className="cuenta-nota">{contar(totalCartas, "carta", "cartas")}</span>
+                    <ChevronDown size={20} aria-hidden="true" />
                   </button>
-                </header>
-
-                {!colapsado && (
-                  <div className="coleccion-cards-grid">
+                </h2>
+                {abierta && (
+                  <ul className="coleccion-cartas">
                     {cartas.map((carta) => (
-                      <div key={carta.id} className="coleccion-card-item">
-                        {/* IMAGEN DE LA CARTA */}
-                        <div className="card-img-wrapper">
-                          {carta.imagen ? (
-                            <img
-                              src={carta.imagen}
-                              alt={carta.nombre}
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div className="card-img-placeholder">
-                              <ImageIcon size={24} style={{ opacity: 0.4 }} />
-                              <span>{carta.codigo || carta.nombre.substring(0, 4)}</span>
-                            </div>
-                          )}
-
-                          {/* BADGE DE CANTIDAD */}
-                          <div className="card-badge-cant">
-                            x{carta.cantidad}
-                          </div>
-
-                          {/* CONTROLES RÁPIDOS (+ / - / ELIMINAR) */}
-                          <div className="card-acciones-hover">
-                            <button
-                              type="button"
-                              className="btn-acc btn-acc-minus"
-                              title="Restar 1 carta"
-                              aria-label="Restar 1 carta"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                cambiarCantidad(carta.id, -1);
-                              }}
-                            >
-                              <Minus size={15} strokeWidth={2.6} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-acc btn-acc-plus"
-                              title="Sumar 1 carta"
-                              aria-label="Sumar 1 carta"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                cambiarCantidad(carta.id, 1);
-                              }}
-                            >
-                              <Plus size={15} strokeWidth={2.6} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-acc btn-acc-trash"
-                              title="Eliminar de mi colección"
-                              aria-label="Eliminar de mi colección"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                eliminarCarta(carta.id);
-                              }}
-                            >
-                              <Trash2 size={15} strokeWidth={2.2} />
-                            </button>
-                          </div>
+                      <li key={carta.id}>
+                        <span className="fila-foto">
+                          {carta.imagen ? <img src={carta.imagen} alt="" loading="lazy" /> : "Sin imagen"}
+                        </span>
+                        <h3 className="fila-nombre">{carta.nombre}</h3>
+                        <p className="cuenta-nota">{[carta.codigo, carta.rareza, siglas(carta.condicion)].filter(Boolean).join(", ")}</p>
+                        <div>
+                          <Cantidad valor={carta.cantidad} minimo={0} etiqueta={`Copias de ${carta.nombre}`} onCambiar={(delta) => cambiarCantidad(carta.id, delta)} />
+                          <Boton variante="texto" icono aria-label={`Quitar de la colección: ${carta.nombre}`} title="Quitar" onClick={() => eliminarCarta(carta.id)}>
+                            <Trash2 size={18} />
+                          </Boton>
                         </div>
-
-                        {/* DETALLES DE LA CARTA */}
-                        <div className="card-detalles">
-                          <p className="card-nombre" title={carta.nombre}>
-                            {carta.nombre}
-                          </p>
-                          <div className="card-tags">
-                            {carta.codigo && (
-                              <span className="card-tag tag-codigo">{carta.codigo}</span>
-                            )}
-                            {carta.rareza && (
-                              <span className="card-tag tag-rareza">{carta.rareza}</span>
-                            )}
-                            {carta.condicion && (
-                              <span className="card-tag tag-condicion">
-                                {carta.condicion.includes("(")
-                                  ? carta.condicion.match(/\(([^)]+)\)/)?.[1]
-                                  : carta.condicion}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
-              </div>
+              </section>
             );
           })}
-        </div>
+        </section>
       )}
 
-      {/* MODAL DE BÚSQUEDA Y ADICIÓN DESDE API OFICIAL */}
       {mostrarModal && (
-        <div className="coleccion-modal-backdrop" onClick={() => setMostrarModal(false)}>
-          <div
-            className="coleccion-modal-content coleccion-modal-grande"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* ENCABEZADO DEL MODAL */}
-            <div className="modal-header">
-              <div>
-                <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-                  <Sparkles size={18} style={{ color: "var(--enlace)" }} />
-                  Agregar Carta a mi Colección Física
-                </h3>
-                <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--texto-suave)" }}>
-                  Busca la carta en la API oficial para importar su foto oficial, rareza y expansión a tu base de datos.
-                </p>
+        <Modal titulo="Agregar carta" className="ui-modal-grande" onCerrar={() => setMostrarModal(false)}>
+          <Pestanas etiqueta="Juego" opciones={JUEGOS_TABS} activa={juegoActivo} onCambiar={cambiarJuego} />
+
+          {juegoActivo === "manual" ? (
+            <form onSubmit={agregarCartaManual} className="agregar-mano">
+              <Campo etiqueta="Nombre" required value={manualNombre} onChange={(e) => setManualNombre(e.target.value)} />
+              <div className="ui-dos">
+                <Campo etiqueta="Expansión" list="expansiones-tienda" required value={manualExpansion} onChange={(e) => setManualExpansion(e.target.value)} />
+                <Campo etiqueta="Código (opcional)" placeholder="OP01-024" value={manualCodigo} onChange={(e) => setManualCodigo(e.target.value)} />
               </div>
-              <button
-                type="button"
-                className="btn-cerrar-modal"
-                onClick={() => setMostrarModal(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* SELECTOR DE JUEGO / API */}
-            <div className="modal-juegos-tabs">
-              {JUEGOS_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`modal-juego-tab ${juegoActivo === tab.id ? "active" : ""}`}
-                  onClick={() => {
-                    setJuegoActivo(tab.id);
-                    setResultadosApi([]);
-                    setCartaSeleccionada(null);
-                  }}
-                >
-                  <span>{tab.icono}</span>
-                  <span>{tab.label}</span>
-                </button>
-              ))}
-            </div>
-
-            {juegoActivo !== "manual" ? (
-              <div className="modal-api-seccion">
-                {/* BUSCADOR DE API */}
-                <form onSubmit={ejecutarBusquedaApi} className="api-search-form">
-                  <div className="coleccion-search-box" style={{ flex: 1 }}>
-                    <Search size={16} style={{ color: "var(--texto-suave)" }} />
-                    <input
-                      type="text"
-                      placeholder={
-                        juegoActivo === "onepiece"
-                          ? "Ej: Luffy, Zoro, Nami, OP05-060, ST01..."
-                          : juegoActivo === "pokemon"
-                            ? "Ej: Charizard, Pikachu, Mewtwo..."
-                            : "Ej: Black Lotus, Lightning Bolt..."
-                      }
-                      value={queryApi}
-                      onChange={(e) => setQueryApi(e.target.value)}
-                      autoFocus
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="btn-api-search"
-                    disabled={buscandoApi || !queryApi.trim()}
-                  >
-                    {buscandoApi ? <Loader2 size={16} className="spinner-icon" /> : <Search size={16} />}
-                    Buscar en API
-                  </button>
-                </form>
-
-                {/* SELECTOR DE RAREZA EN BÚSQUEDA (ONE PIECE): MENOR RAREZA (NORMAL / BASE) POR DEFAULT VS AA */}
-                {juegoActivo === "onepiece" && (
-                  <div className="api-rareza-filter-bar">
-                    <span className="api-filter-label">Mostrar en resultados:</span>
-                    <div className="api-filter-tabs">
-                      <button
-                        type="button"
-                        className={`api-filter-tab ${filtroRarezaApi === "normal" ? "active" : ""}`}
-                        onClick={() => setFiltroRarezaApi("normal")}
-                        title="Mostrar versiones en su menor rareza (versión normal / base por defecto)"
-                      >
-                        Versión Base (Normal)
-                      </button>
-                      <button
-                        type="button"
-                        className={`api-filter-tab ${filtroRarezaApi === "aa" ? "active" : ""}`}
-                        onClick={() => setFiltroRarezaApi("aa")}
-                        title="Mostrar versiones Alternate Art (AA / Paralelas / Manga)"
-                      >
-                        Alternate Art (AA)
-                      </button>
-                      <button
-                        type="button"
-                        className={`api-filter-tab ${filtroRarezaApi === "todas" ? "active" : ""}`}
-                        onClick={() => setFiltroRarezaApi("todas")}
-                        title="Mostrar todas las versiones disponibles"
-                      >
-                        Todas
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* VISTA DIVIDIDA: RESULTADOS Y PREVIEW */}
-                <div className="api-layout">
-                  {/* LISTA DE RESULTADOS DE LA API */}
-                  <div className="api-resultados-col">
-                    <div className="api-resultados-header">
-                      <span>Resultados de la API ({resultadosApiFiltrados.length}):</span>
-                      {buscandoApi && <span className="api-cargando-tag">Consultando API...</span>}
-                    </div>
-
-                    {buscandoApi ? (
-                      <div className="api-estado-vacio">
-                        <Loader2 size={32} className="spinner-icon" />
-                        <p>Buscando cartas e imágenes oficiales...</p>
-                      </div>
-                    ) : resultadosApiFiltrados.length === 0 ? (
-                      <div className="api-estado-vacio">
-                        <Search size={32} style={{ opacity: 0.3 }} />
-                        <p>
-                          {resultadosApi.length > 0
-                            ? `No hay cartas en categoría "${filtroRarezaApi === "aa" ? "Alternate Art" : "Normal"}". Puedes cambiar a "Todas" para ver las demás.`
-                            : 'Escribe el nombre de la carta o código y presiona "Buscar en API".'}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="api-cards-grid">
-                        {resultadosApiFiltrados.map((item, idx) => {
-                          const isSel =
-                            cartaSeleccionada?.codigo === (item.numero || item.id) &&
-                            cartaSeleccionada?.nombre === item.nombre;
-                          const esAA = esVersionEspecialOnePiece(item);
-
-                          return (
-                            <div
-                              key={item.id || idx}
-                              className={`api-card-min ${isSel ? "seleccionada" : ""}`}
-                              onClick={() => seleccionarCartaApi(item)}
-                            >
-                              <div className="api-card-thumb">
-                                {item.imagen ? (
-                                  <img
-                                    src={item.imagen}
-                                    alt={item.nombre}
-                                    loading="lazy"
-                                    onError={(e) => {
-                                      e.target.onerror = null;
-                                      if (item.numero) {
-                                        e.target.src = `https://www.optcgapi.com/media/static/Card_Images/${item.numero}.jpg`;
-                                      }
-                                    }}
-                                  />
-                                ) : (
-                                  <div className="thumb-placeholder">Sin imagen</div>
-                                )}
-                                {item.rarity && (
-                                  <span className="api-thumb-badge">{item.rarity}</span>
-                                )}
-                                {juegoActivo === "onepiece" && (
-                                  <span className={`api-thumb-badge-arte ${esAA ? "tag-aa" : "tag-normal"}`}>
-                                    {esAA ? "AA" : "Base"}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="api-card-info">
-                                <p className="api-card-title">{item.nombre}</p>
-                                <p className="api-card-set">{item.set || "Expansión"}</p>
-                                {item.numero && (
-                                  <p className="api-card-code">{item.numero}</p>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* PANEL LATERAL: CARTA SELECCIONADA Y CONFIGURACIÓN */}
-                  <div className="api-preview-col" ref={previewRef}>
-                    <div className="api-preview-card">
-                      <div className="preview-header">
-                        <h4>Detalles de tu carta</h4>
-                        {cartaSeleccionada && (
-                          <span className="preview-ok-badge">
-                            <Check size={12} /> Datos oficiales cargados
-                          </span>
-                        )}
-                      </div>
-
-                      {cartaSeleccionada ? (
-                        <div className="preview-body">
-                          {/* IMAGEN OFICIAL */}
-                          <div className="preview-img-container">
-                            <img
-                              src={cartaSeleccionada.imagen}
-                              alt={cartaSeleccionada.nombre}
-                            />
-                          </div>
-
-                          {/* INFORMACIÓN AUTOCOMPLETADA DE LA API */}
-                          <div className="preview-datos">
-                            <h4 className="preview-nombre">{cartaSeleccionada.nombre}</h4>
-                            <div className="preview-tags">
-                              <span className="tag-exp">📦 {cartaSeleccionada.expansion}</span>
-                              {cartaSeleccionada.codigo && (
-                                <span className="tag-cod">🏷️ {cartaSeleccionada.codigo}</span>
-                              )}
-                              {cartaSeleccionada.rareza && (
-                                <span className="tag-rar">⭐ {cartaSeleccionada.rareza}</span>
-                              )}
-                              {juegoActivo === "onepiece" && (
-                                <span className={`tag-rar ${esVersionEspecialOnePiece(cartaSeleccionada) ? "tag-aa" : "tag-normal"}`}>
-                                  {esVersionEspecialOnePiece(cartaSeleccionada) ? "✨ Alternate Art (AA)" : "📦 Menor rareza (Normal)"}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* BOTÓN PARA ALTERNAR ENTRE VERSIÓN NORMAL Y AA SI EXISTE LA OTRA VERSIÓN */}
-                            {(() => {
-                              if (juegoActivo !== "onepiece") return null;
-                              const esActAA = esVersionEspecialOnePiece(cartaSeleccionada);
-                              const codLimpio = (cartaSeleccionada.codigo || "").split("_")[0];
-                              const alternativa = resultadosApi.find(
-                                (c) =>
-                                  (c.numero === cartaSeleccionada.codigo || (c.numero && codLimpio && c.numero.startsWith(codLimpio))) &&
-                                  esVersionEspecialOnePiece(c) !== esActAA
-                              );
-                              if (!alternativa) return null;
-                              return (
-                                <button
-                                  type="button"
-                                  className="btn-switch-preview-arte"
-                                  onClick={() => seleccionarCartaApi(alternativa)}
-                                  title="Cambiar entre versión Normal y Alternate Art de esta misma carta"
-                                >
-                                  {esActAA ? "Cambiar a versión Normal" : "Cambiar a versión Alternate Art (AA)"}
-                                </button>
-                              );
-                            })()}
-
-                            {/* SELECTOR DE CONDICIÓN Y CANTIDAD */}
-                            <div className="preview-opciones">
-                              <div className="form-campo">
-                                <label>Condición física:</label>
-                                <select
-                                  value={formCondicion}
-                                  onChange={(e) => setFormCondicion(e.target.value)}
-                                >
-                                  {CONDICIONES.map((c) => (
-                                    <option key={c} value={c}>
-                                      {c}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div className="form-campo">
-                                <label>Copias en tu colección:</label>
-                                <div className="cantidad-input-row">
-                                  <button
-                                    type="button"
-                                    className="btn-cant"
-                                    onClick={() => setFormCantidad((prev) => Math.max(1, prev - 1))}
-                                  >
-                                    -
-                                  </button>
-                                  <span className="cant-display">{formCantidad}</span>
-                                  <button
-                                    type="button"
-                                    className="btn-cant"
-                                    onClick={() => setFormCantidad((prev) => prev + 1)}
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              className="auth-boton btn-confirmar-add"
-                              disabled={guardando}
-                              onClick={agregarCartaDesdeApi}
-                            >
-                              {guardando ? (
-                                <>
-                                  <Loader2 size={16} className="spinner-icon" /> Guardando en Supabase...
-                                </>
-                              ) : (
-                                <>
-                                  <Plus size={16} /> Agregar a mi Colección
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="preview-placeholder-box">
-                          <ImageIcon size={38} style={{ opacity: 0.3, marginBottom: "8px" }} />
-                          <p>Haz clic en cualquier carta de la lista para ver su información e importarla.</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
+              <datalist id="expansiones-tienda">
+                {expansionesDb.map((exp) => <option key={exp} value={exp} />)}
+              </datalist>
+              <div className="ui-dos">
+                <Campo etiqueta="Rareza" value={manualRareza} onChange={(e) => setManualRareza(e.target.value)} />
+                {campoCondicion}
               </div>
-            ) : (
-              /* MODO MANUAL */
-              <form onSubmit={agregarCartaManual} className="modal-form manual-form" style={{ marginTop: "16px" }}>
-                <div className="form-campo">
-                  <label>Nombre de la carta *</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: Monkey.D.Luffy"
-                    value={manualNombre}
-                    onChange={(e) => setManualNombre(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="form-row-2">
-                  <div className="form-campo">
-                    <label>Expansión / Colección *</label>
-                    <input
-                      type="text"
-                      placeholder="Ej: Romance Dawn, OP-01..."
-                      value={manualExpansion}
-                      onChange={(e) => setManualExpansion(e.target.value)}
-                      list="expansiones-db-list"
-                      required
-                    />
-                    <datalist id="expansiones-db-list">
-                      {expansionesDb.map((exp) => (
-                        <option key={exp} value={exp} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div className="form-campo">
-                    <label>Código (opcional)</label>
-                    <input
-                      type="text"
-                      placeholder="Ej: OP01-024"
-                      value={manualCodigo}
-                      onChange={(e) => setManualCodigo(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="form-row-2">
-                  <div className="form-campo">
-                    <label>Rareza</label>
-                    <input
-                      type="text"
-                      placeholder="Ej: Super Rare (SR), Manga, Promo..."
-                      value={manualRareza}
-                      onChange={(e) => setManualRareza(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="form-campo">
-                    <label>Condición física</label>
-                    <select
-                      value={formCondicion}
-                      onChange={(e) => setFormCondicion(e.target.value)}
-                    >
-                      {CONDICIONES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="form-row-2">
-                  <div className="form-campo">
-                    <label>Cantidad</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="99"
-                      value={formCantidad}
-                      onChange={(e) => setFormCantidad(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="form-campo">
-                    <label>URL de imagen (opcional)</label>
-                    <input
-                      type="url"
-                      placeholder="https://..."
-                      value={manualImagen}
-                      onChange={(e) => setManualImagen(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="modal-acciones">
-                  <button
-                    type="button"
-                    className="btn-cancelar"
-                    onClick={() => setMostrarModal(false)}
-                  >
-                    Cancelar
-                  </button>
-                  <button type="submit" className="auth-boton" disabled={guardando}>
-                    {guardando ? (
-                      <>
-                        <Loader2 size={16} className="spinner-icon" /> Guardando...
-                      </>
-                    ) : (
-                      <>
-                        <Plus size={16} /> Guardar carta en Supabase
-                      </>
-                    )}
-                  </button>
-                </div>
+              <div className="ui-dos">
+                <Campo etiqueta="Copias" type="number" min="1" max="99" value={formCantidad} onChange={(e) => setFormCantidad(e.target.value)} />
+                <Campo etiqueta="Enlace de la foto (opcional)" type="url" placeholder="https://" value={manualImagen} onChange={(e) => setManualImagen(e.target.value)} />
+              </div>
+              <Boton type="submit" disabled={guardando}>{guardando ? "Guardando…" : "Agregar a mi colección"}</Boton>
+            </form>
+          ) : (
+            <>
+              <form onSubmit={ejecutarBusquedaApi} className="agregar-buscar">
+                <input data-foco type="search" className="ui-control" aria-label="Nombre o código de la carta" placeholder={EJEMPLOS[juegoActivo]} value={queryApi} onChange={(e) => setQueryApi(e.target.value)} />
+                <Boton type="submit" disabled={buscandoApi || !queryApi.trim()}>Buscar</Boton>
               </form>
-            )}
-          </div>
-        </div>
+              {juegoActivo === "onepiece" && <Segmento etiqueta="Versión de la carta" opciones={VERSIONES} activa={filtroRarezaApi} onCambiar={setFiltroRarezaApi} />}
+
+              <div className={cartaSeleccionada ? "agregar-columnas" : undefined}>
+                <ResultadosCartas
+                  cartas={resultadosApiFiltrados}
+                  buscando={buscandoApi}
+                  aviso={avisoResultados}
+                  esElegida={(c) => cartaSeleccionada?.codigo === (c.numero || c.id) && cartaSeleccionada?.nombre === c.nombre}
+                  esAlternativa={juegoActivo === "onepiece" ? esVersionEspecialOnePiece : undefined}
+                  onElegir={seleccionarCartaApi}
+                />
+                <div ref={previewRef}>
+                  {cartaSeleccionada && (
+                    <div className="agregar-elegida">
+                      {cartaSeleccionada.imagen && <img src={cartaSeleccionada.imagen} alt="" />}
+                      <h3>{cartaSeleccionada.nombre}</h3>
+                      <p className="cuenta-nota">{[cartaSeleccionada.expansion, cartaSeleccionada.codigo, cartaSeleccionada.rareza].filter(Boolean).join(", ")}</p>
+                      {otraVersion && (
+                        <Boton variante="secundario" ancho onClick={() => seleccionarCartaApi(otraVersion)}>
+                          {esVersionEspecialOnePiece(cartaSeleccionada) ? "Cambiar a la versión normal" : "Cambiar al arte alternativo"}
+                        </Boton>
+                      )}
+                      {campoCondicion}
+                      <div className="agregar-copias">
+                        <span className="ui-campo-etiqueta">Copias</span>
+                        <Cantidad valor={Number(formCantidad) || 1} etiqueta="Copias" onCambiar={(delta) => setFormCantidad((n) => Math.max(1, (Number(n) || 1) + delta))} />
+                      </div>
+                      <Boton ancho disabled={guardando} onClick={agregarCartaDesdeApi}>{guardando ? "Guardando…" : "Agregar a mi colección"}</Boton>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

@@ -216,6 +216,50 @@ textarea::placeholder {
   color: var(--info);
 }
 
+/* Elegir una opción entre pocas */
+.ui-segmento {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--borde-campo);
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  scrollbar-width: none;
+}
+
+.ui-segmento button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--txt-2);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-segmento button + button {
+  border-left: 1px solid var(--borde);
+}
+
+.ui-segmento button:hover {
+  background: var(--tono);
+}
+
+.ui-segmento button[aria-pressed="true"] {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.ui-segmento button:focus-visible {
+  outline-offset: -3px;
+}
+
 /* Pestañas */
 .ui-pestanas {
   display: flex;
@@ -348,6 +392,14 @@ textarea::placeholder {
 .ui-modal[open] {
   display: flex;
   flex-direction: column;
+}
+
+.ui-modal-grande {
+  width: min(1080px, calc(100vw - 32px));
+}
+
+.ui-modal-media {
+  width: min(780px, calc(100vw - 32px));
 }
 
 .ui-modal::backdrop {

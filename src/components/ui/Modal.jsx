@@ -1,22 +1,25 @@
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
+import { cn } from "../../lib/utils.js";
 import Boton from "./Boton.jsx";
 
 // Usa <dialog>: el navegador se encarga del foco, de Escape y de bloquear lo de atrás.
-export default function Modal({ titulo, onCerrar, pie, children }) {
+// Con data-foco en un campo, la ventana abre con el cursor ahí.
+export default function Modal({ titulo, onCerrar, pie, className, children }) {
   const ref = useRef(null);
   const tituloId = useId();
 
   useEffect(() => {
     const dialogo = ref.current;
     dialogo.showModal();
+    dialogo.querySelector("[data-foco]")?.focus();
     return () => dialogo.close();
   }, []);
 
   return (
     <dialog
       ref={ref}
-      className="ui-modal"
+      className={cn("ui-modal", className)}
       aria-labelledby={tituloId}
       onCancel={(e) => {
         e.preventDefault();
