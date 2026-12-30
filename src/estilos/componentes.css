@@ -555,6 +555,23 @@ textarea::placeholder {
   gap: var(--esp-3);
 }
 
+.ui-mensaje-aviso {
+  padding: 10px 14px;
+  border-radius: var(--radio);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  font-size: var(--txt-2);
+  font-weight: 600;
+}
+
+.ui-mensaje-info {
+  padding: 10px 14px;
+  border-radius: var(--radio);
+  background: var(--info-fondo);
+  color: var(--info);
+  font-size: var(--txt-2);
+}
+
 .ui-mensaje-mal,
 .ui-mensaje-ok {
   padding: 10px 14px;

@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
+import Boton from "./ui/Boton.jsx";
 
 export default function CarouselStore({ onPick, onlyCarrusel = false, imageWidth = 320, random = false }) {
   const [cards, setCards] = useState([]);
@@ -58,51 +60,22 @@ export default function CarouselStore({ onPick, onlyCarrusel = false, imageWidth
     return () => clearInterval(interval);
   }, [cards, random]);
 
-  if (!cards || cards.length === 0) {
-    return <div style={{ color: "var(--texto-suave)" }}>No hay cartas en la tienda aún.</div>;
-  }
+  if (!cards || cards.length === 0) return <p className="cuenta-nota">Todavía no hay cartas en la tienda.</p>;
 
   const current = cards[index];
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <button
-        onClick={() => setIndex((i) => (i - 1 + cards.length) % cards.length)}
-        aria-label="Anterior"
-        style={{ background: "transparent", border: "none", color: "var(--texto)", fontSize: 24 }}
-      >
-        ‹
+    <div className="carrusel-elegir">
+      <Boton variante="texto" icono aria-label="Anterior" onClick={() => setIndex((i) => (i - 1 + cards.length) % cards.length)}>
+        <ChevronLeft size={20} />
+      </Boton>
+      <button type="button" className={visible ? undefined : "cambiando"} style={{ width: imageWidth }} onClick={() => onPick && onPick(current)}>
+        <img src={current.imagen} alt="" />
+        {current.nombre}
       </button>
-
-      <div style={{ textAlign: "center", width: imageWidth }}>
-        <div
-          onClick={() => onPick && onPick(current)}
-          style={{ cursor: onPick ? "pointer" : "default" }}
-        >
-          <img
-            src={current.imagen}
-            alt={current.nombre}
-            style={{
-              width: imageWidth,
-              height: "auto",
-              borderRadius: 10,
-              transition: "opacity 300ms ease",
-              opacity: visible ? 1 : 0,
-              display: "block",
-              margin: "0 auto",
-            }}
-          />
-        </div>
-        <div style={{ color: "var(--texto-suave)", marginTop: 8 }}>{current.nombre}</div>
-      </div>
-
-      <button
-        onClick={() => setIndex((i) => (i + 1) % cards.length)}
-        aria-label="Siguiente"
-        style={{ background: "transparent", border: "none", color: "var(--texto)", fontSize: 24 }}
-      >
-        ›
-      </button>
+      <Boton variante="texto" icono aria-label="Siguiente" onClick={() => setIndex((i) => (i + 1) % cards.length)}>
+        <ChevronRight size={20} />
+      </Boton>
     </div>
   );
 }

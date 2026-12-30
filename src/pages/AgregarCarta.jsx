@@ -1,16 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Search,
-  Grid2X2,
-  LayoutGrid,
-  Maximize2,
-  Check,
-  X,
-  Loader2,
-  RotateCcw,
-  Plus,
-} from "lucide-react";
+import { Grid2X2, LayoutGrid, Maximize2, Search } from "lucide-react";
 import { buscarCartaScryfall, buscarPrintsDesdeUri } from "../lib/scryfall.js";
 import { buscarPrintsRiftbound } from "../lib/riftbound.js";
 import {
@@ -30,13 +20,24 @@ import {
 } from "../lib/catalogos.js";
 import CarouselStore from "../components/CarouselStore.jsx";
 import Cargando from "../components/Cargando.jsx";
+import Elegido from "../components/inventario/Elegido.jsx";
+import Rejilla from "../components/inventario/Rejilla.jsx";
+import Boton from "../components/ui/Boton.jsx";
+import Campo from "../components/ui/Campo.jsx";
+import Pestanas from "../components/ui/Pestanas.jsx";
+import Segmento from "../components/ui/Segmento.jsx";
 import AgregarAccesorio from "./AgregarAccesorio.jsx";
+import "../estilos/fila.css";
+import "../estilos/perfil.css";
+import "../estilos/coleccion.css";
+import "../estilos/admin.css";
+import "../estilos/inventario.css";
 
 const FUENTES_JUEGOS = [
-  { id: "onepiece", label: "One Piece TCG", badge: "OP TCG", placeholder: "Ej: Luffy, Zoro, Nami, OP05-060, ST01..." },
-  { id: "pokemon", label: "Pokémon TCG", badge: "PKMN", placeholder: "Ej: Charizard, Pikachu, Mewtwo, 151..." },
-  { id: "scryfall", label: "Magic: The Gathering", badge: "MTG", placeholder: "Ej: Black Lotus, Sol Ring, Lightning Bolt..." },
-  { id: "riftbound", label: "Riftbound TCG", badge: "RIFT", placeholder: "Ej: Ahri, Yasuo, Jinx, Master Yi, Origins..." },
+  { id: "onepiece", label: "One Piece", placeholder: "Luffy, Zoro, Nami, OP05-060, ST01" },
+  { id: "pokemon", label: "Pokémon", placeholder: "Charizard, Pikachu, Mewtwo, 151" },
+  { id: "scryfall", label: "Magic", placeholder: "Black Lotus, Sol Ring, Lightning Bolt" },
+  { id: "riftbound", label: "Riftbound", placeholder: "Ahri, Yasuo, Jinx, Master Yi, Origins" },
 ];
 
 export default function AgregarCarta() {
@@ -59,6 +60,7 @@ export default function AgregarCarta() {
   const [buscando, setBuscando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const isCarrusel = Number(juegoId) === 6;
+  const panel = useRef(null);
 
   // Filtros y vista para la galería de cartas
   const [filtroPrints, setFiltroPrints] = useState("");
@@ -109,13 +111,13 @@ export default function AgregarCarta() {
   function getCardTag(p) {
     const n = (p.nombre || "").toLowerCase();
     const s = (p.source || "").toLowerCase();
-    if (n.includes("parallel")) return { text: "Parallel", type: "parallel" };
-    if (n.includes("alt art") || n.includes("alternate")) return { text: "Alt Art", type: "parallel" };
-    if (n.includes("sp card") || n.includes("(sp)")) return { text: "SP", type: "parallel" };
-    if (n.includes("manga")) return { text: "Manga", type: "parallel" };
-    if (s === "onepiece-promo" || n.includes("promo")) return { text: "Promo", type: "promo" };
-    if (s === "onepiece-deck") return { text: "Deck", type: "deck" };
-    if (s === "onepiece-don" || n.includes("don!!") || n.includes("don!")) return { text: "DON!!", type: "don" };
+    if (n.includes("parallel")) return "Parallel";
+    if (n.includes("alt art") || n.includes("alternate")) return "Alt Art";
+    if (n.includes("sp card") || n.includes("(sp)")) return "SP";
+    if (n.includes("manga")) return "Manga";
+    if (s === "onepiece-promo" || n.includes("promo")) return "Promo";
+    if (s === "onepiece-deck") return "Deck";
+    if (s === "onepiece-don" || n.includes("don!!") || n.includes("don!")) return "DON!!";
     return null;
   }
 
@@ -361,7 +363,7 @@ export default function AgregarCarta() {
         setMensaje("Error al guardar: " + error.message);
         setMensajeTipo("error");
       } else {
-        setMensaje(`¡"${datosApi.nombre}" fue guardada exitosamente en la tienda!`);
+        setMensaje(`“${datosApi.nombre}” ya está en la tienda.`);
         setMensajeTipo("success");
 
         setNombre("");
@@ -448,570 +450,210 @@ export default function AgregarCarta() {
 
     const fuenteConfig = FUENTES_JUEGOS.find((f) => f.id === fuenteActiva) || FUENTES_JUEGOS[0];
 
+    const sinResultados = !buscando && prints.length === 0 && Boolean(busquedaRealizada);
+
+    function esLaElegida(p) {
+      if (!seleccionada) return false;
+      if (seleccionada === p) return true;
+      if (seleccionada.id != null && p.id != null) return String(seleccionada.id) === String(p.id);
+      return (
+        seleccionada.nombre === p.nombre &&
+        seleccionada.set === p.set &&
+        String(seleccionada.numero || "") === String(p.numero || "")
+      );
+    }
+
+    function escribirBusqueda(texto) {
+      setNombre(texto);
+      if (texto) return;
+      setBusquedaRealizada("");
+      setPrints([]);
+      setMensaje("");
+    }
+
+    if (pestana === "accesorios") return <AgregarAccesorio />;
+
     return (
-      <section className="juegos">
-        <div className="contenedor agregar-carta admin-view">
-          <h1>{pestana === "accesorios" ? "Accesorios" : "Cartas"}</h1>
-
-          {pestana === "accesorios" ? (
-            <AgregarAccesorio />
-          ) : (
-            <div className="admin-workbench">
-              {/* COLUMNA IZQUIERDA: BÚSQUEDA Y FORMULARIO DE EDICIÓN / PUBLICACIÓN */}
-              <div className="admin-sidebar-col">
-                {/* SELECTOR DE FUENTE / JUEGO */}
-                <div className="admin-section-box">
-                  <span className="admin-section-label">Juego o Franquicia</span>
-                  <div className="admin-game-tabs">
-                    {FUENTES_JUEGOS.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        className={`admin-game-tab ${fuenteActiva === f.id ? "active" : ""}`}
-                        onClick={() => cambiarFuente(f.id)}
-                        disabled={buscando}
-                      >
-                        <span className="admin-game-badge">{f.badge}</span>
-                        <span>{f.label}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* CAJA DE BÚSQUEDA TÁCTIL */}
-                  <div className="admin-search-wrapper">
-                    <div className="admin-search-input-box">
-                      <Search size={16} className="search-icon-muted" />
-                      <input
-                        type="text"
-                        placeholder={fuenteConfig.placeholder}
-                        value={nombre}
-                        onChange={(e) => setNombre(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && ejecutarBusqueda()}
-                        autoFocus
-                      />
-                      {nombre && (
-                        <button
-                          type="button"
-                          className="btn-clear-search"
-                          onClick={() => {
-                            setNombre("");
-                            setBusquedaRealizada("");
-                            setPrints([]);
-                            setMensaje("");
-                          }}
-                          title="Borrar texto"
-                        >
-                          <X size={14} />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="admin-search-btn-row">
-                      <button
-                        type="button"
-                        className="btn-admin-search"
-                        disabled={buscando || !nombre.trim()}
-                        onClick={() => ejecutarBusqueda()}
-                      >
-                        {buscando ? (
-                          <>
-                            <Loader2 size={16} className="spinner-icon" />
-                            <span>Buscando…</span>
-                          </>
-                        ) : (
-                          <>
-                            <Search size={16} />
-                            <span>Buscar Carta</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* MENSAJES DE ESTADO / RETROALIMENTACIÓN */}
-                {mensaje && (
-                  <div className={`admin-alert-banner ${mensajeTipo}`}>
-                    {mensajeTipo === "success" ? <Check size={16} /> : <X size={16} />}
-                    <span>{mensaje}</span>
-                  </div>
-                )}
-
-                {/* FORMULARIO DE PUBLICACIÓN CUANDO HAY UNA CARTA SELECCIONADA */}
-                {datosApi && (
-                  <div className="admin-section-box admin-editor-card">
-                    <div className="editor-card-header">
-                      <span className="editor-card-title">Configuración de Inventario</span>
-                      <button
-                        type="button"
-                        className="btn-admin-discard"
-                        onClick={descartarSeleccion}
-                        title="Descartar esta carta y buscar otra"
-                      >
-                        <RotateCcw size={13} /> Descartar
-                      </button>
-                    </div>
-
-                    {/* MINI PREVIEW DE LA CARTA SELECCIONADA */}
-                    <div className="admin-selected-hero">
-                      <div className="selected-thumb-wrap">
-                        {datosApi.imagen ? (
-                          <img src={datosApi.imagen} alt={datosApi.nombre} />
-                        ) : (
-                          <div className="thumb-placeholder">Sin imagen</div>
-                        )}
-                      </div>
-                      <div className="selected-meta-info">
-                        <span className="selected-ready-badge">
-                          <Check size={11} strokeWidth={3} /> Lista para publicar
-                        </span>
-                        <h4 title={datosApi.nombre}>{datosApi.nombre}</h4>
-                        <p className="selected-set-code">
-                          {datosApi.set || "Sin expansión"} {datosApi.numero ? `#${datosApi.numero}` : ""}
-                        </p>
-
-                        {/* CONVERSOR RÁPIDO DE PRECIO REFERENCIA USD -> COP */}
-                        {precioReferencia != null && (
-                          <div className="admin-ref-converter">
-                            <span className="ref-usd">Ref: <strong>${precioReferencia} USD</strong></span>
-                            <button
-                              type="button"
-                              className="btn-convert-ref"
-                              onClick={() => {
-                                const tasa = 3500;
-                                const sugerido = Math.round(Number(precioReferencia) * tasa);
-                                setPrecio(String(sugerido));
-                              }}
-                              title="Calcular sugerido en COP a ~$3.500 por USD"
-                            >
-                              Usar sugerido: ${(Math.round(Number(precioReferencia) * 3500)).toLocaleString("es-CO")} COP
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* CAMPOS DEL FORMULARIO */}
-                    <div className="admin-form-fields">
-                      <label className="admin-form-label">
-                        <span>Juego de destino</span>
-                        <select
-                          value={juegoId}
-                          onChange={(e) => {
-                            setUserSelectedJuego(true);
-                            setJuegoId(e.target.value);
-                            setExpansionSel("");
-                            setExpansionNueva("");
-                            setExpansionTouched(false);
-                          }}
-                        >
-                          {juegosLista.map((j) => (
-                            <option key={j.id} value={j.id}>{j.nombre}</option>
-                          ))}
-                          <option value={6}>Carrusel Destacado</option>
-                          <option value="__nuevo">+ Crear nuevo juego…</option>
-                        </select>
-                      </label>
-
-                      {String(juegoId) === "__nuevo" && (
-                        <div className="admin-subfield-box">
-                          <label className="admin-form-label">
-                            <span>Nombre del nuevo juego *</span>
-                            <input
-                              type="text"
-                              placeholder="Ej: Yu-Gi-Oh!, Digimon, Lorcana..."
-                              value={nuevoJuegoNombre}
-                              onChange={(e) => setNuevoJuegoNombre(e.target.value)}
-                            />
-                          </label>
-                          <label className="admin-form-label">
-                            <span>URL de imagen del juego</span>
-                            <input
-                              type="text"
-                              placeholder="/img/nuevo_juego.png"
-                              value={nuevoJuegoImagen}
-                              onChange={(e) => setNuevoJuegoImagen(e.target.value)}
-                            />
-                          </label>
-                        </div>
-                      )}
-
-                      {!isCarrusel && (
-                        <>
-                          <label className="admin-form-label">
-                            <span>Expansión / Set</span>
-                            <select
-                              value={expansionSel}
-                              onChange={(e) => {
-                                setExpansionSel(e.target.value);
-                                setExpansionTouched(true);
-                              }}
-                            >
-                              <option value="">Sin expansión</option>
-                              {expansiones.map((x) => (
-                                <option key={x.id} value={x.nombre}>{x.nombre}</option>
-                              ))}
-                              <option value="__nueva">+ Crear nueva expansión…</option>
-                            </select>
-                          </label>
-
-                          {expansionSel === "__nueva" && (
-                            <label className="admin-form-label">
-                              <span>Nombre de la nueva expansión *</span>
-                              <input
-                                type="text"
-                                placeholder="Ej: Two Legends (OP-08), Obsidian Flames..."
-                                value={expansionNueva}
-                                onChange={(e) => {
-                                  setExpansionNueva(e.target.value);
-                                  setExpansionTouched(true);
-                                }}
-                              />
-                            </label>
-                          )}
-
-                          <label className="admin-form-label">
-                            <span>Condición de la carta</span>
-                            <select
-                              value={condicion}
-                              onChange={(e) => setCondicion(e.target.value)}
-                            >
-                              <option>Near Mint</option>
-                              <option>Lightly Played</option>
-                              <option>Moderately Played</option>
-                              <option>Heavily Played</option>
-                              <option>Damaged</option>
-                            </select>
-                          </label>
-
-                          <div className="admin-row-2col">
-                            <label className="admin-form-label">
-                              <span>Precio en COP *</span>
-                              <input
-                                type="number"
-                                placeholder="Ej: 25000"
-                                value={precio}
-                                onChange={(e) => setPrecio(e.target.value)}
-                              />
-                            </label>
-                            <label className="admin-form-label">
-                              <span>Stock disponible *</span>
-                              <input
-                                type="number"
-                                placeholder="Ej: 4"
-                                value={stock}
-                                onChange={(e) => setStock(e.target.value)}
-                              />
-                            </label>
-                          </div>
-                        </>
-                      )}
-
-                      {isCarrusel && (
-                        <div className="admin-carrusel-selector">
-                          <CarouselStore
-                            onPick={(c) => {
-                              setDatosApi({ nombre: c.nombre, imagen: c.imagen, set: c.set });
-                              setFuente("carrusel");
-                              setUserSelectedJuego(true);
-                            }}
-                          />
-                        </div>
-                      )}
-
-                      {/* BOTÓN PRIMARIO DE GUARDADO TÁCTIL */}
-                      <button
-                        type="button"
-                        className="btn-admin-save-primary"
-                        onClick={guardar}
-                        disabled={guardando}
-                      >
-                        {guardando ? (
-                          <>
-                            <Loader2 size={16} className="spinner-icon" />
-                            <span>Guardando en la tienda…</span>
-                          </>
-                        ) : (
-                          <>
-                            <Plus size={17} />
-                            <span>Guardar y Publicar en Tienda</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* COLUMNA DERECHA: RESULTADOS DE EDICIONES DISPONIBLES O ESTADO INICIAL */}
-              <div className="admin-results-col">
-                {buscando ? (
-                  <div className="admin-loading-card">
-                    <Cargando texto={`Buscando cartas en la base de datos de ${fuenteConfig.label}…`} />
-                  </div>
-                ) : prints && prints.length > 0 ? (
-                  <div className="admin-prints-container">
-                    {/* BARRA SUPERIOR DE FILTROS Y DENSIDAD */}
-                    <div className="tcg-toolbar">
-                      {/* Fila 1: Título de sección y Segmented Tabs de Rareza */}
-                      <div className="tcg-toolbar-row-primary">
-                        <div className="tcg-toolbar-title-wrap">
-                          <h3 className="tcg-toolbar-title">Versiones y artes disponibles</h3>
-                          <span className="tcg-toolbar-count-badge">
-                            {printsFiltrados.length} {printsFiltrados.length === 1 ? "versión" : "versiones"}
-                          </span>
-                        </div>
-
-                        {fuente?.startsWith("onepiece") && (
-                          <div className="tcg-rareza-segmented" role="tablist">
-                            <button
-                              type="button"
-                              className={`tcg-seg-btn ${filtroRareza === "normal" ? "active" : ""}`}
-                              onClick={() => setFiltroRareza("normal")}
-                              title="Mostrar versiones en menor rareza (base)"
-                            >
-                              Versión Base
-                            </button>
-                            <button
-                              type="button"
-                              className={`tcg-seg-btn ${filtroRareza === "aa" ? "active" : ""}`}
-                              onClick={() => setFiltroRareza("aa")}
-                              title="Mostrar versiones Alternate Art (AA / Paralelas)"
-                            >
-                              Alternate Art (AA)
-                            </button>
-                            <button
-                              type="button"
-                              className={`tcg-seg-btn ${filtroRareza === "todas" ? "active" : ""}`}
-                              onClick={() => setFiltroRareza("todas")}
-                              title="Mostrar todas las versiones disponibles"
-                            >
-                              Todas
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Fila 2: Filtro rápido de texto, Selector de Orden y Selector de Densidad */}
-                      <div className="tcg-toolbar-row-secondary">
-                        <div className="tcg-toolbar-search">
-                          <Search size={14} className="tcg-search-icon" />
-                          <input
-                            type="text"
-                            placeholder="Filtrar por set o código (ej: OP01, ST01)..."
-                            value={filtroPrints}
-                            onChange={(e) => setFiltroPrints(e.target.value)}
-                          />
-                          {filtroPrints && (
-                            <button
-                              type="button"
-                              className="tcg-btn-clear-search"
-                              onClick={() => setFiltroPrints("")}
-                              title="Limpiar filtro"
-                            >
-                              <X size={13} />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="tcg-toolbar-controls-right">
-                          <select
-                            className="tcg-toolbar-select"
-                            value={ordenPrints}
-                            onChange={(e) => setOrdenPrints(e.target.value)}
-                          >
-                            <option value="default">Orden por defecto</option>
-                            <option value="precio-asc">Precio: Menor a mayor</option>
-                            <option value="precio-desc">Precio: Mayor a menor</option>
-                            <option value="nombre">Nombre (A-Z)</option>
-                            <option value="set">Expansión / Set</option>
-                          </select>
-
-                          <div className="tcg-density-segmented">
-                            <button
-                              type="button"
-                              className={`tcg-density-btn ${densidad === "compacto" ? "active" : ""}`}
-                              onClick={() => setDensidad("compacto")}
-                              title="Vista compacta"
-                            >
-                              <Grid2X2 size={14} />
-                              <span>Compacto</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`tcg-density-btn ${densidad === "medio" ? "active" : ""}`}
-                              onClick={() => setDensidad("medio")}
-                              title="Vista estándar"
-                            >
-                              <LayoutGrid size={14} />
-                              <span>Medio</span>
-                            </button>
-                            <button
-                              type="button"
-                              className={`tcg-density-btn ${densidad === "grande" ? "active" : ""}`}
-                              onClick={() => setDensidad("grande")}
-                              title="Vista amplia"
-                            >
-                              <Maximize2 size={14} />
-                              <span>Detallado</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* CUADRÍCULA DE CARTAS ESTILO TCGPLAYER */}
-                    {printsFiltrados.length === 0 ? (
-                      <div className="tcg-empty-filter-box">
-                        <p>No se encontraron cartas que coincidan con "<strong>{filtroPrints}</strong>"</p>
-                        <button
-                          type="button"
-                          className="tcg-btn-reset-filter"
-                          onClick={() => setFiltroPrints("")}
-                        >
-                          Restablecer filtro de texto
-                        </button>
-                      </div>
-                    ) : (
-                      <div className={`tcg-cards-grid densidad-${densidad}`}>
-                        {printsFiltrados.map((p, index) => {
-                          const tag = getCardTag(p);
-                          const esSeleccionada = Boolean(
-                            seleccionada &&
-                            (seleccionada === p ||
-                              (seleccionada.id != null && p.id != null
-                                ? String(seleccionada.id) === String(p.id)
-                                : seleccionada.nombre === p.nombre &&
-                                seleccionada.set === p.set &&
-                                String(seleccionada.numero || "") === String(p.numero || "")))
-                          );
-
-                          const usdVal = p.precios?.usd;
-                          const copEquiv = usdVal ? Math.round(Number(usdVal) * 3500) : null;
-
-                          return (
-                            <div
-                              key={p.id ? `${p.id}-${index}` : index}
-                              className={`tcg-product-card ${esSeleccionada ? "is-selected" : ""}`}
-                              onClick={() => seleccionarVersion(p)}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                  e.preventDefault();
-                                  seleccionarVersion(p);
-                                }
-                              }}
-                            >
-                              {/* BADGE DE SELECCIÓN */}
-                              {esSeleccionada && (
-                                <div className="tcg-card-selected-badge">
-                                  <Check size={11} strokeWidth={3} />
-                                  <span>Seleccionada</span>
-                                </div>
-                              )}
-
-                              {/* TAG DE VARIANTE O ARTE ESPECIAL */}
-                              {tag && (
-                                <div className={`tcg-card-tag-badge tag-${tag.type}`}>
-                                  {tag.text}
-                                </div>
-                              )}
-
-                              {/* MEDIA / ARTE DE LA CARTA */}
-                              <div className="tcg-card-media">
-                                {p.imagen ? (
-                                  <img
-                                    src={p.imagen}
-                                    alt={p.nombre}
-                                    loading="lazy"
-                                    onError={(e) => {
-                                      e.target.onerror = null;
-                                      if (p.numero && fuente?.startsWith("onepiece")) {
-                                        e.target.src = `https://www.optcgapi.com/media/static/Card_Images/${p.numero}.jpg`;
-                                      }
-                                    }}
-                                  />
-                                ) : (
-                                  <div className="tcg-media-placeholder">Sin imagen</div>
-                                )}
-
-                                <div className="tcg-card-select-overlay">
-                                  <span>{esSeleccionada ? "Carta en edición" : "Elegir versión"}</span>
-                                </div>
-                              </div>
-
-                              {/* INFORMACIÓN ESTILO TCGPLAYER */}
-                              <div className="tcg-card-content">
-                                <h4 className="tcg-card-title" title={p.nombre}>
-                                  {p.nombre}
-                                </h4>
-
-                                <div className="tcg-card-set-row" title={`${p.set || ""} ${p.numero ? `#${p.numero}` : ""}`}>
-                                  <span className="tcg-set-name">{p.set || "Edición estándar"}</span>
-                                  {p.numero && <span className="tcg-card-num">#{p.numero}</span>}
-                                </div>
-
-                                <div className="tcg-card-price-section">
-                                  <div className="tcg-price-primary">
-                                    {usdVal != null ? `$${Number(usdVal).toFixed(2)}` : "—"}
-                                  </div>
-                                  <div className="tcg-price-market">
-                                    {copEquiv != null
-                                      ? `Market: ~$${copEquiv.toLocaleString("es-CO")} COP`
-                                      : "Sin ref mercado"}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ) : busquedaRealizada ? (
-                  /* ESTADO: BÚSQUEDA SIN RESULTADOS EN LA API EXTERNA */
-                  <div className="tcg-empty-search-card">
-                    <div className="tcg-empty-icon-wrap">
-                      <Search size={32} />
-                    </div>
-                    <h3>Sin resultados para "{busquedaRealizada}" en {fuenteConfig.label}</h3>
-                    <p>
-                      No se encontraron cartas oficiales con este término o el servidor externo de la franquicia no reporta existencias en este momento.
-                    </p>
-                    <div className="tcg-empty-suggestions">
-                      <span className="tcg-suggestions-label">Prueba buscar "{busquedaRealizada}" en otra franquicia:</span>
-                      <div className="tcg-suggested-games">
-                        {FUENTES_JUEGOS.filter((f) => f.id !== fuenteActiva).map((f) => (
-                          <button
-                            key={f.id}
-                            type="button"
-                            className="tcg-btn-suggested"
-                            onClick={() => {
-                              setFuenteActiva(f.id);
-                              ejecutarBusqueda(f.id);
-                            }}
-                          >
-                            <span className="suggested-badge">{f.badge}</span>
-                            <span>Buscar en {f.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  /* ESTADO INICIAL */
-                  <div className="admin-guide-card" style={{ padding: "48px 24px" }}>
-                    <Search size={32} className="search-icon-muted" style={{ opacity: 0.35 }} />
-                    <p style={{ margin: "12px 0 0", color: "var(--texto-suave)", fontSize: "14px" }}>
-                      Usa el buscador de la izquierda para encontrar cartas.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+      <section className="admin">
+        <h1>Agregar cartas</h1>
+        <div className="inventario-buscar">
+          <Pestanas
+            etiqueta="Juego"
+            activa={fuenteActiva}
+            onCambiar={(id) => !buscando && cambiarFuente(id)}
+            opciones={FUENTES_JUEGOS.map((f) => ({ id: f.id, texto: f.label }))}
+          />
+          <form className="agregar-buscar" onSubmit={(e) => { e.preventDefault(); if (!buscando) ejecutarBusqueda(); }}>
+            <input
+              type="search"
+              className="ui-control"
+              aria-label={`Buscar cartas de ${fuenteConfig.label}`}
+              placeholder={fuenteConfig.placeholder}
+              value={nombre}
+              onChange={(e) => escribirBusqueda(e.target.value)}
+              autoFocus
+            />
+            <Boton type="submit" disabled={buscando || !nombre.trim()}>{buscando ? "Buscando…" : "Buscar"}</Boton>
+          </form>
         </div>
+
+        {mensaje && !sinResultados && (
+          <p className={`admin-aviso ${mensajeTipo === "success" ? "ui-mensaje-ok" : "ui-mensaje-mal"}`} role={mensajeTipo === "success" ? "status" : "alert"}>{mensaje}</p>
+        )}
+
+        {buscando ? (
+          <Cargando texto={`Buscando cartas de ${fuenteConfig.label}…`} />
+        ) : sinResultados ? (
+          <div className="admin-vacio" role="status">
+            <Search size={40} aria-hidden="true" />
+            <h2>{mensaje || `No hay resultados para “${busquedaRealizada}”`}</h2>
+            <p>Busca “{busquedaRealizada}” en otro juego:</p>
+            <div className="inventario-otros">
+              {FUENTES_JUEGOS.filter((f) => f.id !== fuenteActiva).map((f) => (
+                <Boton key={f.id} variante="secundario" onClick={() => { setFuenteActiva(f.id); ejecutarBusqueda(f.id); }}>{f.label}</Boton>
+              ))}
+            </div>
+          </div>
+        ) : prints.length > 0 && (
+          <div className="inventario">
+            <div>
+              <div className="inventario-barra">
+                {fuente?.startsWith("onepiece") && (
+                  <Segmento
+                    etiqueta="Arte"
+                    activa={filtroRareza}
+                    onCambiar={setFiltroRareza}
+                    opciones={[{ id: "normal", texto: "Normal" }, { id: "aa", texto: "Arte alternativo" }, { id: "todas", texto: "Todas" }]}
+                  />
+                )}
+                <input type="search" className="ui-control" aria-label="Filtrar por set o código" placeholder="Filtra por set o código" value={filtroPrints} onChange={(e) => setFiltroPrints(e.target.value)} />
+                <select className="ui-control" aria-label="Orden" value={ordenPrints} onChange={(e) => setOrdenPrints(e.target.value)}>
+                  <option value="default">Orden normal</option>
+                  <option value="precio-asc">Precio: menor a mayor</option>
+                  <option value="precio-desc">Precio: mayor a menor</option>
+                  <option value="nombre">Nombre</option>
+                  <option value="set">Expansión</option>
+                </select>
+                <Segmento
+                  etiqueta="Tamaño de las cartas"
+                  activa={densidad}
+                  onCambiar={setDensidad}
+                  opciones={[
+                    { id: "compacto", texto: <Grid2X2 size={18} />, nombre: "Pequeñas" },
+                    { id: "medio", texto: <LayoutGrid size={18} />, nombre: "Medianas" },
+                    { id: "grande", texto: <Maximize2 size={18} />, nombre: "Grandes" },
+                  ]}
+                />
+              </div>
+              <p className="cuenta-nota">{printsFiltrados.length} {printsFiltrados.length === 1 ? "versión" : "versiones"}</p>
+              {printsFiltrados.length === 0 ? (
+                <div className="hallazgos-vacio">
+                  <p>Ninguna versión coincide con el filtro.</p>
+                  <Boton variante="secundario" onClick={() => { setFiltroPrints(""); setFiltroRareza("todas"); }}>Ver todas</Boton>
+                </div>
+              ) : (
+                <Rejilla
+                  tamano={densidad}
+                  onElegir={(i) => {
+                    seleccionarVersion(printsFiltrados[i]);
+                    // En celular el formulario va arriba de la lista.
+                    if (window.innerWidth <= 960) requestAnimationFrame(() => panel.current?.scrollIntoView({ behavior: "smooth" }));
+                  }}
+                  productos={printsFiltrados.map((p, i) => ({
+                    clave: p.id ? `${p.id}-${i}` : i,
+                    imagen: p.imagen,
+                    alternativa: p.numero && fuente?.startsWith("onepiece") ? `https://www.optcgapi.com/media/static/Card_Images/${p.numero}.jpg` : null,
+                    nombre: p.nombre,
+                    notas: [p.set || "Sin expansión", [p.numero, getCardTag(p)].filter(Boolean).join(", ")],
+                    usd: p.precios?.usd,
+                    elegido: esLaElegida(p),
+                  }))}
+                />
+              )}
+            </div>
+
+            <aside className="inventario-panel" ref={panel}>
+              {!datosApi ? (
+                <p className="cuenta-nota">Elige una versión para ponerle precio y publicarla.</p>
+              ) : (
+                <>
+                  <Elegido
+                    imagen={datosApi.imagen}
+                    nombre={datosApi.nombre}
+                    nota={[datosApi.set || "Sin expansión", datosApi.numero].filter(Boolean).join(", ")}
+                    usd={precioReferencia}
+                    onUsarPrecio={setPrecio}
+                    onDescartar={descartarSeleccion}
+                  />
+                  <Campo
+                    etiqueta="Se publica en"
+                    como="select"
+                    value={juegoId}
+                    onChange={(e) => {
+                      setUserSelectedJuego(true);
+                      setJuegoId(e.target.value);
+                      setExpansionSel("");
+                      setExpansionNueva("");
+                      setExpansionTouched(false);
+                    }}
+                  >
+                    {juegosLista.map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
+                    <option value={6}>Carrusel destacado</option>
+                    <option value="__nuevo">Crear un juego nuevo…</option>
+                  </Campo>
+                  {String(juegoId) === "__nuevo" && (
+                    <>
+                      <Campo etiqueta="Nombre del juego" placeholder="Digimon" value={nuevoJuegoNombre} onChange={(e) => setNuevoJuegoNombre(e.target.value)} />
+                      <Campo etiqueta="Enlace de la imagen (opcional)" value={nuevoJuegoImagen} onChange={(e) => setNuevoJuegoImagen(e.target.value)} />
+                    </>
+                  )}
+                  {isCarrusel ? (
+                    <CarouselStore
+                      imageWidth={180}
+                      onPick={(c) => {
+                        setDatosApi({ nombre: c.nombre, imagen: c.imagen, set: c.set });
+                        setFuente("carrusel");
+                        setUserSelectedJuego(true);
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <Campo
+                        etiqueta="Expansión"
+                        como="select"
+                        value={expansionSel}
+                        onChange={(e) => { setExpansionSel(e.target.value); setExpansionTouched(true); }}
+                      >
+                        <option value="">Sin expansión</option>
+                        {expansiones.map((x) => <option key={x.id} value={x.nombre}>{x.nombre}</option>)}
+                        <option value="__nueva">Crear una expansión nueva…</option>
+                      </Campo>
+                      {expansionSel === "__nueva" && (
+                        <Campo
+                          etiqueta="Nombre de la expansión"
+                          value={expansionNueva}
+                          onChange={(e) => { setExpansionNueva(e.target.value); setExpansionTouched(true); }}
+                        />
+                      )}
+                      <Campo etiqueta="Estado de la carta" como="select" value={condicion} onChange={(e) => setCondicion(e.target.value)}>
+                        <option>Near Mint</option>
+                        <option>Lightly Played</option>
+                        <option>Moderately Played</option>
+                        <option>Heavily Played</option>
+                        <option>Damaged</option>
+                      </Campo>
+                      <div className="ui-dos">
+                        <Campo etiqueta="Precio (COP)" type="number" value={precio} onChange={(e) => setPrecio(e.target.value)} />
+                        <Campo etiqueta="Stock" type="number" value={stock} onChange={(e) => setStock(e.target.value)} />
+                      </div>
+                    </>
+                  )}
+                  <Boton ancho onClick={guardar} disabled={guardando}>{guardando ? "Publicando…" : "Publicar en la tienda"}</Boton>
+                </>
+              )}
+            </aside>
+          </div>
+        )}
       </section>
     );
   }

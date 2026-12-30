@@ -1,0 +1,227 @@
+/* Clientes de la administración */
+.clientes-buscar {
+  max-width: 560px;
+  margin: var(--esp-4) 0;
+}
+
+.clientes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--esp-3);
+}
+
+.clientes button {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--esp-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.clientes button:hover {
+  border-color: var(--borde-campo);
+}
+
+.clientes button > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clientes strong {
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.cliente-foto {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--tono-fuerte);
+  color: var(--texto);
+  font-size: var(--txt-2);
+  font-weight: 700;
+}
+
+.cliente-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cliente-foto-grande {
+  width: 104px;
+  height: 104px;
+  font-size: var(--txt-5);
+}
+
+.ficha-cliente {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--esp-5);
+  margin-bottom: var(--esp-4);
+}
+
+.ficha-cliente-foto {
+  position: relative;
+  align-self: start;
+}
+
+.ficha-cliente-foto .ui-boton {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  border-radius: 50%;
+}
+
+.ficha-cliente-datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+  gap: var(--esp-3) var(--esp-4);
+}
+
+.ficha-cliente-datos dt {
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.ficha-cliente-datos dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ficha-cliente-datos a {
+  color: var(--enlace);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ficha-cliente-datos button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ficha-cliente-datos button:hover {
+  text-decoration: underline;
+}
+
+.ficha-cliente-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  margin-top: var(--esp-4);
+}
+
+.ficha-cliente-editar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--esp-3);
+}
+
+.ficha-cliente-editar > :is(p, .ficha-cliente-acciones) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.ficha-cliente-aviso {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-bottom: var(--esp-4);
+}
+
+.ficha-cliente-fila {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  padding: var(--esp-4) 0;
+  border-bottom: 1px solid var(--borde);
+  line-height: 1.5;
+}
+
+.ficha-cliente-fila:last-child {
+  border: 0;
+}
+
+.ficha-cliente-fila h3 {
+  font-size: var(--txt-3);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ficha-cliente-fila > div {
+  min-width: 0;
+}
+
+.ficha-cliente-fila .ui-segmento {
+  flex: none;
+}
+
+.ficha-cliente-total {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: end;
+  gap: var(--esp-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ficha-cliente-nada {
+  padding: var(--esp-6) 0;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.ficha-cliente-notas {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--esp-3);
+  margin-top: var(--esp-4);
+}
+
+.ficha-cliente-notas .ui-campo {
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .ficha-cliente,
+  .ficha-cliente-editar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ficha-cliente-foto {
+    justify-self: start;
+  }
+
+  .ficha-cliente-fila {
+    flex-direction: column;
+    gap: var(--esp-3);
+  }
+
+  .ficha-cliente-total {
+    flex-direction: row-reverse;
+    align-items: center;
+  }
+}
