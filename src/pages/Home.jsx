@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CarruselRelacionados from "../components/CarruselRelacionados.jsx";
 import Boton from "../components/ui/Boton.jsx";
+import { PREVENTAS } from "../lib/cartas.js";
 import { listarJuegos } from "../lib/catalogos.js";
 import { imagenLiviana, listarRecomendadas, listarSacadas, precioMinimoPreventa } from "../lib/portada.js";
 import "../estilos/portada.css";
@@ -57,7 +58,12 @@ export default function Home() {
             {juegos.map((j) => (
               <li key={j.id}>
                 <Link to={`/catalogo/${j.id}`}>
-                  {j.imagen && <img src={imagenLiviana(j.imagen)} alt="" loading="lazy" />}
+                  {j.imagen && (
+                    <picture>
+                      {j.id === PREVENTAS && <source media="(max-width: 700px)" srcSet="/img/portada/preventas-celular.webp" />}
+                      <img src={imagenLiviana(j.imagen)} alt="" loading="lazy" />
+                    </picture>
+                  )}
                   <span>{j.nombre}</span>
                 </Link>
               </li>

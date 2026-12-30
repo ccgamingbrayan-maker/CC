@@ -227,7 +227,7 @@
     grid-column: span 2;
   }
 
-  .portada-juegos img {
-    height: 120px;
+  .portada-juegos li:last-child:nth-child(odd) img {
+    aspect-ratio: 1200 / 420;
   }
 }
