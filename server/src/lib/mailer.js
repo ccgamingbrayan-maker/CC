@@ -114,7 +114,7 @@ export function generarHtmlConfirmacionPedido({ pedido, nombreCliente, frontendU
               <table role="presentation" width="100%" style="background-color: #18181b; border: 1px solid #27272a; border-radius: 6px; padding: 12px 16px; margin-bottom: 24px;" cellspacing="0" cellpadding="0">
                 <tr>
                   <td style="font-size: 12px; color: #71717a; padding: 4px 0;">Fecha: <strong style="color: #f4f4f5;">${fecha}</strong></td>
-                  <td align="right" style="font-size: 12px; color: #71717a; padding: 4px 0;">Referencia: <strong style="color: #f4f4f5; font-family: monospace;">${pedido.referencia_epayco || "ePayco"}</strong></td>
+                  <td align="right" style="font-size: 12px; color: #71717a; padding: 4px 0;">Pago: <strong style="color: #f4f4f5; font-family: monospace;">Bre-B</strong></td>
                 </tr>
                 <tr>
                   <td style="font-size: 12px; color: #71717a; padding: 4px 0;">Estado: <strong style="color: #10b981;">Aprobado</strong></td>
@@ -222,7 +222,6 @@ export async function enviarCorreoPrueba(destinatario) {
   const pedidoMock = {
     id: 1042,
     total: 85000,
-    referencia_epayco: "REF-789012",
     items: [
       {
         nombre: "Jewelry Bonney [OP07-019]",

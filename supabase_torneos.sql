@@ -470,7 +470,7 @@ CREATE TABLE IF NOT EXISTS public.pedidos (
     estado TEXT DEFAULT 'entregado' CHECK (estado IN ('pendiente', 'pagado', 'enviado', 'entregado', 'cancelado')),
     total NUMERIC(12, 2) NOT NULL DEFAULT 0,
     items JSONB DEFAULT '[]'::jsonb,
-    metodo_pago TEXT DEFAULT 'ePayco (Nequi)',
+    metodo_pago TEXT DEFAULT 'transferencia_bre_b',
     creado_en TIMESTAMPTZ DEFAULT NOW(),
     actualizado_en TIMESTAMPTZ DEFAULT NOW()
 );
@@ -482,8 +482,7 @@ ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS estado TEXT DEFAULT 'entregado';
 ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS total NUMERIC(12, 2) DEFAULT 0;
 ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS items JSONB DEFAULT '[]'::jsonb;
-ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS metodo_pago TEXT DEFAULT 'ePayco (Nequi)';
-ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS referencia_epayco TEXT;
+ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS metodo_pago TEXT DEFAULT 'transferencia_bre_b';
 ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS creado_en TIMESTAMPTZ DEFAULT NOW();
 ALTER TABLE IF EXISTS public.pedidos ADD COLUMN IF NOT EXISTS actualizado_en TIMESTAMPTZ DEFAULT NOW();
 
@@ -518,7 +517,7 @@ VALUES
     '[BC] JackPoe',
     'entregado',
     485000,
-    'ePayco (Nequi)',
+    'transferencia_bre_b',
     '[
       {"tipo":"carta","nombre":"Monkey.D.Luffy (Manga Rare OP-05)","cantidad":1,"precio":380000},
       {"tipo":"accesorio","nombre":"Dragon Shield Matte Dual Fury (100ct)","cantidad":1,"precio":55000},
@@ -531,7 +530,7 @@ VALUES
     'danieldlora',
     'entregado',
     240000,
-    'ePayco (Tarjeta de Crédito)',
+    'transferencia_bre_b',
     '[
       {"tipo":"carta","nombre":"Donquixote Doflamingo (Leader Parallel)","cantidad":1,"precio":150000},
       {"tipo":"carta","nombre":"Boa Hancock (OP07-051 SR)","cantidad":2,"precio":45000}
@@ -543,7 +542,7 @@ VALUES
     'Niñojackie',
     'entregado',
     185000,
-    'ePayco (Bancolombia)',
+    'transferencia_bre_b',
     '[
       {"tipo":"carta","nombre":"Gecko Moria (OP06-086 SR)","cantidad":2,"precio":65000},
       {"tipo":"accesorio","nombre":"Playmat Capsule Corp Neopreno 60x35cm","cantidad":1,"precio":55000}
@@ -555,7 +554,7 @@ VALUES
     'Lythrick',
     'entregado',
     310000,
-    'ePayco (Nequi)',
+    'transferencia_bre_b',
     '[
       {"tipo":"carta","nombre":"Enel (OP05-098 Leader Parallel)","cantidad":1,"precio":190000},
       {"tipo":"carta","nombre":"Charlotte Katakuri (OP03-123 SEC)","cantidad":1,"precio":120000}
