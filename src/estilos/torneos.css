@@ -503,3 +503,17 @@
 .ui-modal-cuerpo > .tor-filtros:first-child {
   margin-top: 0;
 }
+
+/* Los cuatro estados caben completos en un celular */
+@media (max-width: 480px) {
+  .tor-filtros .ui-segmento {
+    width: 100%;
+  }
+
+  .tor-filtros .ui-segmento button {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 6px;
+    font-size: var(--txt-1);
+  }
+}
