@@ -54,9 +54,16 @@ a:hover .foil::before {
   perspective: 1000px;
 }
 
+/* El marco mide lo mismo que la carta, para que el brillo no se salga */
 .ficha-foto .foil {
+  width: min(100%, 330px);
   box-shadow: var(--sombra-2);
   transition: transform 0.18s ease-out;
+}
+
+.ficha-foto .foil img {
+  width: 100%;
+  height: auto;
 }
 
 .ficha-foto .foil::before {
@@ -66,6 +73,12 @@ a:hover .foil::before {
 @keyframes foil-vaiven {
   from { background-position: 85% 50%; }
   to { background-position: 15% 50%; }
+}
+
+@media (max-width: 700px) {
+  .ficha-foto .foil {
+    width: min(100%, 208px);
+  }
 }
 
 @media (hover: hover) {
