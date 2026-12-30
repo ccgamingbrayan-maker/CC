@@ -3,20 +3,6 @@
  * Devuelve solo datos del torneo; los pagos se manejan aparte en cuenta_movimientos.
  */
 
-export const EJEMPLO_BANDAI_TEXTO = `Posición	Membership Number	Usuarioname	Puntos de victoria	OMW %	OOMW %
-1	0000205267	[BC] JackPoe	12	52%	63.5%
-2	0000780406	danieldlora	9	64.5%	52.5%
-3	0000014931	Niñojackie	9	52%	59.8%
-4	0000934049	Lythrick	6	64.5%	48.9%
-5	0000138670	SirCrocodile	6	62.5%	47.8%
-6	0000029497	S3ph1	6	52%	56.2%
-7	0000569050	[BC] Reikuniga	6	47.8%	56.2%
-8	0000148790	Spicynuggets73	6	45.8%	56.7%
-9	0000419822	[BC] Glauser	6	41.5%	54.2%
-10	0001003598	Nicko22	3	62.5%	48.3%
-11	0000934053	Lavendertownboy	3	58.3%	52%
-12	0000120197	[BC] Arenas	0	45.8%	53%`;
-
 const ES_CABECERA = /(posici[oó]n|membership|usuario\s*name|puntos de victoria)/i;
 
 function crearParticipante({ puesto, bandaiId, username, puntos, omw }) {
@@ -55,8 +41,8 @@ export function parsearTextoBandai(texto) {
       if (c.length >= 3) {
         const puesto = c[0].replace(/\D/g, "") || String(participantes.length + 1);
         let bandaiId = "";
-        let username = "";
-        let puntos = 0;
+        let username;
+        let puntos;
         let omw = "";
 
         if (/^\d{6,14}$/.test(c[1])) {

@@ -34,37 +34,20 @@
   --acento-fondo: #fff0dc;
   --acento-borde: #f0c48d;
 
-  /* Estados: texto, fondo suave, borde suave y relleno */
+  /* Estados: texto y fondo suave */
   --ok: #12693f;
   --ok-fondo: #e0f3e8;
-  --ok-borde: #a5d6bb;
-  --ok-solido: #12693f;
   --aviso: #7d5000;
   --aviso-fondo: #fff1cc;
-  --aviso-borde: #e5c878;
-  --aviso-solido: #f2c14e;
   --mal: #a8321f;
   --mal-fondo: #fce7e2;
-  --mal-borde: #ecb3a7;
-  --mal-solido: #a8321f;
   --info: #1f5fa8;
   --info-fondo: #e3eefa;
-  --info-borde: #abcaec;
-  --info-solido: #1f5fa8;
-  --sobre-solido: #ffffff; /* sobre --aviso-solido va --sobre-acento */
 
   /* Veladuras del color de texto, para fondos y separaciones suaves */
   --t03: rgba(23, 27, 36, 0.03);
   --t04: rgba(23, 27, 36, 0.04);
-  --t05: rgba(23, 27, 36, 0.05);
-  --t06: rgba(23, 27, 36, 0.06);
-  --t07: rgba(23, 27, 36, 0.07);
   --t08: rgba(23, 27, 36, 0.08);
-  --t10: rgba(23, 27, 36, 0.1);
-  --t12: rgba(23, 27, 36, 0.12);
-  --t14: rgba(23, 27, 36, 0.14);
-  --t15: rgba(23, 27, 36, 0.15);
-  --t20: rgba(23, 27, 36, 0.2);
   --img-fondo: #f1f2f5;
 
   /* Sombras */
@@ -73,14 +56,13 @@
   --sombra-2: 0 6px 20px rgba(16, 19, 26, 0.14);
   --sombra-3: 0 20px 56px rgba(16, 19, 26, 0.26);
 
-  /* Letra: una familia, seis tamaños */
+  /* Letra: una familia, cinco tamaños */
   --letra: "Archivo Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --txt-1: 13px;
   --txt-2: 15px;
   --txt-3: 17px;
   --txt-4: 22px;
   --txt-5: 32px;
-  --txt-6: clamp(32px, 4.4vw, 52px);
 
   /* Espacios */
   --esp-1: 4px;
@@ -98,7 +80,7 @@
   --radio-carta: 5.2% / 3.7%;
   --radio-pildora: 999px;
   --alto-control: 44px;
-  --gap: 20px;
+
   --ancho-max: 1440px;
 }
 
@@ -125,28 +107,16 @@
 
   --ok: #6fd6a0;
   --ok-fondo: #17382a;
-  --ok-borde: #2d6149;
   --aviso: #f2c14e;
   --aviso-fondo: #3a3118;
-  --aviso-borde: #6b5a27;
   --mal: #ff9c8a;
   --mal-fondo: #432420;
-  --mal-borde: #7a443b;
   --info: #8fc1ff;
   --info-fondo: #1b3150;
-  --info-borde: #345782;
 
   --t03: rgba(240, 242, 246, 0.03);
   --t04: rgba(240, 242, 246, 0.04);
-  --t05: rgba(240, 242, 246, 0.05);
-  --t06: rgba(240, 242, 246, 0.06);
-  --t07: rgba(240, 242, 246, 0.07);
   --t08: rgba(240, 242, 246, 0.08);
-  --t10: rgba(240, 242, 246, 0.1);
-  --t12: rgba(240, 242, 246, 0.12);
-  --t14: rgba(240, 242, 246, 0.14);
-  --t15: rgba(240, 242, 246, 0.15);
-  --t20: rgba(240, 242, 246, 0.2);
   --img-fondo: #262c38;
 
   --sombra-color: rgba(0, 0, 0, 0.5);

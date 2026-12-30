@@ -1,14 +1,10 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronDown, Layers, Plus, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
-import {
-  buscarPrintsOnePiece,
-  buscarDecksFiltered,
-  buscarPromosFiltered,
-  buscarDonFiltered,
-} from "../lib/onepiece.js";
+import { esVersionEspecial, normalPrimero } from "../lib/mazos.js";
+import { buscarOnePiece } from "../lib/onepiece.js";
 import { buscarPrintsPokemon } from "../lib/pokemon.js";
-import { buscarCartaScryfall, buscarPrintsDesdeUri } from "../lib/scryfall.js";
+import { buscarPrintsMagic } from "../lib/scryfall.js";
 import Cargando from "./Cargando.jsx";
 import ResultadosCartas from "./coleccion/ResultadosCartas.jsx";
 import Vacio from "./perfil/Vacio.jsx";
@@ -50,45 +46,6 @@ const VERSIONES = [
 
 const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const siglas = (condicion) => condicion?.match(/\(([^)]+)\)/)?.[1] ?? condicion;
-
-// Detecta si una carta de One Piece es versión especial / alta rareza (Parallel, Alternate Art, Manga, SP)
-function esVersionEspecialOnePiece(c) {
-  const nom = (c.nombre || c.card_name || "").toUpperCase();
-  const img = (c.imagen || c.card_image || "").toUpperCase();
-  const id = (c.id || c.card_image_id || "").toUpperCase();
-  const rar = (c.rarity || c.rareza || "").toUpperCase();
-  return (
-    nom.includes("(PARALLEL)") ||
-    nom.includes("(ALTERNATE ART)") ||
-    nom.includes("(ALT ART)") ||
-    nom.includes("(MANGA)") ||
-    nom.includes("(SP)") ||
-    nom.includes("(SUPER ALTERNATE ART)") ||
-    nom.includes("(SUPER LEADER)") ||
-    id.includes("_P1") ||
-    id.includes("_P2") ||
-    id.includes("_P3") ||
-    id.includes("_P4") ||
-    id.includes("_P5") ||
-    id.includes("_P6") ||
-    id.includes("_P7") ||
-    id.includes("_P8") ||
-    id.includes("_R1") ||
-    id.includes("_R2") ||
-    img.includes("_P1") ||
-    img.includes("_P2") ||
-    img.includes("_P3") ||
-    img.includes("_P4") ||
-    img.includes("_P5") ||
-    img.includes("_P6") ||
-    img.includes("_P7") ||
-    img.includes("_P8") ||
-    img.includes("_R1") ||
-    img.includes("_R2") ||
-    rar === "SP" ||
-    rar === "MANGA"
-  );
-}
 
 export default function ColeccionFisica({ user }) {
   const previewRef = useRef(null);
@@ -139,36 +96,8 @@ export default function ColeccionFisica({ user }) {
           .eq("user_id", user.id)
           .order("creado_en", { ascending: false });
 
-        if (!error && data) {
-          // Si había cartas previas en user_metadata que no estén en la tabla, las migramos
-          const metaCards = user?.user_metadata?.coleccion || [];
-          if (data.length === 0 && metaCards.length > 0) {
-            const filasMigrar = metaCards.map((c) => ({
-              user_id: user.id,
-              nombre: c.nombre,
-              expansion: c.expansion || "Sin Expansión",
-              codigo: c.codigo || "",
-              rareza: c.rareza || "",
-              condicion: c.condicion || "Near Mint (NM)",
-              cantidad: c.cantidad || 1,
-              imagen: c.imagen || "",
-              juego: c.juego || "onepiece",
-            }));
-
-            const { data: migrados } = await supabase
-              .from("coleccion_usuario")
-              .insert(filasMigrar)
-              .select();
-
-            setColeccion(migrados || metaCards);
-          } else {
-            setColeccion(data);
-          }
-        } else if (error) {
-          console.warn("Tabla coleccion_usuario no encontrada o error RLS, usando respaldo:", error.message);
-          // Respaldo de contingencia
-          setColeccion(user?.user_metadata?.coleccion || []);
-        }
+        if (error) throw error;
+        setColeccion(data);
       } catch (err) {
         console.error("Error cargando colección:", err);
       } finally {
@@ -203,45 +132,11 @@ export default function ColeccionFisica({ user }) {
 
     try {
       if (juegoActivo === "onepiece") {
-        const [sets, decks, promos, don] = await Promise.all([
-          buscarPrintsOnePiece(texto).catch(() => []),
-          buscarDecksFiltered(texto).catch(() => []),
-          buscarPromosFiltered(texto).catch(() => []),
-          buscarDonFiltered(texto).catch(() => []),
-        ]);
-
-        const combinados = [...sets, ...decks, ...promos, ...don];
-        const unicos = [];
-        const idsVistos = new Set();
-        for (const c of combinados) {
-          // Preservar clave única por id/imagen para mantener la versión normal y la AA por separado
-          const key = c.id || c.imagen || `${c.numero}_${c.nombre}`;
-          if (key && !idsVistos.has(key)) {
-            idsVistos.add(key);
-            unicos.push(c);
-          }
-        }
-
-        // Ordenar con menor rareza (normal/base) primero por defecto
-        unicos.sort((a, b) => {
-          const espA = esVersionEspecialOnePiece(a);
-          const espB = esVersionEspecialOnePiece(b);
-          if (espA !== espB) return espA ? 1 : -1;
-          return 0;
-        });
-
-        setResultadosApi(unicos);
+        setResultadosApi((await buscarOnePiece(texto, { don: true })).sort(normalPrimero));
       } else if (juegoActivo === "pokemon") {
-        const prints = await buscarPrintsPokemon(texto, 30);
-        setResultadosApi(prints || []);
-      } else if (juegoActivo === "magic") {
-        const res = await buscarCartaScryfall(texto);
-        if (res?.printsSearchUri) {
-          const prints = await buscarPrintsDesdeUri(res.printsSearchUri);
-          setResultadosApi(prints);
-        } else if (res) {
-          setResultadosApi([res]);
-        }
+        setResultadosApi(await buscarPrintsPokemon(texto, 30));
+      } else {
+        setResultadosApi(await buscarPrintsMagic(texto));
       }
     } catch (error) {
       console.error("Error en búsqueda API:", error);
@@ -251,16 +146,9 @@ export default function ColeccionFisica({ user }) {
     }
   }
 
-  // Resultados filtrados según la preferencia de rareza: "normal" (menor rareza por default), "aa" o "todas"
-  const resultadosApiFiltrados = useMemo(() => {
-    return resultadosApi.filter((item) => {
-      if (juegoActivo !== "onepiece") return true;
-      const esEsp = esVersionEspecialOnePiece(item);
-      if (filtroRarezaApi === "normal") return !esEsp;
-      if (filtroRarezaApi === "aa") return esEsp;
-      return true;
-    });
-  }, [resultadosApi, filtroRarezaApi, juegoActivo]);
+  const resultadosApiFiltrados = juegoActivo !== "onepiece" || filtroRarezaApi === "todas"
+    ? resultadosApi
+    : resultadosApi.filter((c) => esVersionEspecial(c) === (filtroRarezaApi === "aa"));
 
   // Al seleccionar una carta de los resultados de la API
   function seleccionarCartaApi(carta) {
@@ -268,12 +156,12 @@ export default function ColeccionFisica({ user }) {
       nombre: carta.nombre || "Carta sin nombre",
       expansion: carta.set || "Expansión general",
       codigo: carta.numero || carta.id || "",
-      rareza: carta.rarity || carta.rareza || "Standard",
-      imagen: carta.imagen || carta.image_uris?.normal || carta.image_uris?.large || "",
+      rareza: carta.rarity || "Standard",
+      imagen: carta.imagen || "",
       juego: juegoActivo,
     });
     // Scroll automático suave al preview en móvil
-    if (typeof window !== "undefined" && window.innerWidth <= 768) {
+    if (window.innerWidth <= 768) {
       setTimeout(() => {
         previewRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }, 50);
@@ -474,12 +362,12 @@ export default function ColeccionFisica({ user }) {
   // La misma carta en su otra versión (normal o arte alternativo), si salió en la búsqueda.
   const otraVersion = useMemo(() => {
     if (juegoActivo !== "onepiece" || !cartaSeleccionada) return null;
-    const esAlterna = esVersionEspecialOnePiece(cartaSeleccionada);
+    const esAlterna = esVersionEspecial(cartaSeleccionada);
     const codigo = (cartaSeleccionada.codigo || "").split("_")[0];
     return resultadosApi.find(
       (c) =>
         (c.numero === cartaSeleccionada.codigo || (c.numero && codigo && c.numero.startsWith(codigo))) &&
-        esVersionEspecialOnePiece(c) !== esAlterna
+        esVersionEspecial(c) !== esAlterna
     );
   }, [juegoActivo, cartaSeleccionada, resultadosApi]);
 
@@ -618,7 +506,7 @@ export default function ColeccionFisica({ user }) {
                   buscando={buscandoApi}
                   aviso={avisoResultados}
                   esElegida={(c) => cartaSeleccionada?.codigo === (c.numero || c.id) && cartaSeleccionada?.nombre === c.nombre}
-                  esAlternativa={juegoActivo === "onepiece" ? esVersionEspecialOnePiece : undefined}
+                  esAlternativa={juegoActivo === "onepiece" ? esVersionEspecial : undefined}
                   onElegir={seleccionarCartaApi}
                 />
                 <div ref={previewRef}>
@@ -629,7 +517,7 @@ export default function ColeccionFisica({ user }) {
                       <p className="cuenta-nota">{[cartaSeleccionada.expansion, cartaSeleccionada.codigo, cartaSeleccionada.rareza].filter(Boolean).join(", ")}</p>
                       {otraVersion && (
                         <Boton variante="secundario" ancho onClick={() => seleccionarCartaApi(otraVersion)}>
-                          {esVersionEspecialOnePiece(cartaSeleccionada) ? "Cambiar a la versión normal" : "Cambiar al arte alternativo"}
+                          {esVersionEspecial(cartaSeleccionada) ? "Cambiar a la versión normal" : "Cambiar al arte alternativo"}
                         </Boton>
                       )}
                       {campoCondicion}

@@ -1,6 +1,2 @@
-import { clsx } from "clsx";
-import { twMerge } from "tailwind-merge"
-
-export function cn(...inputs) {
-  return twMerge(clsx(inputs));
-}
+// Une nombres de clases y descarta los vacíos: cn("a", activo && "b")
+export const cn = (...clases) => clases.filter(Boolean).join(" ");

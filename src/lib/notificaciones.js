@@ -5,34 +5,41 @@ const LOCAL_STORAGE_KEY = "cc_notificaciones_v1";
 const LOCAL_STORAGE_ENVIADOS_KEY = "cc_notificaciones_enviadas_admin_v1";
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-/**
- * Obtiene cabeceras de autorización JWT de la sesión de Supabase
- */
-async function getAuthHeaders() {
-  const headers = { "Content-Type": "application/json" };
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-  } catch (e) {}
-  return headers;
+// Llama al servidor de correos con la sesión del usuario.
+async function pedirServidor(ruta, opciones) {
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  return fetch(`${API_URL}/api/notificaciones${ruta}`, {
+    ...opciones,
+    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+  });
 }
 
-function cargarLocal(key, defaultVal = []) {
+// Lee avisos del servidor. Si está apagado o falla, devuelve una lista vacía.
+async function leerDelServidor(ruta) {
   try {
-    const item = localStorage.getItem(key);
-    return item ? JSON.parse(item) : defaultVal;
-  } catch (e) {
-    return defaultVal;
+    const res = await pedirServidor(ruta, { signal: AbortSignal.timeout(3000) });
+    const data = res.ok ? await res.json() : null;
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function cargarLocal(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? [];
+  } catch {
+    return [];
   }
 }
 
 function guardarLocal(key, valor) {
   try {
     localStorage.setItem(key, JSON.stringify(valor));
-  } catch (e) {}
+  } catch {
+    // Sin espacio en el navegador: se sigue con lo que hay en la base.
+  }
 }
 
 const ESTADOS_PEDIDO = {
@@ -46,7 +53,7 @@ const ESTADOS_PEDIDO = {
 /**
  * Genera notificaciones iniciales automáticas basadas en la actividad real del usuario
  */
-function generarNotificacionesIniciales(user, pedidos = [], torneos = []) {
+function generarNotificacionesIniciales(user, pedidos, torneos) {
   const notifs = [];
   const ahora = new Date();
 
@@ -111,62 +118,34 @@ function generarNotificacionesIniciales(user, pedidos = [], torneos = []) {
 export async function obtenerNotificacionesUsuario(user) {
   if (!user) return [];
 
-  const localNotifs = cargarLocal(`${LOCAL_STORAGE_KEY}_${user.id}`, []);
-  const eliminadas = new Set(cargarLocal(`${LOCAL_STORAGE_KEY}_eliminadas_${user.id}`, []));
-  let remoteNotifs = [];
+  const localNotifs = cargarLocal(`${LOCAL_STORAGE_KEY}_${user.id}`);
+  const eliminadas = new Set(cargarLocal(`${LOCAL_STORAGE_KEY}_eliminadas_${user.id}`));
 
-  // 1. Intentar consultar Backend Express
-  try {
-    const authHeaders = await getAuthHeaders();
-    const res = await fetch(`${API_URL}/api/notificaciones`, {
-      headers: authHeaders,
-      signal: AbortSignal.timeout(3000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        remoteNotifs = data.filter(
-          (n) => n.es_global || n.user_id === user.id || (n.email && n.email.toLowerCase() === user.email.toLowerCase())
-        );
-      }
-    }
-  } catch (e) {}
-
-  // 2. Si no hay del backend, intentar Supabase directamente
-  if (remoteNotifs.length === 0) {
-    try {
-      const { data, error } = await supabase
-        .from("notificaciones")
-        .select("*")
-        .or(`es_global.eq.true,user_id.eq.${user.id},email.eq.${user.email}`)
-        .order("creado_en", { ascending: false });
-      if (!error && Array.isArray(data)) {
-        remoteNotifs = data;
-      }
-    } catch (e) {}
+  // Primero el servidor; si no trae nada, la base directamente.
+  let remotas = (await leerDelServidor("")).filter(
+    (n) => n.es_global || n.user_id === user.id || n.email?.toLowerCase() === user.email.toLowerCase()
+  );
+  if (remotas.length === 0) {
+    const { data } = await supabase
+      .from("notificaciones")
+      .select("*")
+      .or(`es_global.eq.true,user_id.eq.${user.id},email.eq.${user.email}`)
+      .order("creado_en", { ascending: false });
+    remotas = data ?? [];
   }
 
-  // 3. Cargar pedidos del usuario para generar avisos automáticos si faltan
-  let pedidos = [];
-  try {
-    const { data } = await supabase.from("pedidos").select("*").eq("user_id", user.id);
-    if (Array.isArray(data)) pedidos = data;
-  } catch (e) {}
-
-  // 4. Cargar torneos del usuario
-  let torneos = [];
-  try {
-    torneos = await obtenerTorneosUsuario(user);
-  } catch (e) {}
-
-  const baseNotifs = generarNotificacionesIniciales(user, pedidos, torneos);
+  const [{ data: pedidos }, torneos] = await Promise.all([
+    supabase.from("pedidos").select("*").eq("user_id", user.id),
+    obtenerTorneosUsuario(user).catch(() => []),
+  ]);
+  const baseNotifs = generarNotificacionesIniciales(user, pedidos ?? [], torneos);
 
   // Combinar todo respetando el estado de lectura guardado localmente
   const mapaLecturaLocal = new Map(localNotifs.map((n) => [n.id, n.leido]));
 
   // Los avisos de pedidos se generan cada vez: no se conservan los de un estado anterior.
   const anteriores = localNotifs.filter((n) => !String(n.id).startsWith("notif-pedido-"));
-  const combinadas = [...remoteNotifs, ...baseNotifs, ...anteriores].filter((n) => !eliminadas.has(n.id));
+  const combinadas = [...remotas, ...baseNotifs, ...anteriores].filter((n) => !eliminadas.has(n.id));
   const resultado = [];
   const vistos = new Set();
 
@@ -187,57 +166,30 @@ export async function obtenerNotificacionesUsuario(user) {
   return resultado;
 }
 
-/**
- * Marca una notificación individual como leída
- */
+// Cambia la lista guardada en el navegador y devuelve cómo quedó.
+function cambiarGuardadas(userId, cambio) {
+  const key = `${LOCAL_STORAGE_KEY}_${userId}`;
+  const lista = cambio(cargarLocal(key));
+  guardarLocal(key, lista);
+  return lista;
+}
+
 export async function marcarNotificacionLeida(id, userId) {
-  if (!userId || !id) return;
-
-  const key = `${LOCAL_STORAGE_KEY}_${userId}`;
-  const actuales = cargarLocal(key, []);
-  const actualizadas = actuales.map((n) => (n.id === id ? { ...n, leido: true } : n));
-  guardarLocal(key, actualizadas);
-
-  // Intentar actualizar en Supabase
-  try {
-    await supabase.from("notificaciones").update({ leido: true }).eq("id", id);
-  } catch (e) {}
-
-  return actualizadas;
+  const lista = cambiarGuardadas(userId, (l) => l.map((n) => (n.id === id ? { ...n, leido: true } : n)));
+  await supabase.from("notificaciones").update({ leido: true }).eq("id", id);
+  return lista;
 }
 
-/**
- * Marca todas las notificaciones del usuario como leídas
- */
 export async function marcarTodasNotificacionesLeidas(userId) {
-  if (!userId) return [];
-
-  const key = `${LOCAL_STORAGE_KEY}_${userId}`;
-  const actuales = cargarLocal(key, []);
-  const actualizadas = actuales.map((n) => ({ ...n, leido: true }));
-  guardarLocal(key, actualizadas);
-
-  try {
-    await supabase.from("notificaciones").update({ leido: true }).eq("user_id", userId);
-  } catch (e) {}
-
-  return actualizadas;
+  const lista = cambiarGuardadas(userId, (l) => l.map((n) => ({ ...n, leido: true })));
+  await supabase.from("notificaciones").update({ leido: true }).eq("user_id", userId);
+  return lista;
 }
 
-/**
- * Elimina una notificación de la lista del usuario
- */
 export async function eliminarNotificacionUsuario(id, userId) {
-  if (!userId || !id) return [];
-
-  const key = `${LOCAL_STORAGE_KEY}_${userId}`;
-  const actuales = cargarLocal(key, []);
-  const actualizadas = actuales.filter((n) => n.id !== id);
-  guardarLocal(key, actualizadas);
-  const claveEliminadas = `${LOCAL_STORAGE_KEY}_eliminadas_${userId}`;
-  guardarLocal(claveEliminadas, [...cargarLocal(claveEliminadas, []), id]);
-
-  return actualizadas;
+  const eliminadas = `${LOCAL_STORAGE_KEY}_eliminadas_${userId}`;
+  guardarLocal(eliminadas, [...cargarLocal(eliminadas), id]);
+  return cambiarGuardadas(userId, (l) => l.filter((n) => n.id !== id));
 }
 
 // Un envío a un grupo crea una fila por persona; en el historial se muestra una sola vez.
@@ -262,39 +214,15 @@ function agruparEnviados(filas) {
  * Obtiene el historial de mensajes y notificaciones enviados por el admin
  */
 export async function obtenerMensajesEnviadosAdmin() {
-  const localEnviados = cargarLocal(LOCAL_STORAGE_ENVIADOS_KEY, []);
-
-  // Intentar consultar backend Express
-  try {
-    const authHeaders = await getAuthHeaders();
-    const res = await fetch(`${API_URL}/api/notificaciones/enviadas`, {
-      headers: authHeaders,
-      signal: AbortSignal.timeout(3000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        const enviados = agruparEnviados(data);
-        guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, enviados);
-        return enviados;
-      }
-    }
-  } catch (e) {}
-
-  // Intentar consultar Supabase directamente
-  try {
-    const { data, error } = await supabase
-      .from("notificaciones")
-      .select("*")
-      .order("creado_en", { ascending: false });
-    if (!error && Array.isArray(data) && data.length > 0) {
-      const enviados = agruparEnviados(data);
-      guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, enviados);
-      return enviados;
-    }
-  } catch (e) {}
-
-  return localEnviados;
+  let filas = await leerDelServidor("/enviadas");
+  if (filas.length === 0) {
+    const { data } = await supabase.from("notificaciones").select("*").order("creado_en", { ascending: false });
+    filas = data ?? [];
+  }
+  if (filas.length === 0) return cargarLocal(LOCAL_STORAGE_ENVIADOS_KEY);
+  const enviados = agruparEnviados(filas);
+  guardarLocal(LOCAL_STORAGE_ENVIADOS_KEY, enviados);
+  return enviados;
 }
 
 /**
@@ -302,26 +230,24 @@ export async function obtenerMensajesEnviadosAdmin() {
  */
 export async function enviarMensajeAdmin({
   titulo,
-  asunto,
   mensaje,
-  canal = "ambos",
-  categoria = "general",
-  destinatarioTipo = "todos",
-  destinatarioEmail = "",
-  enlace = "",
-  enlaceTexto = "",
+  canal,
+  categoria,
+  destinatarioTipo,
+  destinatarioEmail,
+  enlace,
+  enlaceTexto,
   adminUser,
 }) {
-  const tituloFinal = (titulo || asunto || "").trim();
-  const mensajeFinal = (mensaje || "").trim();
+  const tituloFinal = titulo.trim();
+  const mensajeFinal = mensaje.trim();
 
   if (!tituloFinal || !mensajeFinal) {
-    throw new Error("El título o asunto y el mensaje son obligatorios.");
+    throw new Error("El título y el mensaje son obligatorios.");
   }
 
   const payload = {
     titulo: tituloFinal,
-    asunto: tituloFinal,
     mensaje: mensajeFinal,
     canal,
     categoria,
@@ -334,10 +260,8 @@ export async function enviarMensajeAdmin({
   // 1. El servidor envía los correos y guarda el aviso.
   let res = null;
   try {
-    const authHeaders = await getAuthHeaders();
-    res = await fetch(`${API_URL}/api/notificaciones/enviar`, {
+    res = await pedirServidor("/enviar", {
       method: "POST",
-      headers: authHeaders,
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(45000),
     });
@@ -351,7 +275,7 @@ export async function enviarMensajeAdmin({
   if (res) {
     const respuesta = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(respuesta.error || "El servidor no pudo enviar el mensaje.");
-    return { ok: true, mensaje: respuesta.mensaje };
+    return { mensaje: respuesta.mensaje };
   }
 
   // 2. Sin servidor solo se puede publicar el aviso dentro de la plataforma.
@@ -379,7 +303,6 @@ export async function enviarMensajeAdmin({
   if (error) throw new Error(`No se pudo publicar el aviso: ${error.message}`);
 
   return {
-    ok: true,
     mensaje: canal === "ambos"
       ? "El aviso quedó publicado en la plataforma, pero NO se enviaron correos: el servidor de correos no está disponible."
       : "Aviso publicado en la plataforma.",
@@ -394,4 +317,3 @@ export function generarMailtoUrl({ email, asunto, mensaje }) {
   const qMensaje = encodeURIComponent(mensaje || "");
   return `mailto:${email || ""}?subject=${qAsunto}&body=${qMensaje}`;
 }
-

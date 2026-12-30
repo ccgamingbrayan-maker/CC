@@ -62,77 +62,30 @@ function searchLocalRiftboundCards(query, limit = 50) {
   return scored.slice(0, limit).map((s) => s.card);
 }
 
-/**
- * Consulta de respaldo en línea a api.riftcodex.com (con timeout rápido de 2s para no colgar la UI)
- */
-async function fetchOnlineFallback(query, size = 30) {
+// Respaldo en línea para lo que no está en el catálogo local. Máximo 2 segundos.
+async function buscarEnLinea(query, size) {
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2000);
-    const url = `https://api.riftcodex.com/cards/search?query=${encodeURIComponent(query.trim())}&size=${size}&page=1`;
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-    });
-    clearTimeout(timeoutId);
+    const url = `https://api.riftcodex.com/cards/search?query=${encodeURIComponent(query)}&size=${size}&page=1`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(2000), headers: { Accept: "application/json" } });
     if (!res.ok) return [];
     const json = await res.json();
-    const items = json?.items ?? [];
-    return items.map((c) => {
-      const mediaUrl = c.media?.image_url ?? c.image_url ?? c.image ?? c.thumbnail ?? null;
-      return {
-        id: c.id ?? c._id ?? `online-${c.name}`,
-        nombre: c.name ?? c.title ?? "",
-        cleanName: c.name ?? c.title ?? "",
-        set: c.set?.label ?? c.set_name ?? c.set ?? "Riftbound TCG",
-        numero: c.collector_number ?? c.collector ?? "",
-        imagen: mediaUrl,
-        imagenes: {
-          small: mediaUrl,
-          normal: mediaUrl,
-          large: mediaUrl,
-        },
-        image_uris: {
-          small: mediaUrl,
-          normal: mediaUrl,
-          large: mediaUrl,
-        },
-        url: c.url ?? c.permalink ?? null,
-        precios: { usd: null, eur: null, tix: null },
-        source: "riftbound",
-      };
-    });
-  } catch (e) {
+    return (json?.items ?? []).map((c) => ({
+      id: c.id ?? c._id ?? `online-${c.name}`,
+      nombre: c.name ?? c.title ?? "",
+      set: c.set?.label ?? c.set_name ?? c.set ?? "Riftbound TCG",
+      numero: c.collector_number ?? c.collector ?? "",
+      imagen: c.media?.image_url ?? c.image_url ?? c.image ?? c.thumbnail ?? null,
+      precios: { usd: null },
+      source: "riftbound",
+    }));
+  } catch {
     return [];
   }
 }
 
-/**
- * Buscar cartas de Riftbound TCG
- * Devuelve resultados al instante desde la base de datos oficial local,
- * y en caso de no hallar nada, prueba de forma no bloqueante el endpoint en línea.
- */
-export async function buscarCartasRiftbound(query, pageSize = 30) {
-  if (!query || !query.trim()) return [];
-  const q = query.trim();
-  const limit = Math.min(Math.max(1, pageSize), 50);
-
-  // 1) Búsqueda instantánea en catálogo oficial local
-  const localResults = searchLocalRiftboundCards(q, limit);
-  if (localResults.length > 0) {
-    return localResults;
-  }
-
-  // 2) Si no hay resultados locales, intentar respaldo en línea con timeout rápido
-  const onlineResults = await fetchOnlineFallback(q, limit);
-  return onlineResults;
-}
-
-export async function buscarCartaRiftbound(nombre) {
-  const resultados = await buscarCartasRiftbound(nombre, 1);
-  return resultados.length > 0 ? resultados[0] : null;
-}
-
-export async function buscarPrintsRiftbound(query, pageSize = 30) {
-  return buscarCartasRiftbound(query, pageSize);
+export async function buscarPrintsRiftbound(query, limite = 30) {
+  const q = query?.trim();
+  if (!q) return [];
+  const locales = searchLocalRiftboundCards(q, limite);
+  return locales.length > 0 ? locales : buscarEnLinea(q, limite);
 }

@@ -1,7 +1,6 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import torneosRouter from "./routes/torneos.js";
 import notificacionesRouter from "./routes/notificaciones.js";
 
 export function createApp() {
@@ -12,7 +11,6 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
 
   app.get("/health", (_req, res) => res.json({ ok: true }));
-  app.use("/api/torneos", torneosRouter);
   app.use("/api/notificaciones", notificacionesRouter);
 
   return app;

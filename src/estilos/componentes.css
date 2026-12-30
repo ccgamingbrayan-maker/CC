@@ -173,15 +173,6 @@ textarea::placeholder {
   font-weight: 600;
 }
 
-/* Tarjeta */
-.ui-tarjeta {
-  padding: var(--esp-4);
-  border-radius: var(--radio);
-  background: var(--fondo-panel);
-  box-shadow: var(--sombra-1);
-  color: var(--texto);
-}
-
 /* Etiqueta de estado */
 .ui-etiqueta {
   display: inline-flex;

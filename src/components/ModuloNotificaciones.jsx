@@ -109,7 +109,6 @@ export default function ModuloNotificaciones({ user, esAdmin }) {
     try {
       const res = await enviarMensajeAdmin({
         titulo: formTitulo,
-        asunto: formTitulo,
         mensaje: formMensaje,
         canal: formCanal,
         categoria: formCategoria,

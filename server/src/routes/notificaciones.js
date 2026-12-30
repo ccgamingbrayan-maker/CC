@@ -176,13 +176,4 @@ router.post("/enviar", requireAdmin, async (req, res) => {
   });
 });
 
-// DELETE /api/notificaciones/:id (Eliminar del historial)
-router.delete("/:id", requireAdmin, async (req, res) => {
-  const { id } = req.params;
-
-  const { error } = await supabaseAdmin.from("notificaciones").delete().eq("id", id);
-  if (error) return res.status(500).json({ error: "No se pudo eliminar." });
-  res.json({ ok: true });
-});
-
 export default router;

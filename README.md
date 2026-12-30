@@ -1,11 +1,23 @@
-# React + Vite
+# CapsuleCorp Gaming
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Tienda de cartas coleccionables: catálogo, pedidos, torneos con reparto de premios, colección y mazos de cada cliente.
 
-Currently, two official plugins are available:
+- `src/`: la página (React y Vite). Los datos están en Supabase.
+- `src/estilos/tokens.css`: colores, letra y espacios de toda la página.
+- `server/`: servidor aparte que envía los correos.
+- `supabase/migrations/`: historia de los cambios en la base de datos.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Comandos
+
+```
+npm run dev                       # abrir la página en el computador
+npm run build                     # preparar la versión para publicar
+npm run lint                      # buscar errores de código
+node --test src/lib/*.test.js     # pruebas de la página
+cd server && npm test             # pruebas del servidor
+```
+
+La rama `main` se publica sola en Vercel.
 
 ## Recuperación de contraseña
 
@@ -14,11 +26,3 @@ de la aplicación como **Site URL** y agrega `https://TU-DOMINIO/restablecer-cla
 a **Redirect URLs**. Agrega también la URL local de desarrollo si necesitas probar
 la recuperación localmente. Las rutas de la aplicación deben devolver `index.html`
 para que funcione la ruta `/restablecer-clave`.
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.

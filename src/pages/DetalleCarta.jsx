@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase.js";
 import { useAuth } from "../lib/AuthContext.jsx";
 import { listarJuegos } from "../lib/catalogos.js";
 import { numeroDeCarta } from "../lib/cartas.js";
-import { buscarCartaScryfall, buscarPrintsDesdeUri } from "../lib/scryfall.js";
+import { buscarPrintsMagic } from "../lib/scryfall.js";
 import { buscarPrintsPokemon } from "../lib/pokemon.js";
 import BuyThisCard from "../components/BuyThisCard.jsx";
 import Cargando from "../components/Cargando.jsx";
@@ -12,40 +12,25 @@ import CarruselRelacionados from "../components/CarruselRelacionados.jsx";
 import EditorCarta from "../components/EditorCarta.jsx";
 import FichaProducto, { FichaNoEncontrada } from "../components/FichaProducto.jsx";
 
+// Identifica la foto sin importar si es la original o la copia de la tienda.
+const nombreFoto = (url) => url?.split("/").pop().split(/[.?]/)[0];
+
 // Precio de la misma versión en otras tiendas, o null si no se encuentra.
 async function buscarEnOtrasTiendas(carta) {
-  if (Number(carta.juego_id) === 3) {
-    try {
+  const esPokemon = Number(carta.juego_id) === 3;
+  const esMagic = /cards\.scryfall\.io|\/magic\//.test(carta.imagen ?? "");
+  if (!esPokemon && !esMagic) return null;
+  try {
+    if (esPokemon) {
       const versiones = await buscarPrintsPokemon(carta.nombre);
-      const match = versiones.find((p) => p.imagen === carta.imagen) ?? versiones[0];
-      return match?.compra ?? null;
-    } catch (e) {
-      console.error("Error buscando print Pokémon para detalle:", e);
+      return (versiones.find((p) => p.imagen === carta.imagen) ?? versiones[0])?.compra ?? null;
     }
-  } else {
-    try {
-      const info = await buscarCartaScryfall(carta.nombre);
-      if (info?.printsSearchUri) {
-        const versiones = await buscarPrintsDesdeUri(info.printsSearchUri);
-        if (versiones && versiones.length > 0) {
-          const match = versiones.find((p) => {
-            if (!p.image_uris) return false;
-            return Object.values(p.image_uris).some((u) => u === carta.imagen) || p.imagen === carta.imagen;
-          });
-          if (match) {
-            return {
-              tcgplayer: { precio: match.precios?.usd ?? null, moneda: "USD", url: match.purchase_uris?.tcgplayer ?? null },
-              cardmarket: { precio: match.precios?.eur ?? null, moneda: "EUR", url: match.purchase_uris?.cardmarket ?? null },
-              cardhoarder: { precio: match.precios?.tix ?? null, moneda: "TIX", url: match.purchase_uris?.cardhoarder ?? null },
-            };
-          }
-        }
-      }
-    } catch (e) {
-      console.error("Error buscando print para detalle:", e);
-    }
+    const versiones = await buscarPrintsMagic(carta.nombre);
+    return versiones.find((p) => nombreFoto(p.imagen) === nombreFoto(carta.imagen))?.compra ?? null;
+  } catch (e) {
+    console.error("Error buscando el precio en otras tiendas:", e);
+    return null;
   }
-  return null;
 }
 
 export default function DetalleCarta() {

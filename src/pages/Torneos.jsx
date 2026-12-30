@@ -39,7 +39,6 @@ import {
   listarCanjesPrizeWall,
   obtenerSaldosCcCoinsJugadores,
   canjearItemPrizeWall,
-  PRIZE_WALL_ITEMS_INICIALES,
 } from "../lib/torneos.js";
 import { repartoDesactualizado } from "../lib/distribucionPremios.js";
 import { useAuth } from "../lib/AuthContext.jsx";
@@ -130,7 +129,7 @@ export default function Torneos() {
   const [notifRifa, setNotifRifa] = useState("");
 
   // Muro de Premios (Prize Wall) & CC Coins
-  const [itemsPrizeWall, setItemsPrizeWall] = useState(PRIZE_WALL_ITEMS_INICIALES);
+  const [itemsPrizeWall, setItemsPrizeWall] = useState([]);
   const [saldosCcCoins, setSaldosCcCoins] = useState([]);
   const [canjesPrizeWall, setCanjesPrizeWall] = useState([]);
   const [modalPrizeWallAbierto, setModalPrizeWallAbierto] = useState(false);

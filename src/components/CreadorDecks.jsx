@@ -2,8 +2,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, Check, Copy, Download, FileText, Image as ImageIcon, Layers, LayoutGrid, List, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "../lib/supabase.js";
 import { useCart } from "../lib/CartContext.jsx";
-import { buscarPrintsOnePiece, buscarDecksFiltered, buscarPromosFiltered } from "../lib/onepiece.js";
-import { esVersionEspecial, generarCanvasFaltantes, limpiarNombreCarta, resolverCodigosOnePiece } from "../lib/mazos.js";
+import { buscarOnePiece } from "../lib/onepiece.js";
+import { esVersionEspecial, fotoOnePiece, generarCanvasFaltantes, limpiarNombreCarta, normalPrimero, resolverCodigosOnePiece } from "../lib/mazos.js";
 import Cargando from "./Cargando.jsx";
 import ResultadosCartas from "./coleccion/ResultadosCartas.jsx";
 import CartaMazo from "./mazos/CartaMazo.jsx";
@@ -114,11 +114,7 @@ export default function CreadorDecks({ user }) {
           .select("*")
           .eq("user_id", user.id);
 
-        const coleccion =
-          colData && colData.length > 0
-            ? colData
-            : user?.user_metadata?.coleccion || [];
-        setColeccionFisica(coleccion);
+        setColeccionFisica(colData || []);
 
         const { data: tiendaData } = await supabase
           .from("cartas")
@@ -131,14 +127,8 @@ export default function CreadorDecks({ user }) {
           .eq("user_id", user.id)
           .order("creado_en", { ascending: false });
 
-        if (!errDecks && decksData) {
-          setDecks(decksData);
-        } else {
-          const localDecks =
-            user?.user_metadata?.decks ||
-            JSON.parse(localStorage.getItem(`decks_${user.id}`) || "[]");
-          setDecks(localDecks);
-        }
+        if (errDecks) throw errDecks;
+        setDecks(decksData);
       } catch (err) {
         console.error("Error inicializando creador de decks:", err);
       } finally {
@@ -188,12 +178,6 @@ export default function CreadorDecks({ user }) {
           setDecks((prev) =>
             prev.map((d) => (d.id === deckReparado.id ? deckReparado : d))
           );
-          localStorage.setItem(
-            `decks_${user.id}`,
-            JSON.stringify(
-              decks.map((d) => (d.id === deckReparado.id ? deckReparado : d))
-            )
-          );
           await supabase
             .from("decks_usuario")
             .update({ cartas: cartasReparadas })
@@ -242,39 +226,23 @@ export default function CreadorDecks({ user }) {
       // Por default siempre menor rareza "normal"
       const cartasResueltas = await resolverCodigosOnePiece(parseados, rarezaImport);
 
-      const nuevoDeck = {
-        id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
-        user_id: user.id,
-        nombre: nombreDeck.trim(),
-        cartas: cartasResueltas,
-        creado_en: new Date().toISOString(),
-      };
-
       const { data: deckGuardado, error } = await supabase
         .from("decks_usuario")
-        .insert([
-          {
-            user_id: user.id,
-            nombre: nuevoDeck.nombre,
-            cartas: nuevoDeck.cartas,
-          },
-        ])
+        .insert({ user_id: user.id, nombre: nombreDeck.trim(), cartas: cartasResueltas })
         .select()
         .single();
+      if (error) throw error;
 
-      const deckFinal = !error && deckGuardado ? deckGuardado : nuevoDeck;
-      const nuevosDecks = [deckFinal, ...decks];
-      setDecks(nuevosDecks);
-      localStorage.setItem(`decks_${user.id}`, JSON.stringify(nuevosDecks));
-
+      setDecks([deckGuardado, ...decks]);
       setNombreDeck("");
       setTextoDecklist("");
       setMostrarModalCrear(false);
-      setDeckSeleccionado(deckFinal);
+      setDeckSeleccionado(deckGuardado);
       setPreferenciaRareza(rarezaImport);
       setArtesIndividuales({});
     } catch (err) {
       console.error("Error creando deck:", err);
+      setErrorLista("No se pudo guardar el mazo. Intenta de nuevo.");
     } finally {
       setProcesando(false);
     }
@@ -289,10 +257,6 @@ export default function CreadorDecks({ user }) {
     const deckActualizado = { ...deckSeleccionado, nombre: nombreLimpio };
     setDeckSeleccionado(deckActualizado);
     setDecks((prev) => prev.map((d) => (d.id === deckSeleccionado.id ? deckActualizado : d)));
-    localStorage.setItem(
-      `decks_${user.id}`,
-      JSON.stringify(decks.map((d) => (d.id === deckSeleccionado.id ? deckActualizado : d)))
-    );
 
     await supabase.from("decks_usuario").update({ nombre: nombreLimpio }).eq("id", deckSeleccionado.id);
     setModalEditarNombre(false);
@@ -301,12 +265,10 @@ export default function CreadorDecks({ user }) {
   // Eliminar deck
   async function handleEliminarDeck(id) {
     setPorEliminar(null);
-    const nuevos = decks.filter((d) => d.id !== id);
-    setDecks(nuevos);
+    setDecks((prev) => prev.filter((d) => d.id !== id));
     if (deckSeleccionado?.id === id) setDeckSeleccionado(null);
 
     await supabase.from("decks_usuario").delete().eq("id", id);
-    localStorage.setItem(`decks_${user.id}`, JSON.stringify(nuevos));
   }
 
   // Alternar el arte de una carta específica entre Normal y AA
@@ -329,32 +291,7 @@ export default function CreadorDecks({ user }) {
     setResultadosCartaDeck([]);
 
     try {
-      const [sets, decks, promos] = await Promise.all([
-        buscarPrintsOnePiece(q).catch(() => []),
-        buscarDecksFiltered(q).catch(() => []),
-        buscarPromosFiltered(q).catch(() => []),
-      ]);
-
-      const combinados = [...sets, ...decks, ...promos];
-      const unicos = [];
-      const vistos = new Set();
-      for (const c of combinados) {
-        const key = c.id || c.imagen || `${c.numero}_${c.nombre}`;
-        if (key && !vistos.has(key)) {
-          vistos.add(key);
-          unicos.push(c);
-        }
-      }
-
-      // Ordenar con menor rareza primero
-      unicos.sort((a, b) => {
-        const espA = esVersionEspecial(a);
-        const espB = esVersionEspecial(b);
-        if (espA !== espB) return espA ? 1 : -1;
-        return 0;
-      });
-
-      setResultadosCartaDeck(unicos);
+      setResultadosCartaDeck((await buscarOnePiece(q)).sort(normalPrimero));
     } catch (err) {
       console.error("Error buscando carta para deck:", err);
     } finally {
@@ -377,7 +314,7 @@ export default function CreadorDecks({ user }) {
 
     const baseImg = (carta.imagen && !carta.imagen.includes("_p"))
       ? carta.imagen
-      : `https://www.optcgapi.com/media/static/Card_Images/${rawCode}.jpg`;
+      : fotoOnePiece(rawCode);
 
     const cartasActuales = [...(deckSeleccionado.cartas || [])];
     const indexExistente = cartasActuales.findIndex((c) => c.codigo.toUpperCase() === rawCode);
@@ -423,10 +360,6 @@ export default function CreadorDecks({ user }) {
 
     setDeckSeleccionado(deckActualizado);
     setDecks((prev) => prev.map((d) => (d.id === deckSeleccionado.id ? deckActualizado : d)));
-    localStorage.setItem(
-      `decks_${user.id}`,
-      JSON.stringify(decks.map((d) => (d.id === deckSeleccionado.id ? deckActualizado : d)))
-    );
 
     await supabase.from("decks_usuario").update({ cartas: cartasActuales }).eq("id", deckSeleccionado.id);
 
@@ -482,7 +415,7 @@ export default function CreadorDecks({ user }) {
       // IMAGEN BASE 100% GARANTIZADA: NUNCA contiene _p
       let imagenNormal = item.versiones?.normal?.imagen;
       if (!imagenNormal || imagenNormal.includes("_p")) {
-        imagenNormal = `https://www.optcgapi.com/media/static/Card_Images/${item.codigo}.jpg`;
+        imagenNormal = fotoOnePiece(item.codigo);
       }
 
       const imagenAA = item.versiones?.aa?.imagen || null;

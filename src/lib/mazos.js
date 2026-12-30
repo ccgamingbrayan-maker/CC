@@ -4,29 +4,10 @@ const cacheSets = new Map();
 // Helper para mapear el prefijo de un código al set_id exacto en optcgapi.com
 function mapearPrefijoASet(codigo) {
   const pref = (codigo || "").toUpperCase().split("-")[0].trim();
-  if (pref === "OP15" || pref === "OP-15") return "OP15-EB04";
-  if (pref === "OP14" || pref === "OP-14") return "OP14-EB04";
-  if (pref.startsWith("ST")) {
-    let num = pref.replace("ST", "");
-    if (num.length === 1) num = "0" + num;
-    return "ST-" + num;
-  }
-  if (pref.startsWith("OP")) {
-    let num = pref.replace("OP", "");
-    if (num.length === 1) num = "0" + num;
-    return "OP-" + num;
-  }
-  if (pref.startsWith("EB")) {
-    let num = pref.replace("EB", "");
-    if (num.length === 1) num = "0" + num;
-    return "EB-" + num;
-  }
-  if (pref.startsWith("PRB")) {
-    let num = pref.replace("PRB", "");
-    if (num.length === 1) num = "0" + num;
-    return num ? "PRB-" + num : "PRB-01";
-  }
-  return pref;
+  // Estos dos sets se publicaron juntos con el EB04.
+  if (pref === "OP14" || pref === "OP15") return `${pref}-EB04`;
+  const [, serie, numero] = pref.match(/^(ST|OP|EB|PRB)(\d*)$/) ?? [];
+  return serie ? `${serie}-${(numero || (serie === "PRB" ? "1" : "")).padStart(2, "0")}` : pref;
 }
 
 // Helper para obtener datos de un set o deck de optcgapi
@@ -53,31 +34,19 @@ async function obtenerSetOptcg(setOdeck) {
   return [];
 }
 
-// Detecta si una carta de la API es versión alternativa / alta rareza (Parallel, Alternate Art, Manga, SP)
-export function esVersionEspecial(c) {
-  if (!c) return false;
-  const nom = (c.card_name || c.nombre || "").toUpperCase();
-  const img = (c.card_image || c.imagen || "").toUpperCase();
-  const id = (c.card_image_id || c.id || "").toUpperCase();
-  const rar = (c.rarity || c.rareza || "").toUpperCase();
+const ARTE_ESPECIAL = /parallel|alternate art|alt art|manga|\(sp\)|super leader|pandaman art/i;
 
-  return (
-    nom.includes("(PARALLEL)") ||
-    nom.includes("(ALTERNATE ART)") ||
-    nom.includes("(ALT ART)") ||
-    nom.includes("(MANGA)") ||
-    nom.includes("(SP)") ||
-    nom.includes("(SUPER ALTERNATE ART)") ||
-    nom.includes("(SUPER LEADER)") ||
-    nom.includes("(PANDAMAN ART)") ||
-    id.includes("_P") ||
-    id.includes("_R") ||
-    img.includes("_P") ||
-    img.includes("_R") ||
-    rar === "SP" ||
-    rar === "MANGA"
-  );
+// Arte alternativo o rareza alta (Parallel, Alternate Art, Manga, SP): lo dice el nombre, la rareza o el final _p1 / _r1 de la foto.
+export function esVersionEspecial(c) {
+  const foto = `${c.card_image_id || c.id || ""} ${c.card_image || c.imagen || ""}`;
+  return ARTE_ESPECIAL.test(c.card_name || c.nombre || "")
+    || /_[pr]\d/i.test(foto)
+    || /^(sp|manga)$/i.test(c.rarity || c.rareza || "");
 }
+
+export const normalPrimero = (a, b) => esVersionEspecial(a) - esVersionEspecial(b);
+
+export const fotoOnePiece = (codigo) => `https://www.optcgapi.com/media/static/Card_Images/${codigo}.jpg`;
 
 // Limpia el nombre eliminando anotaciones de arte alternativo
 export function limpiarNombreCarta(nom, codigo) {
@@ -109,11 +78,9 @@ export async function resolverCodigosOnePiece(itemsParseados, preferenciaRareza 
         codigos.forEach((cod) => {
           if (!cod) return;
           if (!cartasPorCodigo.has(cod)) {
-            cartasPorCodigo.set(cod, { normal: null, aa: null, todas: [] });
+            cartasPorCodigo.set(cod, { normal: null, aa: null });
           }
           const grupo = cartasPorCodigo.get(cod);
-          grupo.todas.push(c);
-
           const esp = esVersionEspecial(c);
           if (!esp && !grupo.normal) {
             grupo.normal = c;
@@ -132,17 +99,11 @@ export async function resolverCodigosOnePiece(itemsParseados, preferenciaRareza 
       cartasPorCodigo.get(rawCode) ||
       cartasPorCodigo.get(rawCode.replace("-", ""));
 
-    let normalCard =
-      grupo?.normal ||
-      (grupo?.todas && grupo.todas.find((c) => !esVersionEspecial(c))) ||
-      null;
-    let aaCard =
-      grupo?.aa ||
-      (grupo?.todas && grupo.todas.find(esVersionEspecial)) ||
-      null;
+    const normalCard = grupo?.normal ?? null;
+    const aaCard = grupo?.aa ?? null;
 
     // URL garantizada de la carta base (sin _p)
-    const baseImagen = normalCard?.card_image || `https://www.optcgapi.com/media/static/Card_Images/${rawCode}.jpg`;
+    const baseImagen = normalCard?.card_image || fotoOnePiece(rawCode);
     const aaImagen = aaCard?.card_image || null;
 
     // Por default siempre menor rareza (normal/base)
@@ -162,7 +123,6 @@ export async function resolverCodigosOnePiece(itemsParseados, preferenciaRareza 
       coste: normalCard?.card_cost || null,
       poder: normalCard?.card_power || null,
       counter: normalCard?.counter_amount || null,
-      atributo: normalCard?.attribute || null,
       texto: normalCard?.card_text || "",
       imagen: imagenFinal,
       tieneAA: Boolean(aaCard),
@@ -204,38 +164,27 @@ export async function generarCanvasFaltantes(deck, cartasFaltantes) {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
 
-  // Cargar imagen de fondo del mapa (con fallback)
-  const cargarFondo = () => {
-    return new Promise((resolve) => {
+  // Prueba cada dirección en orden y se queda con la primera que cargue.
+  const cargarImagen = async (direcciones) => {
+    for (const { src, cors } of direcciones) {
       const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => {
-        const fallback = new Image();
-        fallback.onload = () => resolve(fallback);
-        fallback.onerror = () => resolve(null);
-        fallback.src = "/img/one-piece-map.jpg";
-      };
-      img.src = "/img/deck-bg.jpg";
-    });
+      if (cors) img.crossOrigin = "anonymous";
+      img.src = src;
+      const cargo = await new Promise((listo) => {
+        img.onload = () => listo(true);
+        img.onerror = () => listo(false);
+      });
+      if (cargo) return img;
+    }
+    return null;
   };
-
-  const cargarImagenCarta = (url) => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = () => {
-        const fallback = new Image();
-        fallback.onload = () => resolve(fallback);
-        fallback.onerror = () => resolve(null);
-        fallback.src = url;
-      };
-      img.src = `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=320&output=jpg`;
-    });
-  };
+  const cargarImagenCarta = (url) => cargarImagen([
+    { src: `https://images.weserv.nl/?url=${encodeURIComponent(url)}&w=320&output=jpg`, cors: true },
+    { src: url },
+  ]);
 
   const [fondoImg, ...imagenesCargadas] = await Promise.all([
-    cargarFondo(),
+    cargarImagen([{ src: "/img/deck-bg.jpg" }, { src: "/img/one-piece-map.jpg" }]),
     ...cartasFaltantes.map((c) => cargarImagenCarta(c.imagenActiva || c.imagen)),
   ]);
 
@@ -289,16 +238,7 @@ export async function generarCanvasFaltantes(deck, cartasFaltantes) {
     ctx.save();
     const radius = 8;
     ctx.beginPath();
-    ctx.moveTo(x + radius, y);
-    ctx.lineTo(x + cardWidth - radius, y);
-    ctx.quadraticCurveTo(x + cardWidth, y, x + cardWidth, y + radius);
-    ctx.lineTo(x + cardWidth, y + cardHeight - radius);
-    ctx.quadraticCurveTo(x + cardWidth, y + cardHeight, x + cardWidth - radius, y + cardHeight);
-    ctx.lineTo(x + radius, y + cardHeight);
-    ctx.quadraticCurveTo(x, y + cardHeight, x, y + cardHeight - radius);
-    ctx.lineTo(x, y + radius);
-    ctx.quadraticCurveTo(x, y, x + radius, y);
-    ctx.closePath();
+    ctx.roundRect(x, y, cardWidth, cardHeight, radius);
     ctx.clip();
 
     if (img) {
@@ -312,16 +252,7 @@ export async function generarCanvasFaltantes(deck, cartasFaltantes) {
     // Borde sutil alrededor de la carta
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(x + radius, y);
-    ctx.lineTo(x + cardWidth - radius, y);
-    ctx.quadraticCurveTo(x + cardWidth, y, x + cardWidth, y + radius);
-    ctx.lineTo(x + cardWidth, y + cardHeight - radius);
-    ctx.quadraticCurveTo(x + cardWidth, y + cardHeight, x + cardWidth - radius, y + cardHeight);
-    ctx.lineTo(x + radius, y + cardHeight);
-    ctx.quadraticCurveTo(x, y + cardHeight, x, y + cardHeight - radius);
-    ctx.lineTo(x, y + radius);
-    ctx.quadraticCurveTo(x, y, x + radius, y);
-    ctx.closePath();
+    ctx.roundRect(x, y, cardWidth, cardHeight, radius);
     ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
     ctx.lineWidth = 1;
     ctx.stroke();
@@ -344,13 +275,9 @@ export async function generarCanvasFaltantes(deck, cartasFaltantes) {
     ctx.textAlign = "left";
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "11px system-ui, sans-serif";
-    const nom = (carta.nombreActivo || carta.nombre).length > 22
-      ? (carta.nombreActivo || carta.nombre).slice(0, 21) + "…"
-      : (carta.nombreActivo || carta.nombre);
-    ctx.fillText(nom, x, y + cardHeight + 32);
+    const nombre = carta.nombreActivo || carta.nombre;
+    ctx.fillText(nombre.length > 22 ? `${nombre.slice(0, 21)}…` : nombre, x, y + cardHeight + 32);
   }
-
-
 
   return canvas;
 }

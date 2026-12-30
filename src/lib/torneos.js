@@ -16,13 +16,11 @@ export { numeroPuesto };
 // Constantes
 // ---------------------------------------------------------------------------
 export const LUGAR_DEFECTO = `Sede Capsule Corp Gaming (${SEDE})`;
-export const VALOR_COIN_COP = 2000;
+const VALOR_COIN_COP = 2000;
 export const PRECIO_SOBRE_DEFECTO = 22000;
 export const COSTO_INSCRIPCION_DEFECTO = 26000;
 export const JUEGOS_TORNEO = ['One Piece TCG', 'Riftbound TCG'];
 export const ESTADOS_TORNEO = ['proximo', 'en_curso', 'finalizado', 'cancelado'];
-// El Prize Wall ahora vive en la base de datos; esta lista queda vacia para el estado inicial de la pantalla.
-export const PRIZE_WALL_ITEMS_INICIALES = [];
 
 const KITS_MENSUALES = [
   {
@@ -108,7 +106,6 @@ function mapInscripcion(i, movs, costo) {
     bandaiId: j.bandai_id || '',
     email: j.email || '',
     telefono: j.telefono || '',
-    fotoUrl: j.foto_url || null,
     deck: i.deck || '',
     puesto: i.puesto || '',
     puntos: i.puntos || 0,
@@ -141,8 +138,6 @@ function mapTorneo(row, movs) {
     costoInscripcion: costo,
     cupoMaximo: numero(row.cupo_maximo, 16),
     premios: row.premios || '',
-    pozoPremios: numero(row.pozo_premios),
-    esquemaPremios: row.esquema_premios || 'top4_standard',
     gastosEvento: numero(row.gastos_evento),
     estado: row.estado,
     notas: row.notas || '',
@@ -351,8 +346,6 @@ export async function guardarTorneo(registro) {
     notas: limpio(registro.notas),
     actualizado_en: new Date().toISOString(),
   };
-  if (registro.pozoPremios !== undefined) fila.pozo_premios = numero(registro.pozoPremios);
-  if (registro.esquemaPremios) fila.esquema_premios = registro.esquemaPremios;
   if (Array.isArray(registro.productosPremios)) fila.productos_premios = registro.productosPremios;
   if (registro.productoBasePremioId !== undefined) fila.producto_base_premio_id = registro.productoBasePremioId || null;
 
@@ -501,7 +494,6 @@ async function descontarInterno(torneoId) {
     id: d.id,
     nombre: d.nombre,
     descontado: d.antes - d.despues,
-    stockRestante: d.despues,
   }));
 }
 
@@ -571,8 +563,6 @@ export function obtenerResumenStockTorneo(torneo) {
   return {
     requeridos,
     todoSuficiente: requeridos.every((r) => r.suficiente),
-    stockDescontado: !!torneo.stockPremiosDescontado,
-    fechaDescuento: torneo.fechaUltimoDescuentoStock,
   };
 }
 
@@ -582,16 +572,14 @@ export function obtenerResumenStockTorneo(torneo) {
 export async function listarSaldosPremiosTorneo() {
   const { data, error } = await supabase
     .from('caja_saldos_torneos')
-    .select('id, torneo_id, nombre_torneo, fecha_torneo, monto_cop, actualizado_en')
+    .select('id, torneo_id, nombre_torneo, monto_cop')
     .order('fecha_torneo', { ascending: false });
   check(error);
   return (data || []).map((fila) => ({
     id: fila.id,
     torneoId: fila.torneo_id,
     nombreTorneo: fila.nombre_torneo,
-    fechaTorneo: fila.fecha_torneo,
     montoCop: numero(fila.monto_cop),
-    actualizadoEn: fila.actualizado_en,
   }));
 }
 
@@ -719,37 +707,11 @@ export async function sortearRifaTorneo(torneoId) {
 export function calcularMetricasTorneo(torneo) {
   const participantes = torneo.participantes || [];
   const costo = Number(torneo.costoInscripcion || 0);
-  const cupo = Number(torneo.cupoMaximo || 16);
-  const gastos = Number(torneo.gastosEvento || 0);
-  const pozo = Number(torneo.pozoPremios || 0);
-
-  let totalRecaudado = 0;
-  let totalDeuda = 0;
-  let pagadosCount = 0;
-  let abonoCount = 0;
-  let debeCount = 0;
-
-  for (const p of participantes) {
-    const pagado = Number(p.montoPagado || 0);
-    totalRecaudado += pagado;
-    totalDeuda += Math.max(0, costo - pagado);
-    if (p.estadoPago === 'pagado' || pagado >= costo) pagadosCount += 1;
-    else if (p.estadoPago === 'abono' || pagado > 0) abonoCount += 1;
-    else debeCount += 1;
-  }
-
+  const pagos = participantes.map((p) => Number(p.montoPagado || 0));
   return {
     totalInscritos: participantes.length,
-    cuposDisponibles: Math.max(0, cupo - participantes.length),
-    porcentajeLleno: cupo > 0 ? Math.min(100, Math.round((participantes.length / cupo) * 100)) : 0,
-    totalRecaudado,
-    totalDeuda,
-    pozoPremios: pozo,
-    gastos,
-    gananciaNeta: totalRecaudado - gastos,
-    pagadosCount,
-    abonoCount,
-    debeCount,
+    totalRecaudado: pagos.reduce((total, pagado) => total + pagado, 0),
+    totalDeuda: pagos.reduce((total, pagado) => total + Math.max(0, costo - pagado), 0),
   };
 }
 
@@ -817,11 +779,9 @@ const mapCanje = (r) => ({
   id: r.id,
   itemId: r.item_id,
   itemNombre: r.item_nombre,
-  itemImagen: r.item_imagen,
   jugadorIdentificador: r.jugador_ref,
   jugadorNombre: r.jugador_nombre,
   cantidad: r.cantidad,
-  costoUnitarioCoins: r.cantidad > 0 ? Math.round(r.costo_total_coins / r.cantidad) : r.costo_total_coins,
   costoTotalCoins: r.costo_total_coins,
   equivalenteTotalCOP: numero(r.equivalente_total_cop),
   fecha: r.fecha,

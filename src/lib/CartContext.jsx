@@ -36,42 +36,9 @@ async function leerDB(userId) {
   return data ?? [];
 }
 
-// Aplica un delta (+1, -1, o una cantidad al fusionar) a un renglón del carrito.
-// Relee el stock del producto y la cantidad actual JUSTO antes de escribir, así
-// la cantidad nunca supera el stock aunque el estado de React esté desactualizado
-// (clics rápidos, otra pestaña abierta, etc.). La BD es la fuente de verdad.
-async function escribirEnDB(userId, tipo, itemId, delta) {
-  const tabla = tipo === "carta" ? "cartas" : "accesorios";
-
-  const [{ data: prod }, { data: fila }] = await Promise.all([
-    supabase.from(tabla).select("stock").eq("id", itemId).maybeSingle(),
-    supabase
-      .from("carrito")
-      .select("id,cantidad")
-      .eq("user_id", userId)
-      .eq("tipo", tipo)
-      .eq("item_id", itemId)
-      .maybeSingle(),
-  ]);
-
-  const stock = prod?.stock == null ? null : Number(prod.stock);
-  const actual = fila?.cantidad ?? 0;
-
-  let objetivo = actual + delta;
-  if (objetivo < 0) objetivo = 0;
-  if (stock != null && objetivo > stock) objetivo = stock;
-  if (objetivo === actual) return; // ya está en el tope o no hay cambio
-
-  if (objetivo === 0) {
-    if (fila) await supabase.from("carrito").delete().eq("id", fila.id);
-  } else if (fila) {
-    await supabase.from("carrito").update({ cantidad: objetivo }).eq("id", fila.id);
-  } else {
-    await supabase
-      .from("carrito")
-      .insert({ user_id: userId, tipo, item_id: itemId, cantidad: objetivo });
-  }
-}
+// La función de la base bloquea el producto y nunca deja pasar del stock.
+const sumarEnDB = (tipo, itemId, delta) =>
+  supabase.rpc("agregar_al_carrito", { p_tipo: tipo, p_item_id: itemId, p_delta: delta });
 
 // ---------- Enriquecer filas con los datos del producto ----------
 async function enriquecer(filas) {
@@ -123,7 +90,7 @@ export function CartProvider({ children }) {
         const locales = leerLocal();
         if (locales.length > 0) {
           for (const l of locales) {
-            await escribirEnDB(user.id, l.tipo, l.item_id, l.cantidad);
+            await sumarEnDB(l.tipo, l.item_id, l.cantidad);
           }
           localStorage.removeItem(LS_KEY);
         }
@@ -146,16 +113,8 @@ export function CartProvider({ children }) {
   // delta puede ser +1, -1, etc. Nunca supera el stock disponible.
   async function cambiarCantidad(tipo, itemId, delta) {
     if (user) {
-      // Con sesión: la BD manda de forma ATÓMICA (evita race conditions).
-      // La función bloquea la fila del producto, verifica el stock y escribe,
-      // todo en una sola operación. Si la función aún no existe en Supabase,
-      // caemos al método de releer-antes-de-escribir.
-      const { error } = await supabase.rpc("agregar_al_carrito", {
-        p_tipo: tipo,
-        p_item_id: itemId,
-        p_delta: delta,
-      });
-      if (error) await escribirEnDB(user.id, tipo, itemId, delta);
+      const { error } = await sumarEnDB(tipo, itemId, delta);
+      if (error) console.error("No se pudo cambiar el carrito:", error);
     } else {
       // Sin sesión: se guarda en localStorage, usando el stock que ya trae el item.
       const actual = items.find((i) => i.tipo === tipo && i.item_id === itemId);

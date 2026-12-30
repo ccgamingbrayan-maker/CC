@@ -45,7 +45,7 @@ export async function listarSetsPorJuego() {
   );
 }
 
-export async function crearExpansion(juegoId, nombre) {
+async function crearExpansion(juegoId, nombre) {
   const { data, error } = await supabase
     .from("expansiones")
     .insert({ juego_id: Number(juegoId), nombre: nombre.trim() })

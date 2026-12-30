@@ -44,10 +44,8 @@ export async function listarClientesCompletos() {
       telefono: j.telefono || "",
       ciudad: j.ciudad || "Cali",
       notasAdmin: notasPorJugador.get(j.id) || "",
-      fotoUrl: j.foto_url || null,
       avatarUrl: j.foto_url || perfil?.avatar_url || null,
       rol: perfil?.rol || "cliente",
-      fechaRegistro: j.creado_en,
       torneos: [],
       compras: [],
     };
@@ -65,7 +63,6 @@ export async function listarClientesCompletos() {
         juego: t.juego,
         fecha: t.fecha,
         lugar: t.lugar,
-        estadoTorneo: t.estado,
         costoInscripcion: costo,
         jugadorId: p.jugadorId,
         puesto: p.puesto || "Participante",
@@ -89,22 +86,11 @@ export async function listarClientesCompletos() {
   }
 
   const resultado = clientes.map((c) => {
-    const totalCompras = c.compras.filter((p) => p.estado !== "cancelado").reduce((s, p) => s + Number(p.total || 0), 0);
-    const totalDeudaTorneos = c.torneos.reduce((s, t) => s + Number(t.deuda || 0), 0);
-    let mejor = 999;
-    for (const t of c.torneos) {
-      const n = parseInt(String(t.puesto || "").replace(/\D/g, ""), 10);
-      if (n && n < mejor) mejor = n;
-    }
     return {
       ...c,
       totalTorneos: c.torneos.length,
-      totalCompras,
-      numPedidos: c.compras.length,
-      totalDeudaTorneos,
-      tieneDeuda: totalDeudaTorneos > 0,
-      mejorPuesto: mejor !== 999 ? `#${mejor}` : "Sin torneos",
-      esTopPlayer: mejor <= 4,
+      totalCompras: c.compras.filter((p) => p.estado !== "cancelado").reduce((s, p) => s + Number(p.total || 0), 0),
+      totalDeudaTorneos: c.torneos.reduce((s, t) => s + t.deuda, 0),
     };
   });
 

@@ -35,14 +35,8 @@ function formatPokemonCard(card) {
     set: card.set?.name ?? null,
     numero: card.number ?? null,
     imagen,
-    image_uris: {
-      small: card.images?.small ?? null,
-      normal: imagen,
-      large: card.images?.large ?? null,
-    },
     rarity: card.rarity ?? null,
-    precios: { usd, eur, tix: null },
-    url: card.tcgplayer?.url ?? card.cardmarket?.url ?? null,
+    precios: { usd },
     source: "pokemon",
     // Cuadrito "Compra esta carta en" (mismo formato que Scryfall).
     compra: {
@@ -58,15 +52,11 @@ function formatPokemonCard(card) {
 // con timeout por intento y REINTENTAMOS varias veces antes de rendirnos.
 async function fetchPokemonJson(url, { intentos = 4, timeoutMs = 9000 } = {}) {
   for (let i = 0; i < intentos; i++) {
-    const controlador = new AbortController();
-    const t = setTimeout(() => controlador.abort(), timeoutMs);
     try {
-      const res = await fetch(url, { headers: headers(), signal: controlador.signal });
-      clearTimeout(t);
+      const res = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(timeoutMs) });
       if (res.ok) return res.json();
       // 500/502/503 → error transitorio del servidor: reintentar.
     } catch {
-      clearTimeout(t);
       // timeout o error de red → reintentar.
     }
     // Pequeña espera creciente entre intentos (300ms, 600ms, 900ms…).
@@ -95,8 +85,3 @@ export async function buscarPrintsPokemon(query, pageSize = 40) {
   return json.data.map(formatPokemonCard);
 }
 
-// Primera coincidencia (para precargar la vista previa).
-export async function buscarCartaPokemon(nombre) {
-  const resultados = await buscarPrintsPokemon(nombre, 1);
-  return resultados.length > 0 ? resultados[0] : null;
-}
