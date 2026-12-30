@@ -12,6 +12,7 @@ import {
 } from "../lib/onepiece.js";
 import { buscarPrintsPokemon } from "../lib/pokemon.js";
 import { supabase } from "../lib/supabase.js";
+import { guardarFotoCarta } from "../lib/fotosCartas.js";
 import {
   listarJuegos,
   listarExpansiones,
@@ -348,10 +349,11 @@ export default function AgregarCarta() {
         }
       }
 
+      const imagen = await guardarFotoCarta(supabase, datosApi.imagen);
       const { error } = await supabase.from("cartas").insert({
         juego_id: Number(juegoToSave),
         nombre: datosApi.nombre,
-        imagen: datosApi.imagen,
+        imagen,
         precio: isCarrusel ? null : precio ? Number(precio) : null,
         stock: isCarrusel ? null : stock ? Number(stock) : null,
         expansion: isCarrusel ? null : expansionFinal,

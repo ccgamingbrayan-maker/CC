@@ -5,6 +5,14 @@
       "destination": "https://tcgcsv.com/:path*"
     },
     {
+      "source": "/fotos-op/:path*",
+      "destination": "https://www.optcgapi.com/media/static/:path*"
+    },
+    {
+      "source": "/fotos-rb/:path*",
+      "destination": "https://cmsassets.rgpub.io/sanity/images/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

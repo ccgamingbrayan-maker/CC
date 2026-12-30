@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase.js";
+import { guardarFotoCarta } from "../lib/fotosCartas.js";
 import Boton from "./ui/Boton.jsx";
 import Cajon from "./ui/Cajon.jsx";
 import Campo from "./ui/Campo.jsx";
@@ -34,7 +35,7 @@ export default function EditorCarta({ carta, onClose, onSaved, onDeleted }) {
     setError("");
     const cambios = {
       nombre: form.nombre.trim(),
-      imagen: form.imagen.trim() || null,
+      imagen: (await guardarFotoCarta(supabase, form.imagen.trim())) || null,
       precio: form.precio === "" ? null : Math.round(Number(form.precio)),
       stock: form.stock === "" ? null : Math.round(Number(form.stock)),
       estado: form.estado.trim() || null,

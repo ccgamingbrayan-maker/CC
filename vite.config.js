@@ -18,6 +18,16 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/tcgcsv/, ""),
       },
+      "/fotos-op": {
+        target: "https://www.optcgapi.com",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/fotos-op/, "/media/static"),
+      },
+      "/fotos-rb": {
+        target: "https://cmsassets.rgpub.io",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/fotos-rb/, "/sanity/images"),
+      },
     },
   },
 });
