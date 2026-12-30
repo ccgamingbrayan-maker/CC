@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase.js";
 import { useAuth } from "../lib/AuthContext.jsx";
 import { listarJuegos } from "../lib/catalogos.js";
-import { numeroDeCarta } from "../lib/cartas.js";
+import { numeroDeCarta, PREVENTAS } from "../lib/cartas.js";
 import { buscarPrintsMagic } from "../lib/scryfall.js";
 import { buscarPrintsPokemon } from "../lib/pokemon.js";
 import BuyThisCard from "../components/BuyThisCard.jsx";
@@ -131,6 +131,7 @@ export default function DetalleCarta() {
   if (!carta) return <FichaNoEncontrada texto="No encontramos esa carta" ruta="/" volver="Ir al inicio" />;
 
   const juego = juegos.find((j) => j.id === Number(carta.juego_id))?.nombre;
+  const esPreventa = Number(carta.juego_id) === PREVENTAS;
   const { enCarritos = 0 } = extras;
   const editando = esAdmin && (editorAbierto || searchParams.get("editar") === "1");
 
@@ -146,12 +147,12 @@ export default function DetalleCarta() {
       stock={carta.stock == null ? null : Number(carta.stock)}
       nota={carta.condicion}
       noVenta="Carta de exhibición, no disponible para la venta."
-      tituloDetalles="Detalles de la carta"
+      tituloDetalles={esPreventa ? "Detalles del producto" : "Detalles de la carta"}
       detalles={[
         ["Número", numeroDeCarta(carta)],
-        ["Set", carta.expansion],
-        ["Condición", carta.condicion],
-        ["Juego", juego],
+        ["Set", esPreventa ? null : carta.expansion],
+        ["Condición", esPreventa ? null : carta.condicion],
+        ["Juego", esPreventa ? carta.expansion : juego],
       ]}
       avisoCarritos={
         enCarritos >= 1 &&

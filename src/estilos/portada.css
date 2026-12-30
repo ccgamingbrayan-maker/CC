@@ -165,6 +165,12 @@
   object-position: 50% 45%;
 }
 
+/* Los logos de preventas se muestran enteros */
+.portada-juegos img[src$="capsulas.webp"] {
+  padding: 14px;
+  object-fit: contain;
+}
+
 .portada-juegos span {
   display: block;
   padding: var(--esp-3) 14px;

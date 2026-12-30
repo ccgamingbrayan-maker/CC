@@ -26,7 +26,7 @@ export default function Home() {
         <div>
           <p>One Piece OP18</p>
           <h1>The Dominance of God</h1>
-          <Boton como={Link} to="/catalogo/1">Compra ahora</Boton>
+          <Boton como={Link} to="/catalogo/5">Compra ahora</Boton>
         </div>
       </section>
 

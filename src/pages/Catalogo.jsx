@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { listarJuegos } from "../lib/catalogos.js";
-import { numeroDeCarta } from "../lib/cartas.js";
+import { numeroDeCarta, PREVENTAS } from "../lib/cartas.js";
 import { supabase } from "../lib/supabase.js";
 import Cargando from "../components/Cargando.jsx";
 import VistaProductos from "../components/VistaProductos.jsx";
-
-const PREVENTAS = 5;
 
 const TEXTOS = {
   uno: "carta",
@@ -25,6 +23,9 @@ const TEXTOS_PREVENTA = {
   uno: "producto",
   varios: "productos",
   ocultar: "Ocultar agotados",
+  grupo: "Juego",
+  todosGrupos: "Todos los juegos",
+  buscarGrupo: "Busca un juego",
   sinCoincidencias: "Ningún producto coincide con los filtros.",
   sinProductos: "Todavía no hay preventas.",
 };
@@ -68,11 +69,11 @@ export default function Catalogo({ onAgregar }) {
           stock: Number(c.stock),
           agotado: Number(c.stock) <= 0,
           grupo: c.expansion,
-          condicion: c.condicion,
+          condicion: juegoId === PREVENTAS ? null : c.condicion,
           detalles: [c.expansion, [c.condicion, numero && `#${numero}`].filter(Boolean).join(", ")].filter(Boolean),
         };
       }),
-    [carga.cartas]
+    [carga.cartas, juegoId]
   );
 
   if (carga.juegoId !== juegoId) return <Cargando texto="Cargando cartas…" />;

@@ -1,7 +1,7 @@
 import { supabase } from "./supabase.js";
 
 // Versiones livianas de las imágenes de public/img, para la portada.
-const LIVIANAS = ["one_piece", "rift", "pokemon", "magic", "preventas"];
+const LIVIANAS = ["one_piece", "rift", "pokemon", "magic"];
 
 export function imagenLiviana(ruta) {
   const nombre = ruta?.match(/^\/img\/([\w-]+)\.png$/)?.[1];

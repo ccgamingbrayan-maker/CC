@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase.js";
+import { PREVENTAS } from "../lib/cartas.js";
 import { guardarFotoCarta } from "../lib/fotosCartas.js";
 import Boton from "./ui/Boton.jsx";
 import Cajon from "./ui/Cajon.jsx";
@@ -83,12 +84,16 @@ export default function EditorCarta({ carta, onClose, onSaved, onDeleted }) {
             <Campo etiqueta="Precio (COP)" type="number" min="0" step="100" ayuda="Vacío: no se vende" {...campo("precio")} />
             <Campo etiqueta="Stock" type="number" min="0" {...campo("stock")} />
           </div>
-          <Campo etiqueta="Set" {...campo("expansion")} />
+          <Campo etiqueta={Number(carta.juego_id) === PREVENTAS ? "Juego" : "Set"} {...campo("expansion")} />
           <div className="ui-dos">
-            <Campo etiqueta="Condición" como="select" {...campo("condicion")}>
-              <option value="">Sin definir</option>
-              {opcionesCondicion.map((c) => <option key={c} value={c}>{c}</option>)}
-            </Campo>
+            {Number(carta.juego_id) === PREVENTAS ? (
+              <Campo etiqueta="Entrega" placeholder="Entrega el 15 de enero" {...campo("condicion")} />
+            ) : (
+              <Campo etiqueta="Condición" como="select" {...campo("condicion")}>
+                <option value="">Sin definir</option>
+                {opcionesCondicion.map((c) => <option key={c} value={c}>{c}</option>)}
+              </Campo>
+            )}
             <Campo etiqueta="Estado" placeholder="activo" {...campo("estado")} />
           </div>
         </div>
