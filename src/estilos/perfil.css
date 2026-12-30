@@ -1,0 +1,396 @@
+/* Perfil del cliente: menú lateral y secciones */
+.cuenta {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--esp-5);
+  max-width: var(--ancho-max);
+  margin: 0 auto;
+  padding: var(--esp-5) var(--esp-5) var(--esp-7);
+}
+
+.cuenta-lado {
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.cuenta-quien {
+  padding: var(--esp-4);
+  border-bottom: 1px solid var(--borde);
+  overflow-wrap: anywhere;
+}
+
+.cuenta-quien strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.cuenta-quien span {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cuenta-nav {
+  display: flex;
+  flex-direction: column;
+  padding: var(--esp-2);
+}
+
+.cuenta-nav button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: var(--alto-control);
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: var(--radio-1);
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--txt-2);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cuenta-nav button:hover {
+  background: var(--tono);
+}
+
+.cuenta-nav [aria-current] {
+  background: var(--tono);
+  box-shadow: inset 3px 0 var(--acento);
+}
+
+.cuenta-nav svg {
+  flex: none;
+  color: var(--texto-suave);
+}
+
+.cuenta-nav b {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radio-pildora);
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-size: var(--txt-1);
+  line-height: 22px;
+  text-align: center;
+}
+
+.cuenta-cuerpo {
+  min-width: 0;
+}
+
+.cuenta-seccion h1 {
+  margin-bottom: var(--esp-4);
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.cuenta-seccion ul {
+  list-style: none;
+}
+
+.cuenta-panel {
+  padding: 20px;
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.cuenta-panel + .cuenta-panel {
+  margin-top: var(--esp-4);
+}
+
+.cuenta-panel h2 {
+  font-size: var(--txt-3);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cuenta-panel form {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--esp-4);
+  max-width: 640px;
+  margin-top: var(--esp-4);
+}
+
+.cuenta-panel form > :is(.ui-campo, .ui-dos, p) {
+  width: 100%;
+}
+
+.cuenta-nota {
+  color: var(--texto-suave);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cuenta-vacia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-7) var(--esp-4);
+  text-align: center;
+}
+
+.cuenta-vacia > svg {
+  color: var(--texto-suave);
+}
+
+.cuenta-vacia h1 {
+  margin: 0;
+}
+
+.cuenta-vacia p {
+  max-width: 52ch;
+  color: var(--texto-suave);
+  line-height: 1.5;
+}
+
+/* Cabeza de un pedido o torneo: título a la izquierda, estado a la derecha */
+.cuenta-cabeza {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--esp-3);
+}
+
+/* Pedidos */
+.pedidos-lista {
+  margin-top: var(--esp-3);
+  border-top: 1px solid var(--borde);
+}
+
+.pedidos-lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borde);
+}
+
+.pedidos-lista img {
+  flex: none;
+  width: 40px;
+  height: 56px;
+  border-radius: var(--radio-carta);
+  object-fit: contain;
+}
+
+.pedidos-lista span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pedidos-lista strong,
+.pedidos-total strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pedidos-total {
+  display: flex;
+  justify-content: space-between;
+  padding-top: var(--esp-3);
+  font-weight: 700;
+}
+
+.pedidos-total strong {
+  font-size: 19px;
+}
+
+/* Wishlist */
+.deseos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--esp-4);
+}
+
+.deseos li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+}
+
+.deseos a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.deseos a:hover .fila-nombre {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.deseos strong {
+  margin-top: auto;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.deseos .ui-boton {
+  margin-top: var(--esp-3);
+}
+
+/* Torneos */
+.torneos-resumen {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: var(--esp-4);
+  padding: var(--esp-4) 0;
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.torneos-resumen > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 0 20px;
+}
+
+.torneos-resumen > div + div {
+  border-left: 1px solid var(--borde);
+}
+
+.torneos-resumen dt {
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.torneos-resumen dd {
+  font-size: var(--txt-4);
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.torneo-datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 42%), 1fr));
+  gap: var(--esp-3) var(--esp-4);
+  margin-top: var(--esp-4);
+  padding-top: var(--esp-4);
+  border-top: 1px solid var(--borde);
+}
+
+.torneo-datos dt {
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.torneo-datos dd {
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.torneo-datos .torneo-debe {
+  color: var(--mal);
+}
+
+.torneo-premios {
+  grid-column: 1 / -1;
+}
+
+.torneo-premios li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  padding-top: var(--esp-1);
+}
+
+.torneo-premios img {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radio-1);
+  object-fit: contain;
+}
+
+@media (max-width: 960px) {
+  .cuenta {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--esp-4);
+  }
+
+  .cuenta-quien {
+    padding-bottom: var(--esp-3);
+  }
+
+  .cuenta-nav {
+    flex-direction: row;
+    gap: var(--esp-1);
+    padding: 0 var(--esp-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .cuenta-nav button {
+    gap: var(--esp-2);
+    border-radius: 0;
+  }
+
+  .cuenta-nav button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .cuenta-nav [aria-current] {
+    background: transparent;
+    box-shadow: inset 0 -3px var(--acento);
+  }
+}
+
+@media (max-width: 700px) {
+  .cuenta {
+    padding: var(--esp-4) var(--esp-4) var(--esp-6);
+  }
+
+  .cuenta-panel {
+    padding: var(--esp-4);
+  }
+
+  .deseos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-3);
+  }
+
+  .deseos li {
+    padding: 10px;
+  }
+
+  .torneos-resumen {
+    grid-template-columns: 1fr 1fr;
+    row-gap: var(--esp-4);
+  }
+
+  .torneos-resumen > div {
+    padding: 0 var(--esp-4);
+  }
+
+  .torneos-resumen > div:nth-child(3) {
+    border-left: 0;
+  }
+}
