@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Heart, MapPin, Pencil, ShoppingCart } from "lucide-react";
+import { contenidoDe } from "../data/contenido.js";
 import { useCart } from "../lib/CartContext.jsx";
-import FotoProducto from "./FotoProducto.jsx";
+import GaleriaProducto from "./GaleriaProducto.jsx";
 import Boton from "./ui/Boton.jsx";
 import Cantidad from "./ui/Cantidad.jsx";
 import "../estilos/ficha.css";
@@ -69,6 +70,7 @@ export default function FichaProducto({
   migas, tipo, id, nombre, subtitulo, imagen, precio, stock, nota, noVenta,
   tituloDetalles, detalles, descripcion, avisoCarritos, editar, deseos, extra, children,
 }) {
+  const { fotos, incluye } = contenidoDe(imagen);
   const presentes = detalles.filter(([, valor]) => valor != null && valor !== "");
 
   return (
@@ -92,9 +94,7 @@ export default function FichaProducto({
         </header>
 
         <div className="ficha-columnas">
-          <div className="ficha-foto">
-            {imagen ? <FotoProducto producto={{ tipo, nombre, imagen }} alt={nombre} /> : <p>Sin imagen</p>}
-          </div>
+          <GaleriaProducto key={`${tipo}-${id}`} producto={{ tipo, nombre, imagen }} fotos={fotos} />
 
           <div className="ficha-lado">
             {precio != null
@@ -115,6 +115,12 @@ export default function FichaProducto({
                 <dl>
                   {presentes.map(([campo, valor]) => <div key={campo}><dt>{campo}:</dt> <dd>{valor}</dd></div>)}
                 </dl>
+              </section>
+            )}
+            {incluye.length > 0 && (
+              <section>
+                <h2>Qué incluye</h2>
+                <ul className="ficha-incluye">{incluye.map((linea) => <li key={linea}>{linea}</li>)}</ul>
               </section>
             )}
             {descripcion && <section><h2>Descripción</h2><p className="ficha-descripcion">{descripcion}</p></section>}

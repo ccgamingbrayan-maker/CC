@@ -85,9 +85,65 @@
   gap: 28px;
 }
 
+.ficha-galeria {
+  grid-area: foto;
+  min-width: 0;
+}
+
+.ficha-pie {
+  margin-top: var(--esp-2);
+  color: var(--texto-suave);
+  font-size: 14px;
+  text-align: center;
+}
+
+.ficha-miniaturas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
+  list-style: none;
+}
+
+.ficha-miniaturas button {
+  display: grid;
+  width: 60px;
+  height: 72px;
+  padding: 5px;
+  place-items: center;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-1);
+  background: var(--img-fondo);
+  cursor: pointer;
+}
+
+.ficha-miniaturas button:hover {
+  border-color: var(--borde-campo);
+}
+
+.ficha-miniaturas [aria-pressed="true"] {
+  border-color: var(--foco);
+  box-shadow: inset 0 0 0 1px var(--foco);
+}
+
+.ficha-miniaturas img {
+  width: 100%;
+  height: 60px;
+  object-fit: contain;
+}
+
+.ficha-incluye {
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.ficha-incluye li {
+  margin-bottom: var(--esp-1);
+}
+
 .ficha-foto {
   display: grid;
-  grid-area: foto;
   min-height: 300px;
   padding: 20px;
   place-items: center;

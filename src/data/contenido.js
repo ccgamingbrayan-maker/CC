@@ -1,0 +1,24 @@
+// Fotos extra y contenido de los productos sellados, según su foto principal.
+const FOTOS = "/img/productos/";
+const SOBRE = { imagen: `${FOTOS}sobre-op18.webp`, texto: "Sobre de OP18" };
+const DONES = [
+  { imagen: `${FOTOS}don-op18-gunko.webp`, texto: "Carta DON!! de Saint Gunko" },
+  { imagen: `${FOTOS}don-op18-luffy.webp`, texto: "Carta DON!! de Luffy" },
+];
+
+const CONTENIDO = {
+  [`${FOTOS}caja-op18.webp`]: {
+    fotos: [SOBRE],
+    incluye: ["24 sobres de OP18", "12 cartas en cada sobre"],
+  },
+  [`${FOTOS}double-pack-op18.webp`]: {
+    fotos: [SOBRE, ...DONES],
+    incluye: ["2 sobres de OP18, de 12 cartas cada uno", "1 carta DON!! al azar, de 2 diseños"],
+  },
+  [`${FOTOS}double-pack-op18-caja.webp`]: {
+    fotos: [{ imagen: `${FOTOS}double-pack-op18.webp`, texto: "Una unidad del Double Pack" }, SOBRE, ...DONES],
+    incluye: ["8 Double Pack de OP18", "En total, 16 sobres de 12 cartas", "8 cartas DON!! al azar, de 2 diseños"],
+  },
+};
+
+export const contenidoDe = (imagen) => CONTENIDO[imagen] ?? { fotos: [], incluye: [] };
