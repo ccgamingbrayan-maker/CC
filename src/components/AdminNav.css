@@ -41,30 +41,6 @@
   outline-offset: -3px;
 }
 
-/* Mismo ancho, espacio y título en todas las páginas de administración */
-.admin-nav ~ .juegos {
-  padding: 30px 0 72px;
-  background: none;
-}
-
-.admin-nav ~ .juegos > .contenedor,
-.admin-nav ~ .crm-page-view {
-  max-width: var(--ancho-max);
-}
-
-.admin-nav ~ .juegos > .admin-view {
-  padding: 0 24px;
-}
-
-.admin-nav ~ :is(.juegos, .crm-page-view) h1 {
-  margin: 0 0 24px !important;
-  color: var(--texto);
-  font-size: 30px !important;
-  font-weight: 700 !important;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
 /* En celular van sin íconos para que quepan todas las secciones. */
 @media (max-width: 640px) {
   .admin-nav-inner {
