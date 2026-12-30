@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, Minus, Package, Plus, Search, Ticket, X } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { AlertCircle, Check, Minus, Package, Plus, Ticket } from "lucide-react";
 import {
   alcanzaParaCarpeta,
   asignacionesDesdePremios,
@@ -13,7 +13,10 @@ import {
   puestosQuePremia,
   seleccionarSobreBase,
 } from "../lib/distribucionPremios.js";
-import "./RepartoPremios.css";
+import Boton from "./ui/Boton.jsx";
+import Modal from "./ui/Modal.jsx";
+import Pestanas from "./ui/Pestanas.jsx";
+import "../estilos/reparto.css";
 
 const pesos = (valor) => `$${Math.round(Number(valor) || 0).toLocaleString("es-CO")}`;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -78,14 +81,13 @@ function Pila({ producto, cantidad }) {
   );
 }
 
-export default function RepartoPremios({ torneo, catalogo, guardado, vencido, precioReferencia, onCerrar, onGuardar }) {
+export default function RepartoPremios({ torneo, catalogo, guardado, vencido, precioReferencia, preguntar, onCerrar, onGuardar }) {
   const [inicial] = useState(() => estadoInicial(torneo, catalogo, guardado, vencido, precioReferencia));
   const [estado, setEstado] = useState(inicial);
   const [pestana, setPestana] = useState("sobres");
   const [busqueda, setBusqueda] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const dialogo = useRef(null);
 
   const { sobres, extras, asignaciones } = estado;
   const participantes = torneo.participantes;
@@ -111,20 +113,17 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
     }
   }, [calcular, sobres, extras, asignaciones]);
 
-  function cerrar() {
+  async function cerrar() {
     if (guardando) return;
-    if (estado !== inicial && !window.confirm("¿Cerrar sin guardar los cambios del reparto?")) return;
+    if (estado !== inicial && !(await preguntar({
+      titulo: "Salir sin guardar",
+      texto: "Los cambios del reparto se pierden.",
+      boton: "Salir sin guardar",
+      cancelar: "Seguir repartiendo",
+      peligro: true,
+    }))) return;
     onCerrar();
   }
-
-  const cerrarRef = useRef(cerrar);
-  useEffect(() => { cerrarRef.current = cerrar; });
-  useEffect(() => {
-    dialogo.current?.focus();
-    const alPresionar = (e) => { if (e.key === "Escape") cerrarRef.current(); };
-    document.addEventListener("keydown", alPresionar);
-    return () => document.removeEventListener("keydown", alPresionar);
-  }, []);
 
   const cambiar = (cambio) => {
     setError("");
@@ -217,9 +216,11 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
   const puedeGuardar = !guardando && problemas.length === (error ? 1 : 0) && premiados.length > 0 && hayPremios;
 
   async function guardar() {
-    if (torneo.ganadorRifa && !window.confirm(
-      "Este torneo ya tiene ganador de la rifa. Si guardas un reparto nuevo, tendrás que sortearla otra vez. ¿Continuar?"
-    )) return;
+    if (torneo.ganadorRifa && !(await preguntar({
+      titulo: "La rifa ya tiene ganador",
+      texto: "Si guardas un reparto nuevo, tendrás que sortearla otra vez.",
+      boton: "Guardar reparto",
+    }))) return;
     setGuardando(true);
     setError("");
     try {
@@ -234,47 +235,40 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
   const enPremios = pozo - saldo + faltante;
 
   return (
-    <div className="torneo-modal-backdrop" onClick={cerrar}>
-      <div
-        ref={dialogo}
-        className="rp-dialogo"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rp-titulo"
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="rp-cabecera">
-          <div>
-            <h2 id="rp-titulo">Repartir premios</h2>
-            <p>
-              {plural(numJugadores, "jugador", "jugadores")}, se premia al top {top}
-              {numJugadores >= 5 ? " y hay un sobre para la rifa" : " (rifa desde 5 jugadores)"}
+    <Modal
+      titulo="Repartir premios"
+      className="rp-dialogo"
+      onCerrar={cerrar}
+      pie={
+        <>
+          <div className={`rp-cuentas ${faltante > 0 ? "rp-negativo" : ""}`}>
+            <p title={`${pesos(reparto?.totalInscripcionCOP)} recaudados menos ${pesos(reparto?.montoCcCoinsCOP)} en CC Coins`}>
+              <strong>{pesos(enPremios)}</strong> en premios de un pozo de {pesos(pozo)}
             </p>
+            <div className="rp-medidor" aria-hidden="true">
+              <i style={{ width: `${pozo > 0 ? Math.min(100, (enPremios / pozo) * 100) : 0}%` }} />
+            </div>
+            <p className="rp-saldo">{faltante > 0 ? `Te faltan ${pesos(faltante)}` : `Quedan ${pesos(saldo)} en caja`}</p>
           </div>
-          <button type="button" className="rp-cerrar" onClick={cerrar} aria-label="Cerrar reparto"><X size={18} /></button>
-        </header>
-
+          <div className="rp-estado" aria-live="polite">
+            {problemas.length > 0 && <p className="rp-error"><AlertCircle size={16} /> <span>{problemas.join(" ")}</span></p>}
+          </div>
+          <Boton variante="secundario" onClick={cerrar} disabled={guardando}>Cancelar</Boton>
+          <Boton onClick={guardar} disabled={!puedeGuardar}>{guardando ? "Guardando…" : "Guardar reparto"}</Boton>
+        </>
+      }
+    >
         <div className="rp-cuerpo">
           <section className="rp-elegir" aria-labelledby="rp-elegir">
             <h3 id="rp-elegir">Premios</h3>
-            <div className="rp-pestanas" role="group" aria-label="Tipo de premio">
-              {PESTANAS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-pressed={pestana === t.id}
-                  onClick={() => { setPestana(t.id); setBusqueda(""); }}
-                >
-                  {t.texto}{t.elegidos > 0 && <b>{t.elegidos}</b>}
-                </button>
-              ))}
-            </div>
+            <Pestanas
+              etiqueta="Tipo de premio"
+              activa={pestana}
+              onCambiar={(id) => { setPestana(id); setBusqueda(""); }}
+              opciones={PESTANAS.map((t) => ({ id: t.id, texto: t.elegidos > 0 ? `${t.texto} (${t.elegidos})` : t.texto }))}
+            />
             {grupos[pestana].length > 8 && (
-              <label className="rp-buscar">
-                <Search size={15} aria-hidden="true" />
-                <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar" aria-label="Buscar premio" />
-              </label>
+              <input type="search" className="ui-control rp-buscar" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Busca un premio" aria-label="Buscar premio" />
             )}
             <p className="rp-ayuda">{AYUDA[pestana]}</p>
 
@@ -335,7 +329,7 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
               })}
               {visibles.length === 0 && (
                 <p className="rp-vacio">
-                  {texto ? "No hay premios con ese nombre." : "No hay sobres en el catálogo de premios. Agrégalos con categoría «Sobres», precio y stock."}
+                  {texto ? "No hay premios con ese nombre." : "No hay sobres en el catálogo de premios. Agrégalos con categoría Sobres, precio y stock."}
                 </p>
               )}
             </div>
@@ -343,26 +337,30 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
 
           <section className="rp-resultado" aria-labelledby="rp-resultado">
             <h3 id="rp-resultado">Así queda el reparto</h3>
+            <p className="rp-ayuda">
+              {plural(numJugadores, "jugador", "jugadores")}, se premia al top {top}
+              {numJugadores >= 5 ? " y hay un sobre para la rifa." : ". La rifa es desde 5 jugadores."}
+            </p>
 
             {premiados.length === 0 ? (
-              <p className="rp-aviso" role="status">
+              <p className="ui-mensaje-aviso rp-aviso" role="status">
                 <AlertCircle size={16} />
                 <span>
                   {numJugadores === 0
                     ? "Este torneo aún no tiene jugadores."
-                    : `Falta saber quién quedó en el top ${top}. Cierra esta ventana y escribe los puestos en «Jugadores».`}
+                    : `Falta saber quién quedó en el top ${top}. Cierra esta ventana y escribe los puestos en la pestaña Jugadores.`}
                 </span>
               </p>
             ) : (
               <>
                 {reparto.puestosSinJugador.length > 0 && (
-                  <p className="rp-aviso" role="status">
+                  <p className="ui-mensaje-aviso rp-aviso" role="status">
                     <AlertCircle size={16} />
                     <span>Nadie tiene el puesto {reparto.puestosSinJugador.join(", ")}: su parte pasa a los demás premiados.</span>
                   </p>
                 )}
                 {hayCarpetas && !hayParaElTop && (
-                  <p className="rp-aviso" role="status">
+                  <p className="ui-mensaje-aviso rp-aviso" role="status">
                     <AlertCircle size={16} />
                     <span>Las carpetas se llevan casi todo el pozo: no quedan sobres para el top {top} y ganar no da ventaja.</span>
                   </p>
@@ -455,28 +453,6 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
             )}
           </section>
         </div>
-
-        <footer className="rp-pie">
-          <div className={`rp-cuentas ${faltante > 0 ? "rp-negativo" : ""}`}>
-            <p title={`${pesos(reparto?.totalInscripcionCOP)} recaudados menos ${pesos(reparto?.montoCcCoinsCOP)} en CC Coins`}>
-              <strong>{pesos(enPremios)}</strong> en premios de un pozo de {pesos(pozo)}
-            </p>
-            <div className="rp-medidor" aria-hidden="true">
-              <i style={{ width: `${pozo > 0 ? Math.min(100, (enPremios / pozo) * 100) : 0}%` }} />
-            </div>
-            <p className="rp-saldo">{faltante > 0 ? `Te faltan ${pesos(faltante)}` : `Quedan ${pesos(saldo)} en caja`}</p>
-          </div>
-          <div className="rp-estado" aria-live="polite">
-            {problemas.length > 0 && <p className="rp-error"><AlertCircle size={16} /> <span>{problemas.join(" ")}</span></p>}
-          </div>
-          <div className="rp-acciones">
-            <button type="button" className="rp-cancelar" onClick={cerrar} disabled={guardando}>Cancelar</button>
-            <button type="button" className="rp-guardar" onClick={guardar} disabled={!puedeGuardar}>
-              {guardando ? "Guardando..." : "Guardar reparto"}
-            </button>
-          </div>
-        </footer>
-      </div>
-    </div>
+    </Modal>
   );
 }

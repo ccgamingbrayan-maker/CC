@@ -1,0 +1,505 @@
+/* Torneos: lista, gestión del torneo, catálogo y muro de premios */
+.tor-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.tor-cifras {
+  margin-top: var(--esp-4);
+}
+
+:is(.admin, .ui-modal) .admin-cifras {
+  flex-wrap: wrap;
+  gap: var(--esp-3) var(--esp-5);
+}
+
+.tor-caja {
+  position: relative;
+}
+
+.admin-cifras .tor-caja {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tor-caja summary {
+  color: var(--enlace);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.tor-caja ul {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: 300px;
+  padding: var(--esp-2) var(--esp-4);
+  overflow-y: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-2);
+}
+
+.tor-caja li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--esp-5);
+  padding: var(--esp-2) 0;
+}
+
+.tor-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+  margin: var(--esp-4) 0;
+}
+
+.tor-filtros .ui-control {
+  width: auto;
+}
+
+.tor-filtros [type="search"] {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.tor-lista {
+  overflow: hidden;
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.tor-lista li {
+  display: flex;
+  align-items: center;
+  padding-right: var(--esp-2);
+}
+
+.tor-lista li + li {
+  border-top: 1px solid var(--borde);
+}
+
+.tor-abrir {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 48px minmax(0, 1fr) 110px 90px 130px;
+  align-items: center;
+  gap: var(--esp-4);
+  min-width: 0;
+  padding: var(--esp-4);
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font-size: var(--txt-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tor-abrir:hover {
+  background: var(--tono);
+}
+
+.tor-abrir:focus-visible {
+  outline-offset: -3px;
+}
+
+.tor-abrir > span {
+  justify-self: start;
+}
+
+.tor-fecha,
+.tor-nombre,
+.tor-dato {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.tor-fecha {
+  align-items: center;
+  width: 48px;
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.tor-fecha strong {
+  color: var(--texto);
+  font-size: var(--txt-4);
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+.tor-nombre strong {
+  font-size: var(--txt-3);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tor-dato {
+  font-variant-numeric: tabular-nums;
+}
+
+.tor-debe {
+  color: var(--mal);
+  font-size: 14px;
+}
+
+/* Ventana de gestión */
+.ui-modal .admin-cifras,
+.ui-modal :is(.ui-mensaje-ok, .ui-mensaje-aviso, .ui-mensaje-info) {
+  margin-bottom: var(--esp-4);
+}
+
+.ui-modal ul {
+  list-style: none;
+}
+
+.tor-gestion {
+  width: min(1200px, calc(100vw - 32px));
+}
+
+.tor-datos,
+.tor-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-4);
+}
+
+.tor-datos p {
+  display: flex;
+  flex: 1 1 300px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+}
+
+.tor-cabeza {
+  margin-top: var(--esp-4);
+}
+
+.tor-cabeza h3,
+.tor-detectados h3 {
+  font-size: var(--txt-3);
+  font-weight: 700;
+}
+
+.tor-nada {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-6) var(--esp-4);
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.tor-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tor-gestion .ui-tabla :is(td, th) {
+  padding-inline: var(--esp-2);
+}
+
+.ui-control.tor-numero {
+  width: 64px;
+  padding-inline: var(--esp-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tor-jugador {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+}
+
+.tor-jugador > span,
+.tor-pagado {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tor-jugador .cuenta-nota {
+  line-height: 1.35;
+}
+
+.tor-victorias {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.tor-premio {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-1);
+  max-width: 260px;
+  line-height: 1.35;
+}
+
+.tor-pagado {
+  font-variant-numeric: tabular-nums;
+}
+
+.tor-pagado .ui-boton {
+  min-height: 28px;
+  padding: 0;
+  justify-content: flex-start;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tor-puestos {
+  margin-bottom: var(--esp-4);
+}
+
+.tor-puestos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+  min-height: 56px;
+  padding: var(--esp-2) 0;
+  border-top: 1px solid var(--borde);
+}
+
+.tor-puestos li > strong {
+  flex: none;
+  width: 48px;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tor-puestos li > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.tor-puestos .cuenta-nota {
+  display: block;
+}
+
+/* Productos en fila: inventario, catálogo y muro */
+.tor-productos {
+  margin-bottom: var(--esp-4);
+}
+
+.tor-productos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+  padding: var(--esp-3) 0;
+  border-top: 1px solid var(--borde);
+}
+
+.tor-foto {
+  display: grid;
+  flex: none;
+  width: 56px;
+  height: 72px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radio-1);
+  background: var(--img-fondo);
+  color: var(--texto-suave);
+}
+
+.tor-foto img {
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  object-fit: contain;
+}
+
+.tor-producto,
+.tor-valor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.tor-producto {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+
+.tor-valor {
+  font-variant-numeric: tabular-nums;
+}
+
+.tor-canjeador {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Formularios en dos columnas */
+.tor-formulario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--esp-4);
+}
+
+.tor-ancho {
+  grid-column: 1 / -1;
+}
+
+.tor-subir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--esp-3);
+}
+
+.tor-subir .ui-campo {
+  flex: 1 1 200px;
+}
+
+.tor-subir label.ui-boton {
+  position: relative;
+  cursor: pointer;
+}
+
+.tor-subir label.ui-boton:focus-within {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.tor-subir [type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tor-casilla {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: var(--alto-control);
+  cursor: pointer;
+}
+
+.tor-casilla input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--acento);
+}
+
+.tor-detectados {
+  margin-top: var(--esp-5);
+}
+
+.tor-detectados h3 {
+  margin-bottom: var(--esp-3);
+}
+
+@media (max-width: 860px) {
+  .tor-abrir {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: var(--esp-2) var(--esp-3);
+  }
+
+  .tor-nombre {
+    grid-column: 2 / -1;
+  }
+
+  .tor-abrir .ui-etiqueta {
+    grid-column: 2;
+  }
+
+  .tor-dato {
+    grid-row: 3;
+    grid-column: 3;
+  }
+
+  .tor-dato + .tor-dato {
+    grid-column: 2;
+  }
+}
+
+/* Con poco ancho la tabla de posiciones pasa a fichas antes que las demás */
+@media (min-width: 641px) and (max-width: 1000px) {
+  .tor-gestion .ui-modal-cuerpo {
+    overflow-x: auto;
+  }
+
+  .tor-gestion .ui-tabla {
+    min-width: 880px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tor-formulario {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-cifras > div + div:is(.tor-cifras > *, .ui-modal *) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .tor-lista li {
+    flex-wrap: wrap;
+    padding: 0;
+  }
+
+  .tor-abrir {
+    flex: 1 0 100%;
+    padding-bottom: 0;
+  }
+
+  .tor-lista .ui-boton-icono:nth-child(2) {
+    margin-left: auto;
+  }
+
+  .tor-caja ul {
+    right: auto;
+    left: 0;
+  }
+
+  .tor-gestion .ui-tabla td {
+    align-items: center;
+  }
+
+  .tor-premio,
+  .tor-pagado {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .tor-pagado .ui-boton {
+    justify-content: flex-end;
+  }
+}
+
+.ui-modal-cuerpo > .tor-filtros:first-child {
+  margin-top: 0;
+}
