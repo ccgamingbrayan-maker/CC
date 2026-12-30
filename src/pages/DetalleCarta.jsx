@@ -132,6 +132,7 @@ export default function DetalleCarta() {
 
   const juego = juegos.find((j) => j.id === Number(carta.juego_id))?.nombre;
   const esPreventa = Number(carta.juego_id) === PREVENTAS;
+  const esProducto = esPreventa || carta.imagen?.startsWith("/img/productos/");
   const { enCarritos = 0 } = extras;
   const editando = esAdmin && (editorAbierto || searchParams.get("editar") === "1");
 
@@ -147,7 +148,7 @@ export default function DetalleCarta() {
       stock={carta.stock == null ? null : Number(carta.stock)}
       nota={carta.condicion}
       noVenta="Carta de exhibición, no disponible para la venta."
-      tituloDetalles={esPreventa ? "Detalles del producto" : "Detalles de la carta"}
+      tituloDetalles={esProducto ? "Detalles del producto" : "Detalles de la carta"}
       detalles={[
         ["Número", numeroDeCarta(carta)],
         ["Set", esPreventa ? null : carta.expansion],

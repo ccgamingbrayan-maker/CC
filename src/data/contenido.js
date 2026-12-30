@@ -7,6 +7,10 @@ const DONES = [
 ];
 
 const CONTENIDO = {
+  [`${FOTOS}caja-eb05.webp`]: {
+    fotos: [{ imagen: `${FOTOS}sobre-eb05.webp`, texto: "Sobre de EB05" }],
+    incluye: ["24 sobres de EB05", "12 cartas en cada sobre"],
+  },
   [`${FOTOS}caja-op18.webp`]: {
     fotos: [SOBRE],
     incluye: ["24 sobres de OP18", "12 cartas en cada sobre"],
