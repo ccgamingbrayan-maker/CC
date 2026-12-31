@@ -7,7 +7,19 @@ const DONES = [
 ];
 const DECK_BOX = { fotos: [{ imagen: `${FOTOS}deck-box-abierta.webp`, texto: "Los dos diseños, uno abierto" }], incluye: [] };
 
+const starter = (numero, lider) => ({
+  [`${FOTOS}starter-st${numero}.webp`]: {
+    fotos: [{ imagen: `${FOTOS}starter-st${numero}-contenido.webp`, texto: "Lo que trae el mazo" }, { imagen: `${FOTOS}sobre-op16.webp`, texto: "Sobre de OP16" }],
+    incluye: [`Mazo de ${lider} listo para jugar, de 51 cartas`, "10 cartas DON!!", "1 sobre de OP16, de 12 cartas", "1 tapete de papel"],
+  },
+});
+
 const CONTENIDO = {
+  ...starter(31, "Luffy"),
+  ...starter(33, "Kuzan"),
+  ...starter(34, "Katakuri"),
+  ...starter(35, "Sabo"),
+  ...starter(36, "Kid"),
   [`${FOTOS}caja-eb05.webp`]: {
     fotos: [{ imagen: `${FOTOS}sobre-eb05.webp`, texto: "Sobre de EB05" }],
     incluye: ["24 sobres de EB05", "12 cartas en cada sobre"],
