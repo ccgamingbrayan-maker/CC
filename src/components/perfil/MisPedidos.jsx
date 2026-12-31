@@ -68,6 +68,7 @@ export default function MisPedidos({ user }) {
                 </li>
               ))}
               {p.cupon && <li><span>Cupón {p.cupon}</span><strong>−{cop(p.descuento)}</strong></li>}
+              {p.metodo_entrega === "envio" && <li><span>Envío y empaque</span><strong>{Number(p.costo_envio) > 0 ? cop(p.costo_envio) : "Por confirmar"}</strong></li>}
             </ul>
             <p className="pedidos-total"><span>Total</span><strong>{cop(p.total)} COP</strong></p>
           </article>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ShoppingCart, Store, Truck } from "lucide-react";
 import { useCart } from "../lib/CartContext.jsx";
@@ -19,7 +19,7 @@ const pesos = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
 
 const ENTREGAS = [
   { id: "tienda", Icono: Store, titulo: "Recoger en tienda", detalle: "Gratis, en Cali" },
-  { id: "envio", Icono: Truck, titulo: "Envío nacional", detalle: "Costo por coordinar" },
+  { id: "envio", Icono: Truck, titulo: "Envío nacional", detalle: "Desde $11.900, según la ciudad" },
 ];
 
 export default function Checkout() {
@@ -30,7 +30,11 @@ export default function Checkout() {
   const [metodoEntrega, setMetodoEntrega] = useState("tienda");
   const [nombre, setNombre] = useState(() => user?.user_metadata?.nombre || "");
   const [telefono, setTelefono] = useState(() => user?.user_metadata?.telefono || "");
-  const [ciudad, setCiudad] = useState("Cali");
+  const [destinos, setDestinos] = useState([]);
+  const [departamento, setDepartamento] = useState("Valle del Cauca");
+  const [destinoId, setDestinoId] = useState("");
+  const [municipio, setMunicipio] = useState(""); // con "Otro municipio" el envío se confirma por WhatsApp
+  const [cotizacion, setCotizacion] = useState(null); // { destino, costo, kilos } o { destino, error }
   const [direccion, setDireccion] = useState("");
   const [notas, setNotas] = useState("");
   const [cupon, setCupon] = useState(null); // { codigo, descuento }
@@ -49,6 +53,38 @@ export default function Checkout() {
     if (pedido) window.scrollTo(0, 0);
   }, [pedido]);
 
+  const esEnvio = metodoEntrega === "envio";
+
+  useEffect(() => {
+    if (!esEnvio || destinos.length) return;
+    supabase.from("envio_destinos").select("id,departamento,ciudad").then(({ data, error: fallo }) => {
+      if (fallo) return setError("No pudimos cargar las ciudades. Recarga la página o elige recoger en tienda.");
+      setDestinos(data);
+      setDestinoId((id) => id || String(data.find((d) => d.ciudad === "Cali")?.id ?? ""));
+    });
+  }, [esEnvio, destinos.length]);
+
+  // La base calcula el envío con el carrito guardado; se repite si cambian el destino o los productos.
+  useEffect(() => {
+    if (!esEnvio || !Number(destinoId)) return;
+    let vigente = true;
+    supabase.rpc("cotizar_envio", { p_destino: Number(destinoId) }).then(({ data, error: fallo }) => {
+      if (vigente) setCotizacion(fallo ? { destino: destinoId, error: true } : { destino: destinoId, ...data });
+    });
+    return () => { vigente = false; };
+  }, [esEnvio, destinoId, items]);
+
+  const departamentos = useMemo(
+    () => [...new Set(destinos.map((d) => d.departamento))].sort((a, b) => a.localeCompare(b, "es")),
+    [destinos],
+  );
+  const ciudades = useMemo(
+    () => destinos
+      .filter((d) => d.departamento === departamento)
+      .sort((a, b) => a.ciudad.localeCompare(b.ciudad, "es")),
+    [destinos, departamento],
+  );
+
   if (pedido) return <PedidoCreado pedido={pedido} />;
   if (cargandoAuth || cargandoCarrito) return <Cargando texto="Preparando tu pedido…" />;
 
@@ -63,8 +99,10 @@ export default function Checkout() {
     );
   }
 
-  const esEnvio = metodoEntrega === "envio";
-  const totalFinal = subtotal - (cupon?.descuento ?? 0);
+  const otroMunicipio = destinoId === "otro";
+  const envio = esEnvio && cotizacion?.destino === destinoId ? cotizacion : null;
+  const costoEnvio = envio?.costo ?? 0;
+  const totalFinal = subtotal - (cupon?.descuento ?? 0) + costoEnvio;
 
   // Recalcula el descuento con los precios de ahora, o quita el cupón si ya no sirve.
   async function actualizarCupon() {
@@ -77,7 +115,8 @@ export default function Checkout() {
     e.preventDefault();
     if (!nombre.trim()) return setError("Escribe tu nombre completo.");
     if (!telefono.trim()) return setError("Escribe un teléfono o WhatsApp para contactarte.");
-    if (esEnvio && (!ciudad.trim() || !direccion.trim())) return setError("Completa la ciudad y la dirección de envío.");
+    if (esEnvio && (!destinoId || (otroMunicipio && !municipio.trim()) || !direccion.trim())) return setError("Completa la ciudad y la dirección de envío.");
+    if (esEnvio && !otroMunicipio && envio?.costo == null) return setError("No pudimos calcular el envío. Elige la ciudad otra vez o escríbenos por WhatsApp.");
 
     if (!acepta) return setError("Acepta los términos y la política de datos para hacer el pedido.");
 
@@ -104,7 +143,8 @@ export default function Checkout() {
       p_nombre: nombre,
       p_telefono: telefono,
       p_metodo_entrega: metodoEntrega,
-      p_ciudad: esEnvio ? ciudad : "",
+      p_destino: esEnvio && !otroMunicipio ? Number(destinoId) : null,
+      p_ciudad: esEnvio && otroMunicipio ? `${municipio.trim()}, ${departamento}` : "",
       p_direccion: esEnvio ? direccion : "",
       p_notas: notas,
       p_cupon: cupon?.codigo ?? null,
@@ -156,7 +196,19 @@ export default function Checkout() {
             <Campo etiqueta="Teléfono o WhatsApp" type="tel" required maxLength={20} autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
             {esEnvio && (
               <>
-                <Campo etiqueta="Ciudad" required maxLength={80} autoComplete="address-level2" value={ciudad} onChange={(e) => setCiudad(e.target.value)} />
+                <div className="ui-dos">
+                  <Campo etiqueta="Departamento" como="select" required value={departamento} onChange={(e) => { setDepartamento(e.target.value); setDestinoId(""); }}>
+                    {departamentos.map((d) => <option key={d}>{d}</option>)}
+                  </Campo>
+                  <Campo etiqueta="Ciudad" como="select" required value={destinoId} onChange={(e) => setDestinoId(e.target.value)}>
+                    <option value="" disabled>Elige la ciudad</option>
+                    {ciudades.map((d) => <option key={d.id} value={d.id}>{d.ciudad}</option>)}
+                    <option value="otro">Otro municipio</option>
+                  </Campo>
+                </div>
+                {otroMunicipio && (
+                  <Campo etiqueta="Municipio" ayuda="Te confirmamos el costo del envío por WhatsApp antes de que pagues" required maxLength={50} autoComplete="address-level2" value={municipio} onChange={(e) => setMunicipio(e.target.value)} />
+                )}
                 <Campo etiqueta="Dirección" ayuda="Calle o carrera, barrio y apartamento" required maxLength={200} autoComplete="street-address" value={direccion} onChange={(e) => setDireccion(e.target.value)} />
               </>
             )}
@@ -187,17 +239,22 @@ export default function Checkout() {
           </ul>
           {!cupon && <CampoCupon onAplicado={setCupon} />}
           <dl>
+            {(cupon || esEnvio) && <div><dt>Productos</dt><dd>{pesos(subtotal)}</dd></div>}
             {cupon && (
-              <>
-                <div><dt>Productos</dt><dd>{pesos(subtotal)}</dd></div>
-                <div className="cupon-puesto">
-                  <dt>Cupón {cupon.codigo}<Boton variante="texto" onClick={() => setCupon(null)}>Quitar</Boton></dt>
-                  <dd>−{pesos(cupon.descuento)}</dd>
-                </div>
-              </>
+              <div className="cupon-puesto">
+                <dt>Cupón {cupon.codigo}<Boton variante="texto" onClick={() => setCupon(null)}>Quitar</Boton></dt>
+                <dd>−{pesos(cupon.descuento)}</dd>
+              </div>
             )}
-            <div><dt>Entrega</dt><dd>{esEnvio ? "Por coordinar" : "Gratis"}</dd></div>
-            <div className="compra-total"><dt>Total{esEnvio && " sin envío"}</dt><dd>{pesos(totalFinal)} <span>COP</span></dd></div>
+            {esEnvio ? (
+              <div>
+                <dt>Envío y empaque{envio?.kilos > 1 && ` (${envio.kilos} kg)`}</dt>
+                <dd>{envio?.costo != null ? pesos(envio.costo) : envio?.error ? "No disponible" : otroMunicipio ? "Por confirmar" : destinoId ? "Calculando…" : "Elige la ciudad"}</dd>
+              </div>
+            ) : (
+              <div><dt>Entrega</dt><dd>Gratis</dd></div>
+            )}
+            <div className="compra-total"><dt>Total{esEnvio && envio?.costo == null && " sin envío"}</dt><dd>{pesos(totalFinal)} <span>COP</span></dd></div>
           </dl>
           <Casilla required checked={acepta} onChange={(e) => setAcepta(e.target.checked)}>
             Acepto los <Link to="/terminos" target="_blank">términos</Link>, los <Link to="/cambios" target="_blank">cambios y la garantía</Link>,

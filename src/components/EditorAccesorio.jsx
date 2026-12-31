@@ -13,6 +13,7 @@ export default function EditorAccesorio({ accesorio, onCerrar, onGuardado }) {
     estado: accesorio.estado ?? "activo",
     color: accesorio.color ?? "",
     descripcion: accesorio.descripcion ?? "",
+    kilos: accesorio.kilos ?? "",
   });
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +31,7 @@ export default function EditorAccesorio({ accesorio, onCerrar, onGuardado }) {
       estado: form.estado,
       color: form.color || null,
       descripcion: form.descripcion || null,
+      ...(Number(form.kilos) > 0 && { kilos: Number(form.kilos) }),
     };
     const { data, error: fallo } = await supabase.from("accesorios").update(cambios).eq("id", accesorio.id).select().single();
     setGuardando(false);
@@ -65,6 +67,7 @@ export default function EditorAccesorio({ accesorio, onCerrar, onGuardado }) {
             <option value="agotado">Agotado</option>
           </Campo>
         </div>
+        <Campo etiqueta="Peso para el envío (kg)" type="number" min="0.01" max="50" step="0.01" ayuda="Ya empacado" {...campo("kilos")} />
         <Campo etiqueta="Descripción" como="textarea" rows={4} {...campo("descripcion")} />
       </div>
     </Cajon>

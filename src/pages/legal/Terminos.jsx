@@ -18,7 +18,7 @@ export default function Terminos() {
       <h2>Productos y precios</h2>
       <ul>
         <li>Los precios están en pesos colombianos e incluyen los impuestos que correspondan.</li>
-        <li>El envío no está incluido. Te decimos cuánto cuesta antes de que pagues.</li>
+        <li>El precio de los productos no incluye el envío. Al hacer el pedido eliges tu ciudad y ves cuánto cuesta, con el empaque, antes de confirmar. Si tu municipio no está en la lista, te lo decimos por WhatsApp antes de que pagues.</li>
         <li>En cada carta indicamos su estado, idioma y expansión cuando aplica. Si tienes dudas, pídenos fotos antes de comprar.</li>
         <li>El contenido de los sobres y cajas selladas es al azar y lo define el fabricante. No garantizamos qué cartas salen.</li>
       </ul>

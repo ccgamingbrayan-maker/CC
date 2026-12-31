@@ -135,6 +135,7 @@ export default function PedidosAdmin() {
                   </li>
                 ))}
                 {p.cupon && <li><span>Cupón {p.cupon}</span><strong>−{pesos(p.descuento)}</strong></li>}
+                {p.metodo_entrega === 'envio' && <li><span>Envío y empaque</span><strong>{Number(p.costo_envio) > 0 ? pesos(p.costo_envio) : 'Por confirmar'}</strong></li>}
                 <li className='pedido-total'><span>Total</span><strong>{cop(p.total)}</strong></li>
               </ul>
 

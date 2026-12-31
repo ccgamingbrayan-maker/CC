@@ -18,6 +18,7 @@ export default function EditorCarta({ carta, onClose, onSaved, onDeleted }) {
     estado: carta.estado ?? "",
     expansion: carta.expansion ?? "",
     condicion: carta.condicion ?? "",
+    kilos: carta.kilos ?? "",
   });
   const [guardando, setGuardando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
@@ -42,6 +43,7 @@ export default function EditorCarta({ carta, onClose, onSaved, onDeleted }) {
       estado: form.estado.trim() || null,
       expansion: form.expansion.trim() || null,
       condicion: form.condicion || null,
+      ...(Number(form.kilos) > 0 && { kilos: Number(form.kilos) }),
     };
     const { data, error: fallo } = await supabase.from("cartas").update(cambios).eq("id", carta.id).select().single();
     setGuardando(false);
@@ -96,6 +98,7 @@ export default function EditorCarta({ carta, onClose, onSaved, onDeleted }) {
             )}
             <Campo etiqueta="Estado" placeholder="activo" {...campo("estado")} />
           </div>
+          <Campo etiqueta="Peso para el envío (kg)" type="number" min="0.01" max="50" step="0.01" ayuda="Una carta suelta: 0,01. Una caja sellada: 0,6" {...campo("kilos")} />
         </div>
       </Cajon>
 
