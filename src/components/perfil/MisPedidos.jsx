@@ -67,6 +67,7 @@ export default function MisPedidos({ user }) {
                   {it.precio != null && <strong>{cop(Number(it.precio) * (it.cantidad ?? 1))}</strong>}
                 </li>
               ))}
+              {p.cupon && <li><span>Cupón {p.cupon}</span><strong>−{cop(p.descuento)}</strong></li>}
             </ul>
             <p className="pedidos-total"><span>Total</span><strong>{cop(p.total)} COP</strong></p>
           </article>

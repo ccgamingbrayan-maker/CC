@@ -33,6 +33,13 @@ export default function Terminos() {
         no lo recibimos, podemos cancelarlo después de avisarte, sin ningún cobro para ti.
       </p>
 
+      <h2>Cupones</h2>
+      <ul>
+        <li>Se usa un cupón por pedido. Al aplicarlo ves cuánto descuenta antes de comprar.</li>
+        <li>Algunos tienen compra mínima, descuento máximo, fecha final o cantidad limitada. Si no se cumple una condición, te lo decimos al aplicarlo.</li>
+        <li>No se cambian por dinero. Si devuelves la compra, te devolvemos lo que pagaste.</li>
+      </ul>
+
       <h2>Entrega</h2>
       <ul>
         <li>Puedes recoger en la tienda, en Cali, o pedir envío a cualquier lugar del país.</li>

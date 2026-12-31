@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Inbox, Layers, Package, ShoppingBag, Tags, Trophy, Users } from "lucide-react";
+import { Inbox, Layers, Package, ShoppingBag, Tags, TicketPercent, Trophy, Users } from "lucide-react";
 import "./AdminNav.css";
 
 const SECCIONES = [
@@ -7,6 +7,7 @@ const SECCIONES = [
   { ruta: "/admin/agregar", texto: "Cartas", Icono: Layers },
   { ruta: "/admin/agregar?tab=accesorios", texto: "Accesorios", Icono: Package },
   { ruta: "/admin/precios", texto: "Precios", Icono: Tags },
+  { ruta: "/admin/cupones", texto: "Cupones", Icono: TicketPercent },
   { ruta: "/admin/torneos", texto: "Torneos", Icono: Trophy },
   { ruta: "/admin/clientes", texto: "Clientes", Icono: Users },
   { ruta: "/admin/solicitudes", texto: "Solicitudes", Icono: Inbox },

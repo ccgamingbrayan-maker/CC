@@ -1,0 +1,137 @@
+/* Cupones: lista de administración y campo al pagar */
+.cupones {
+  overflow: hidden;
+  margin-top: var(--esp-4);
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.cupones-cabeza + .admin-aviso,
+.cupones-cabeza + .admin-vacio {
+  margin-top: var(--esp-4);
+}
+
+.cupones li {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 230px 210px;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-5);
+  padding: var(--esp-4) 20px;
+}
+
+.cupones li + li {
+  border-top: 1px solid var(--borde);
+}
+
+.cupones-valor {
+  padding: var(--esp-3) var(--esp-2);
+  border-radius: var(--radio-1);
+  background: var(--acento-fondo);
+  text-align: center;
+}
+
+.cupones-valor strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.cupones h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  font-size: var(--txt-3);
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.cupones p,
+.cupones dt {
+  color: var(--texto-suave);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.cupones dl {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: var(--esp-4);
+}
+
+.cupones dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.cupones-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 1100px) {
+  .cupones li {
+    grid-template-columns: 110px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .cupones dl,
+  .cupones-acciones {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .cupones li {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: var(--esp-3);
+    padding: var(--esp-4);
+  }
+
+  .cupones-valor strong {
+    font-size: 16px;
+  }
+}
+
+/* Al pagar */
+.cupon-campo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--esp-2);
+}
+
+.cupon-campo input {
+  text-transform: uppercase;
+}
+
+.cupon-campo > p {
+  grid-column: 1 / -1;
+}
+
+.compra .cupon-puesto dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.cupon-puesto .ui-boton {
+  padding-inline: 0;
+  color: var(--texto);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.compra .cupon-puesto dt {
+  column-gap: var(--esp-3);
+}
+
+.cupon-puesto dd {
+  color: var(--ok);
+  white-space: nowrap;
+}

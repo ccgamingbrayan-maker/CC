@@ -17,6 +17,7 @@ function mensajeWhatsApp(pedido, entrega) {
     `Entrega: ${entrega}`,
     "Productos:",
     ...(pedido.items || []).map((i) => `• ${i.cantidad}x ${i.nombre} (${cop(Number(i.precio) * Number(i.cantidad))})`),
+    ...(pedido.cupon ? [`Cupón ${pedido.cupon}: −${cop(pedido.descuento)}`] : []),
     `Voy a pagar por Bre-B a la llave ${LLAVE_BREB} y les envío el comprobante por aquí. ¡Gracias!`,
   ].join("\n");
 }
@@ -48,6 +49,7 @@ export default function PedidoCreado({ pedido }) {
       <section className="compra-panel">
         <dl>
           <div className="compra-total"><dt>Total a pagar</dt><dd>{cop(pedido.total)}</dd></div>
+          {pedido.cupon && <div><dt>Cupón {pedido.cupon}</dt><dd>−{cop(pedido.descuento)}</dd></div>}
           <div><dt>Entrega</dt><dd>{enEnvio ? `Envío a ${dir.ciudad || ""}` : "Recoger en tienda (Cali)"}</dd></div>
           <div><dt>Estado</dt><dd><Etiqueta tono="aviso">Pendiente de pago</Etiqueta></dd></div>
         </dl>

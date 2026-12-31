@@ -7,6 +7,7 @@ import { imagenLiviana } from "../lib/portada.js";
 import { VERSION_LEGAL } from "../lib/legal.js";
 import { supabase } from "../lib/supabase.js";
 import { SEDE } from "../lib/tienda.js";
+import CampoCupon from "../components/CampoCupon.jsx";
 import Cargando from "../components/Cargando.jsx";
 import PedidoCreado from "../components/PedidoCreado.jsx";
 import Boton from "../components/ui/Boton.jsx";
@@ -32,6 +33,7 @@ export default function Checkout() {
   const [ciudad, setCiudad] = useState("Cali");
   const [direccion, setDireccion] = useState("");
   const [notas, setNotas] = useState("");
+  const [cupon, setCupon] = useState(null); // { codigo, descuento }
   const [acepta, setAcepta] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [pedido, setPedido] = useState(null);
@@ -62,6 +64,14 @@ export default function Checkout() {
   }
 
   const esEnvio = metodoEntrega === "envio";
+  const totalFinal = subtotal - (cupon?.descuento ?? 0);
+
+  // Recalcula el descuento con los precios de ahora, o quita el cupón si ya no sirve.
+  async function actualizarCupon() {
+    if (!cupon) return;
+    const { data } = await supabase.rpc("revisar_cupon", { p_codigo: cupon.codigo });
+    setCupon(data ?? null);
+  }
 
   async function crearPedido(e) {
     e.preventDefault();
@@ -78,6 +88,7 @@ export default function Checkout() {
     const precios = new Map(items.map((i) => [`${i.tipo}-${i.item_id}`, i.precio]));
     const actuales = await recargar();
     if (actuales.length !== items.length || actuales.some((i) => precios.get(`${i.tipo}-${i.item_id}`) !== i.precio)) {
+      await actualizarCupon();
       setProcesando(false);
       setError("Un producto cambió de precio o ya no está. Revisa el nuevo total y vuelve a hacer el pedido.");
       return;
@@ -96,16 +107,21 @@ export default function Checkout() {
       p_ciudad: esEnvio ? ciudad : "",
       p_direccion: esEnvio ? direccion : "",
       p_notas: notas,
+      p_cupon: cupon?.codigo ?? null,
+      p_total: totalFinal,
     });
-    setProcesando(false);
 
     if (errorRpc || !data) {
+      await recargar();
+      await actualizarCupon();
+      setProcesando(false);
       console.error("Error al crear el pedido:", errorRpc);
       setError(errorRpc?.message || "No pudimos crear tu pedido. Intenta de nuevo o escríbenos por WhatsApp.");
       return;
     }
 
     await vaciar();
+    setProcesando(false);
     setPedido(data);
   }
 
@@ -169,9 +185,19 @@ export default function Checkout() {
               </li>
             ))}
           </ul>
+          {!cupon && <CampoCupon onAplicado={setCupon} />}
           <dl>
+            {cupon && (
+              <>
+                <div><dt>Productos</dt><dd>{pesos(subtotal)}</dd></div>
+                <div className="cupon-puesto">
+                  <dt>Cupón {cupon.codigo}<Boton variante="texto" onClick={() => setCupon(null)}>Quitar</Boton></dt>
+                  <dd>−{pesos(cupon.descuento)}</dd>
+                </div>
+              </>
+            )}
             <div><dt>Entrega</dt><dd>{esEnvio ? "Por coordinar" : "Gratis"}</dd></div>
-            <div className="compra-total"><dt>Total{esEnvio && " sin envío"}</dt><dd>{pesos(subtotal)} <span>COP</span></dd></div>
+            <div className="compra-total"><dt>Total{esEnvio && " sin envío"}</dt><dd>{pesos(totalFinal)} <span>COP</span></dd></div>
           </dl>
           <Casilla required checked={acepta} onChange={(e) => setAcepta(e.target.checked)}>
             Acepto los <Link to="/terminos" target="_blank">términos</Link>, los <Link to="/cambios" target="_blank">cambios y la garantía</Link>,

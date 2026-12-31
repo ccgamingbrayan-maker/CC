@@ -134,6 +134,7 @@ export default function PedidosAdmin() {
                     <strong>{pesos(Number(it.precio) * Number(it.cantidad))}</strong>
                   </li>
                 ))}
+                {p.cupon && <li><span>Cupón {p.cupon}</span><strong>−{pesos(p.descuento)}</strong></li>}
                 <li className='pedido-total'><span>Total</span><strong>{cop(p.total)}</strong></li>
               </ul>
 

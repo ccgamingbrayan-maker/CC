@@ -1,6 +1,6 @@
 // Fecha de los documentos legales. Al cambiarlos, cambia también esta fecha: queda guardada con cada autorización.
-export const VERSION_LEGAL = "2026-12-30";
-export const VIGENTE_DESDE = "30 de diciembre de 2026";
+export const VERSION_LEGAL = "2026-12-31";
+export const VIGENTE_DESDE = "31 de diciembre de 2026";
 
 // dias: plazo máximo de respuesta en días hábiles.
 export const TIPOS_SOLICITUD = [

@@ -142,6 +142,7 @@ export default function FichaCliente({
                 <h3>Pedido #{p.id}</h3>
                 <p className="cuenta-nota">{fechaDe(p.creado_en)}</p>
                 {(Array.isArray(p.items) ? p.items : []).map((it, k) => <p key={k}>{it.cantidad} × {it.nombre}</p>)}
+                {p.cupon && <p>Cupón {p.cupon}: −{cop(p.descuento)}</p>}
               </div>
               <div className="ficha-cliente-total">
                 <Etiqueta tono={tono}>{estado}</Etiqueta>
