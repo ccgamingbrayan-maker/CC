@@ -52,7 +52,7 @@
 }
 
 .fila a:hover {
-  border-color: var(--borde-campo);
+  border-color: var(--acento);
 }
 
 .fila a:hover .fila-nombre {

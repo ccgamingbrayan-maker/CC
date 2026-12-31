@@ -7,10 +7,10 @@
   color-scheme: light;
 
   /* Superficies */
-  --fondo: #f5f6f8;
+  --fondo: #fff8ef;
   --fondo-panel: #ffffff;
-  --tono: #eef0f4;
-  --tono-fuerte: #e2e6ec;
+  --tono: #fcefdc;
+  --tono-fuerte: #f6dfc0;
   --barra: #10131a;
   --sobre-barra: #ffffff;
   --sobre-barra-suave: #b7bfcd;
@@ -23,7 +23,7 @@
   --enlace: #9a4a00;
 
   /* Bordes */
-  --borde: #dce0e7;
+  --borde: #eddcc5;
   --borde-campo: #7f8896;
   --foco: #b65a00;
 
@@ -31,8 +31,12 @@
   --acento: #f7941d;
   --acento-hover: #ffa63f;
   --sobre-acento: #171b24;
-  --acento-fondo: #fff0dc;
+  --acento-fondo: #ffe4c2;
   --acento-borde: #f0c48d;
+
+  /* Naranja con transparencia: franjas de la portada, fondo de las fotos y nombres sobre imágenes */
+  --naranja-franja: rgba(247, 148, 29, 0.24);
+  --naranja-vidrio: rgba(247, 148, 29, 0.88);
 
   /* Estados: texto y fondo suave */
   --ok: #12693f;
@@ -48,7 +52,7 @@
   --t03: rgba(23, 27, 36, 0.03);
   --t04: rgba(23, 27, 36, 0.04);
   --t08: rgba(23, 27, 36, 0.08);
-  --img-fondo: #f1f2f5;
+  --img-fondo: rgba(247, 148, 29, 0.16);
 
   /* Sombras */
   --sombra-color: rgba(16, 19, 26, 0.28);
@@ -117,7 +121,8 @@
   --t03: rgba(240, 242, 246, 0.03);
   --t04: rgba(240, 242, 246, 0.04);
   --t08: rgba(240, 242, 246, 0.08);
-  --img-fondo: #262c38;
+  --img-fondo: rgba(247, 148, 29, 0.14);
+  --naranja-franja: rgba(247, 148, 29, 0.13);
 
   --sombra-color: rgba(0, 0, 0, 0.5);
   --sombra-1: 0 1px 2px rgba(0, 0, 0, 0.4);

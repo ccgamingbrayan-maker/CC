@@ -97,6 +97,16 @@
   mask-image: none;
 }
 
+.portada-aviso-caja {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.portada-aviso.portada-aviso-caja a:hover {
+  background: var(--barra);
+  color: var(--sobre-barra);
+}
+
 /* La imagen lleva el logo del juego en el centro: el degradado termina antes de llegar a él */
 .portada-aviso-riftbound img {
   width: 56%;
@@ -130,8 +140,13 @@
   color: var(--sobre-acento);
 }
 
+/* Franja naranja de lado a lado: la sombra la extiende y el recorte la limita a su alto */
 .portada-juegos {
   margin-top: var(--esp-6);
+  padding: 28px 0 32px;
+  background: var(--naranja-franja);
+  box-shadow: 0 0 0 100vmax var(--naranja-franja);
+  clip-path: inset(0 -100vmax);
 }
 
 .portada-juegos h2 {
@@ -151,24 +166,28 @@
 }
 
 .portada-juegos a {
+  position: relative;
   display: block;
   height: 100%;
   overflow: hidden;
   border-radius: var(--radio);
   background: var(--barra);
-  color: var(--sobre-barra);
+  color: var(--sobre-acento);
 }
 
 .portada-juegos img {
   display: block;
   width: 100%;
-  aspect-ratio: 1.36;
+  aspect-ratio: 1.12;
   object-fit: cover;
   object-position: 50% 45%;
 }
 
 .portada-juegos span {
-  display: block;
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--naranja-vidrio);
+  backdrop-filter: blur(6px);
   padding: var(--esp-3) 14px;
   font-size: var(--txt-3);
   font-weight: 700;
