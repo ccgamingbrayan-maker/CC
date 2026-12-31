@@ -662,7 +662,7 @@ export default function CreadorDecks({ user }) {
     const lineas = cartasFaltantes.map(
       (c) => `${c.faltan}x ${c.codigo} - ${c.nombreActivo || c.nombre} (${c.expansion})`
     );
-    const texto = `Cartas que me faltan para: ${deckSeleccionado?.nombre}\n\n${lineas.join("\n")}\n\nCapsule Corp Gaming (www.onepiececc.shop)`;
+    const texto = `Cartas que me faltan para: ${deckSeleccionado?.nombre}\n\n${lineas.join("\n")}\n\nCCGamingStore (www.onepiececc.shop)`;
     navigator.clipboard.writeText(texto);
     setCopiadoFaltantesTxt(true);
     setTimeout(() => setCopiadoFaltantesTxt(false), 2000);

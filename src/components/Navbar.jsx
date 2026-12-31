@@ -24,6 +24,7 @@ import { alternarTema, useTema } from "../lib/tema.js";
 import { SEDE } from "../lib/tienda.js";
 import BuscadorNav from "./BuscadorNav.jsx";
 import MenuCelular from "./MenuCelular.jsx";
+import Logo from "./ui/Logo.jsx";
 import "../estilos/encabezado.css";
 
 // Botón con un panel debajo. Se cierra al hacer clic fuera o con Escape.
@@ -227,7 +228,7 @@ export default function Navbar() {
             <Menu size={24} />
           </button>
 
-          <Link to="/" className="cab-logo">CapsuleCorp <span>Gaming</span></Link>
+          <Link to="/" className="cab-logo"><Logo /></Link>
 
           <p className="cab-sede">
             <MapPin size={20} aria-hidden="true" />

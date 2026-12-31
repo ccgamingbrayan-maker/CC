@@ -35,14 +35,11 @@
 .pie .pie-logo {
   margin-bottom: var(--esp-3);
   color: var(--sobre-barra);
-  font-size: var(--txt-4);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 26px;
 }
 
-.pie-logo span {
-  font-stretch: 80%;
-  font-weight: 500;
+.pie .pie-logo .logo-cc {
+  color: inherit;
 }
 
 .pie h2 {

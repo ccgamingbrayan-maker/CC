@@ -640,3 +640,31 @@ textarea::placeholder {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Logo: las dos C son cartas y el resto del nombre va al lado */
+:is(.cab-logo, .pie-logo) {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.logo-cc {
+  flex: none;
+  width: auto;
+  height: 1.5em;
+}
+
+.logo-cc-frente {
+  stroke: var(--acento);
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

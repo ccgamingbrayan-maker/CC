@@ -86,7 +86,7 @@ export default function FichaCliente({
                   target="_blank"
                   rel="noreferrer"
                   href={`https://wa.me/57${cliente.telefono.replace(/\D/g, "")}?text=${encodeURIComponent(
-                    `¡Hola ${cliente.nombre}! Te escribimos desde Capsule Corp Gaming Cali.`
+                    `¡Hola ${cliente.nombre}! Te escribimos desde CCGamingStore Cali.`
                   )}`}
                 >
                   <MessageCircle size={18} aria-hidden="true" /> WhatsApp

@@ -51,7 +51,7 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
     ? `
       <div style="margin-top: 28px; text-align: center;">
         <a href="${escaparHtml(/^https?:\/\//i.test(enlace) ? enlace : `${urlTienda}/${enlace.replace(/^\/+/, "")}`)}" target="_blank" style="display: inline-block; background-color: #5b3fd1; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; padding: 12px 28px; border-radius: 8px; box-shadow: 0 4px 14px rgba(91, 63, 209, 0.4);">
-          ${escaparHtml(enlaceTexto || "Ver detalles en CapsuleCorp")}
+          ${escaparHtml(enlaceTexto || "Ver detalles en CCGamingStore")}
         </a>
       </div>
     `
@@ -62,7 +62,7 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>${escaparHtml(asunto || titulo || "Comunicado Oficial")} - CapsuleCorp Gaming</title>
+  <title>${escaparHtml(asunto || titulo || "Comunicado Oficial")} - CCGamingStore</title>
 </head>
 <body style="margin: 0; padding: 40px 16px; background-color: #09090b; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f4f4f5;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
@@ -77,7 +77,7 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
                 <tr>
                   <td>
                     <div style="font-size: 17px; font-weight: 800; letter-spacing: 0.5px; color: #ffffff; display: flex; align-items: center; gap: 8px;">
-                      CapsuleCorp <span style="background: #5b3fd1; color: #ffffff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; text-transform: uppercase;">Gaming</span>
+                      CCGamingStore
                     </div>
                   </td>
                   <td align="right">
@@ -107,7 +107,7 @@ export function generarHtmlMensaje({ titulo, asunto, mensaje, enlace, enlaceText
               <table role="presentation" width="100%">
                 <tr>
                   <td>
-                    <div style="color: #f4f4f5; font-weight: 600;">CapsuleCorp Gaming Cali</div>
+                    <div style="color: #f4f4f5; font-weight: 600;">CCGamingStore Cali</div>
                     <div style="font-size: 11px; color: #71717a; margin-top: 3px;">Cra 76b # 2c 65, Cali · Tienda de Juegos de Cartas Coleccionables</div>
                   </td>
                   <td align="right" style="font-size: 11px; color: #71717a;">
@@ -146,11 +146,11 @@ export async function enviarCorreoMensaje({ destinatarios, asunto, titulo, mensa
     asunto,
     mensaje,
     enlace,
-    enlaceTexto: enlaceTexto || "Ver en CapsuleCorp",
+    enlaceTexto: enlaceTexto || "Ver en CCGamingStore",
   });
 
   const mailOptions = {
-    from: `"CapsuleCorp Gaming" <${remitente}>`,
+    from: `"CCGamingStore" <${remitente}>`,
     // En copia oculta: ningún cliente ve los correos de los demás.
     to: remitente,
     bcc: destinatarios,

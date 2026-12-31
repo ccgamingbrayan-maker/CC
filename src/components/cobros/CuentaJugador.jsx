@@ -28,7 +28,7 @@ function urlRecordatorio(j) {
   const d = soloDigitos(j.telefono);
   if (!d) return null;
   const numero = d.length === 10 ? `57${d}` : d;
-  const texto = `¡Hola ${j.nombre}! Te escribimos de Capsule Corp Gaming. Tienes un saldo pendiente de ${cop(j.saldo)}. Puedes pagar por Bre-B a la llave 1192799729 (Brayan Arenas) y enviarnos el comprobante por aquí. ¡Gracias!`;
+  const texto = `¡Hola ${j.nombre}! Te escribimos de CCGamingStore. Tienes un saldo pendiente de ${cop(j.saldo)}. Puedes pagar por Bre-B a la llave 1192799729 (Brayan Arenas) y enviarnos el comprobante por aquí. ¡Gracias!`;
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 }
 

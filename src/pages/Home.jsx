@@ -34,10 +34,7 @@ export default function Home() {
       <div className="portada-ancho">
         <div className="portada-avisos">
           <section className="portada-aviso portada-aviso-preventas">
-            <picture>
-              <source media="(max-width: 1200px)" srcSet="/img/portada/capsulas-celular.webp" />
-              <img src="/img/portada/capsulas.webp" alt="" />
-            </picture>
+            <img src="/img/portada/cartas-cc.svg" alt="" />
             <h2>Preventas abiertas</h2>
             <p>{desde == null ? "Aparta los próximos lanzamientos" : `Desde $${Number(desde).toLocaleString("es-CO")}`}</p>
             <Link to="/catalogo/5">Ver preventas</Link>

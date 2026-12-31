@@ -39,7 +39,7 @@ export function Documento({ titulo, children }) {
 export function DatosTienda() {
   return (
     <dl className="legal-datos">
-      <div><dt>Tienda</dt><dd>CapsuleCorp Gaming</dd></div>
+      <div><dt>Tienda</dt><dd>CCGamingStore</dd></div>
       <div><dt>Responsable</dt><dd>{RESPONSABLE.nombre}</dd></div>
       {RESPONSABLE.nit && <div><dt>NIT</dt><dd>{RESPONSABLE.nit}</dd></div>}
       <div><dt>Dirección</dt><dd>{SEDE}, Valle del Cauca, Colombia</dd></div>

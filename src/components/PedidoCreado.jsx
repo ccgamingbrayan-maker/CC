@@ -12,7 +12,7 @@ const cop = (n) => `$${Number(n || 0).toLocaleString("es-CO")} COP`;
 
 function mensajeWhatsApp(pedido, entrega) {
   return [
-    `¡Hola Capsule Corp Gaming! Hice el pedido #${pedido.id} en la web por ${cop(pedido.total)}.`,
+    `¡Hola CCGamingStore! Hice el pedido #${pedido.id} en la web por ${cop(pedido.total)}.`,
     `Nombre: ${pedido.nombre_cliente || ""}`,
     `Entrega: ${entrega}`,
     "Productos:",

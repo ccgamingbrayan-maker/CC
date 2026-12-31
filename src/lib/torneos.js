@@ -15,7 +15,7 @@ export { numeroPuesto };
 // ---------------------------------------------------------------------------
 // Constantes
 // ---------------------------------------------------------------------------
-export const LUGAR_DEFECTO = `Sede Capsule Corp Gaming (${SEDE})`;
+export const LUGAR_DEFECTO = `Sede CCGamingStore (${SEDE})`;
 const VALOR_COIN_COP = 2000;
 export const PRECIO_SOBRE_DEFECTO = 22000;
 export const COSTO_INSCRIPCION_DEFECTO = 26000;

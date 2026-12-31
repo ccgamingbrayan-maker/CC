@@ -60,7 +60,7 @@ function generarNotificacionesIniciales(user, pedidos, torneos) {
   // 1. Notificación de bienvenida
   notifs.push({
     id: `notif-bienvenida-${user.id}`,
-    titulo: "¡Bienvenido a Capsule Corp Gaming!",
+    titulo: "¡Bienvenido a CCGamingStore!",
     mensaje:
       "Desde tu perfil puedes gestionar tu colección física de cartas, armar mazos con el Creador de Decks, consultar tus pedidos y seguir tus estadísticas en torneos oficiales.",
     categoria: "general",
@@ -98,7 +98,7 @@ function generarNotificacionesIniciales(user, pedidos, torneos) {
     notifs.push({
       id: `notif-torneo-${user.id}`,
       titulo: "Torneos Oficiales y Saldo en Prize Wall",
-      mensaje: `Has participado en ${torneos.length} torneo(s) oficial(es) de Capsule Corp Gaming. Tienes ${totalCoins} CC Coins acumulados listos para canjear en el Muro de Premios.`,
+      mensaje: `Has participado en ${torneos.length} torneo(s) oficial(es) de CCGamingStore. Tienes ${totalCoins} CC Coins acumulados listos para canjear en el Muro de Premios.`,
       categoria: "torneo",
       canal: "plataforma",
       leido: false,
@@ -313,7 +313,7 @@ export async function enviarMensajeAdmin({
  * Genera el enlace URI mailto para abrir directamente el cliente de correo del sistema
  */
 export function generarMailtoUrl({ email, asunto, mensaje }) {
-  const qAsunto = encodeURIComponent(asunto || "Capsule Corp Gaming");
+  const qAsunto = encodeURIComponent(asunto || "CCGamingStore");
   const qMensaje = encodeURIComponent(mensaje || "");
   return `mailto:${email || ""}?subject=${qAsunto}&body=${qMensaje}`;
 }

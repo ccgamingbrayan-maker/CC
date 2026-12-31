@@ -96,7 +96,7 @@ export default function Redactar({ campos, clientes, enviando, exito, error, onE
             <h2>En el correo</h2>
             <div className="cuenta-panel">
               <dl>
-                <div><dt>De</dt><dd>CapsuleCorp Gaming (ccshop2026@gmail.com)</dd></div>
+                <div><dt>De</dt><dd>CCGamingStore (ccshop2026@gmail.com)</dd></div>
                 <div><dt>Para</dt><dd>{para}</dd></div>
                 <div><dt>Asunto</dt><dd>{titulo}</dd></div>
               </dl>

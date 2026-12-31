@@ -1,4 +1,4 @@
-# CapsuleCorp Gaming
+# CCGamingStore
 
 Tienda de cartas coleccionables: catálogo, pedidos, torneos con reparto de premios, colección y mazos de cada cliente.
 

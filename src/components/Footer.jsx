@@ -1,16 +1,17 @@
 import { Link } from "react-router-dom";
 import { MapPin, MessageCircle, Phone } from "lucide-react";
 import { RESPONSABLE, SEDE, TELEFONO_TIENDA, WHATSAPP_TIENDA } from "../lib/tienda.js";
+import Logo from "./ui/Logo.jsx";
 import "../estilos/pie.css";
 
-const SALUDO = encodeURIComponent("Hola Capsule Corp Gaming, tengo una consulta");
+const SALUDO = encodeURIComponent("Hola CCGamingStore, tengo una consulta");
 
 export default function Footer() {
   return (
     <footer className="pie" id="nosotros">
       <div className="pie-ancho">
         <div className="pie-marca">
-          <p className="pie-logo">CapsuleCorp <span>Gaming</span></p>
+          <p className="pie-logo"><Logo /></p>
           <p>
             Cartas de One Piece, Pokémon y Magic: The Gathering, accesorios y torneos en Cali.
             Tienda y torneos oficiales Bandai TCG+.
@@ -52,7 +53,7 @@ export default function Footer() {
       </div>
 
       <div className="pie-final">
-        <p>© {new Date().getFullYear()} CapsuleCorp Gaming. Todos los derechos reservados.</p>
+        <p>© {new Date().getFullYear()} CCGamingStore. Todos los derechos reservados.</p>
         {RESPONSABLE.nit && <p>{RESPONSABLE.nombre}, NIT {RESPONSABLE.nit}</p>}
         <p><a href="https://www.sic.gov.co" target="_blank" rel="noreferrer">Superintendencia de Industria y Comercio</a></p>
       </div>

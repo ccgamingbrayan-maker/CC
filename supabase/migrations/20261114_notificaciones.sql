@@ -1,5 +1,5 @@
 -- ==============================================================================
--- CAPSULE CORP GAMING - MIGRACIÓN MÓDULO DE NOTIFICACIONES Y MENSAJERÍA
+-- CCGamingStore - MIGRACIÓN MÓDULO DE NOTIFICACIONES Y MENSAJERÍA
 -- ==============================================================================
 -- Permite el envío de notificaciones en plataforma y correos electrónicos desde
 -- el perfil del administrador hacia clientes registrados y participantes de torneos.

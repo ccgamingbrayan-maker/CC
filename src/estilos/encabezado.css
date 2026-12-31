@@ -28,15 +28,8 @@
 }
 
 .cab-logo {
-  font-size: var(--txt-4);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 24px;
   white-space: nowrap;
-}
-
-.cab-logo span {
-  font-stretch: 80%;
-  font-weight: 500;
 }
 
 .cab-sede {
@@ -625,7 +618,7 @@
 
   .cab-logo {
     flex: 1;
-    font-size: 18px;
+    font-size: 20px;
   }
 
   .cab-acciones {
@@ -675,7 +668,8 @@
 }
 
 @media (max-width: 350px) {
-  .cab-logo span {
-    display: none;
+  .cab-logo {
+    gap: 0.1em;
+    font-size: 14px;
   }
 }

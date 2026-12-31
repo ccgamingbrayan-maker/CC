@@ -89,7 +89,7 @@
   mask-image: linear-gradient(90deg, transparent, #000 70%);
 }
 
-/* Los logos se muestran completos, sin recortes ni degradado */
+/* Las cartas se muestran completas, sin recortes ni degradado */
 .portada-aviso-preventas img {
   padding: var(--esp-2) var(--esp-2) var(--esp-2) 0;
   object-fit: contain;

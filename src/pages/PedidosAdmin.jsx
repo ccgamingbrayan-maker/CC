@@ -30,7 +30,7 @@ function urlWhatsApp(tel, nombre, id) {
   const digitos = String(tel || '').replace(/\D/g, '');
   if (!digitos) return null;
   const numero = digitos.length === 10 ? `57${digitos}` : digitos;
-  const texto = `¡Hola ${nombre || ''}! Te escribimos de Capsule Corp Gaming por tu pedido #${id}.`;
+  const texto = `¡Hola ${nombre || ''}! Te escribimos de CCGamingStore por tu pedido #${id}.`;
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 }
 

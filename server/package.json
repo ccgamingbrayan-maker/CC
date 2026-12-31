@@ -1,7 +1,7 @@
 {
   "name": "cc-backend",
   "version": "1.0.0",
-  "description": "Backend de CapsuleCorp: torneos, notificaciones y Supabase",
+  "description": "Backend de CCGamingStore: torneos, notificaciones y Supabase",
   "main": "src/index.js",
   "scripts": {
     "dev": "node --watch src/index.js",
