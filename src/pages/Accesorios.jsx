@@ -8,6 +8,7 @@ const CATEGORIAS = [
   { id: "deckbox", nombre: "Deckbox", claves: ["deck box", "deckbox", "deck case"] },
   { id: "sleeves", nombre: "Sleeves", claves: ["sleeve", "funda", "deck protector"] },
   { id: "playmat", nombre: "Playmat", claves: ["playmat", "play-mat", "play mat", "tapete"] },
+  { id: "almacenamiento", nombre: "Cajas y carpetas", claves: ["caja", "carpeta"] },
   { id: "dados", nombre: "Dados", claves: ["dado", "dice"] },
 ];
 

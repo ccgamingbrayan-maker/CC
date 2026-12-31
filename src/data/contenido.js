@@ -1,10 +1,11 @@
-// Fotos extra y contenido de los productos sellados, según su foto principal.
+// Fotos extra y contenido de los productos sellados y accesorios, según su foto principal.
 const FOTOS = "/img/productos/";
 const SOBRE = { imagen: `${FOTOS}sobre-op18.webp`, texto: "Sobre de OP18" };
 const DONES = [
   { imagen: `${FOTOS}don-op18-gunko.webp`, texto: "Carta DON!! de Saint Gunko" },
   { imagen: `${FOTOS}don-op18-luffy.webp`, texto: "Carta DON!! de Luffy" },
 ];
+const DECK_BOX = { fotos: [{ imagen: `${FOTOS}deck-box-abierta.webp`, texto: "Los dos diseños, uno abierto" }], incluye: [] };
 
 const CONTENIDO = {
   [`${FOTOS}caja-eb05.webp`]: {
@@ -30,6 +31,16 @@ const CONTENIDO = {
   [`${FOTOS}showdown-radiance.webp`]: {
     fotos: [],
     incluye: ["2 mazos listos para jugar, de 56 cartas: Evelynn y Seraphine", "2 sobres de Radiance", "2 tapetes de papel", "Reglamento"],
+  },
+  [`${FOTOS}caja-2400-morada.webp`]: {
+    fotos: [],
+    incluye: ["1 caja con 4 ventanas para mostrar cartas", "4 soportes para que las cartas no se caigan", "24 separadores de colores"],
+  },
+  [`${FOTOS}deck-box-gran-ola.webp`]: DECK_BOX,
+  [`${FOTOS}deck-box-noche-estrellada.webp`]: DECK_BOX,
+  [`${FOTOS}carpeta-naranja.webp`]: {
+    fotos: [{ imagen: `${FOTOS}carpeta-bolsillos.webp`, texto: "Las cartas entran por el lado" }],
+    incluye: [],
   },
 };
 
