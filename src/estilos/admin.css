@@ -227,3 +227,33 @@
     margin: 0;
   }
 }
+
+/* Solicitudes de clientes */
+.solicitud-texto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  padding: var(--esp-3) 0;
+}
+
+.solicitud-texto p {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.solicitud-texto h3 {
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.solicitud-texto form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+
+.solicitud-texto .ui-campo {
+  width: 100%;
+}

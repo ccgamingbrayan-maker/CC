@@ -4,12 +4,14 @@ import { ArrowLeft, ShoppingCart, Store, Truck } from "lucide-react";
 import { useCart } from "../lib/CartContext.jsx";
 import { useAuth } from "../lib/AuthContext.jsx";
 import { imagenLiviana } from "../lib/portada.js";
+import { VERSION_LEGAL } from "../lib/legal.js";
 import { supabase } from "../lib/supabase.js";
 import { SEDE } from "../lib/tienda.js";
 import Cargando from "../components/Cargando.jsx";
 import PedidoCreado from "../components/PedidoCreado.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
+import Casilla from "../components/ui/Casilla.jsx";
 import "../estilos/compra.css";
 
 const pesos = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
@@ -30,6 +32,7 @@ export default function Checkout() {
   const [ciudad, setCiudad] = useState("Cali");
   const [direccion, setDireccion] = useState("");
   const [notas, setNotas] = useState("");
+  const [acepta, setAcepta] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [pedido, setPedido] = useState(null);
   const [error, setError] = useState("");
@@ -66,8 +69,16 @@ export default function Checkout() {
     if (!telefono.trim()) return setError("Escribe un teléfono o WhatsApp para contactarte.");
     if (esEnvio && (!ciudad.trim() || !direccion.trim())) return setError("Completa la ciudad y la dirección de envío.");
 
+    if (!acepta) return setError("Acepta los términos y la política de datos para hacer el pedido.");
+
     setError("");
     setProcesando(true);
+    const { error: errorAcepta } = await supabase.rpc("aceptar_documentos", { p_version: VERSION_LEGAL });
+    if (errorAcepta) {
+      setProcesando(false);
+      setError("No pudimos guardar tu aceptación. Intenta de nuevo.");
+      return;
+    }
     const { data, error: errorRpc } = await supabase.rpc("crear_pedido", {
       p_nombre: nombre,
       p_telefono: telefono,
@@ -152,6 +163,10 @@ export default function Checkout() {
             <div><dt>Entrega</dt><dd>{esEnvio ? "Por coordinar" : "Gratis"}</dd></div>
             <div className="compra-total"><dt>Total{esEnvio && " sin envío"}</dt><dd>{pesos(subtotal)} <span>COP</span></dd></div>
           </dl>
+          <Casilla required checked={acepta} onChange={(e) => setAcepta(e.target.checked)}>
+            Acepto los <Link to="/terminos" target="_blank">términos</Link>, los <Link to="/cambios" target="_blank">cambios y la garantía</Link>,
+            y el uso de mis datos según la <Link to="/privacidad" target="_blank">política de datos</Link>.
+          </Casilla>
           {error && <p className="ui-mensaje-mal" role="alert">{error}</p>}
           <Boton type="submit" ancho disabled={procesando}>{procesando ? "Creando pedido…" : "Hacer pedido"}</Boton>
         </aside>

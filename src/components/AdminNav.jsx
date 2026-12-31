@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Layers, Package, ShoppingBag, Trophy, Users } from "lucide-react";
+import { Inbox, Layers, Package, ShoppingBag, Trophy, Users } from "lucide-react";
 import "./AdminNav.css";
 
 const SECCIONES = [
@@ -8,6 +8,7 @@ const SECCIONES = [
   { ruta: "/admin/agregar?tab=accesorios", texto: "Accesorios", Icono: Package },
   { ruta: "/admin/torneos", texto: "Torneos", Icono: Trophy },
   { ruta: "/admin/clientes", texto: "Clientes", Icono: Users },
+  { ruta: "/admin/solicitudes", texto: "Solicitudes", Icono: Inbox },
 ];
 
 // Único menú de administración: RutaAdmin lo muestra en todas las páginas de /admin.

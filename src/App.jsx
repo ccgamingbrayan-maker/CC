@@ -17,6 +17,11 @@ import Torneos from './pages/Torneos.jsx';
 import Clientes from './pages/Clientes.jsx';
 import PedidosAdmin from './pages/PedidosAdmin.jsx';
 import Cobros from './pages/Cobros.jsx';
+import SolicitudesAdmin from './pages/SolicitudesAdmin.jsx';
+import Privacidad from './pages/legal/Privacidad.jsx';
+import Terminos from './pages/legal/Terminos.jsx';
+import Cambios from './pages/legal/Cambios.jsx';
+import Solicitudes from './pages/legal/Solicitudes.jsx';
 import RutaAdmin from './components/RutaAdmin.jsx';
 import Footer from './components/Footer.jsx';
 import Cargando from './components/Cargando.jsx';
@@ -61,6 +66,18 @@ export default function App() {
           <Route path='/restablecer-clave' element={<RestablecerClave />} />
           <Route path='/confirmar-cuenta' element={<ConfirmarCuenta />} />
           <Route path='/perfil' element={<Perfil />} />
+          <Route path='/privacidad' element={<Privacidad />} />
+          <Route path='/terminos' element={<Terminos />} />
+          <Route path='/cambios' element={<Cambios />} />
+          <Route path='/solicitudes' element={<Solicitudes />} />
+          <Route
+            path='/admin/solicitudes'
+            element={
+              <RutaAdmin>
+                <SolicitudesAdmin />
+              </RutaAdmin>
+            }
+          />
           <Route
             path='/admin/agregar'
             element={

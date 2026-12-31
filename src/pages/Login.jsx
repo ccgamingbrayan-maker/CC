@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext.jsx";
 import Acceso from "../components/Acceso.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
+import Casilla from "../components/ui/Casilla.jsx";
 import Pestanas from "../components/ui/Pestanas.jsx";
+import { VERSION_LEGAL } from "../lib/legal.js";
 
 const TITULOS = { login: "Entra a tu cuenta", registro: "Crea tu cuenta", recuperar: "Recupera tu contraseña" };
 const BOTONES = { login: "Entrar", registro: "Crear cuenta", recuperar: "Enviar enlace" };
@@ -33,6 +35,8 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmar, setConfirmar] = useState("");
+  const [acepta, setAcepta] = useState(false);
+  const [edad, setEdad] = useState(false);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -86,11 +90,16 @@ export default function Login() {
         setError("Las contraseñas no coinciden.");
         return;
       }
+      if (!acepta || !edad) {
+        setError("Marca las dos casillas para crear tu cuenta.");
+        return;
+      }
       setEnviando(true);
       const { error } = await registro(email.trim(), password, {
         nombre: nombre.trim(),
         nickname: nickname.trim(),
         telefono: telefono.trim(),
+        politica_version: VERSION_LEGAL,
       });
       setEnviando(false);
       if (error) {
@@ -164,6 +173,18 @@ export default function Login() {
 
         {esRegistro && (
           <Campo etiqueta="Repite la contraseña" type="password" autoComplete="new-password" minLength={6} required value={confirmar} onChange={(e) => setConfirmar(e.target.value)} />
+        )}
+
+        {esRegistro && (
+          <>
+            <Casilla required checked={acepta} onChange={(e) => setAcepta(e.target.checked)}>
+              Autorizo el uso de mis datos según la <Link to="/privacidad" target="_blank">política de datos</Link> y
+              acepto los <Link to="/terminos" target="_blank">términos y condiciones</Link>.
+            </Casilla>
+            <Casilla required checked={edad} onChange={(e) => setEdad(e.target.checked)}>
+              Soy mayor de 18 años, o mi padre, madre o representante legal leyó esto y me autoriza.
+            </Casilla>
+          </>
         )}
 
         {error && <p className="ui-mensaje-mal" role="alert">{error}</p>}

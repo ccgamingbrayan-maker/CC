@@ -24,7 +24,7 @@
 
 .pie-ancho {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1.2fr;
+  grid-template-columns: 1.6fr 1fr 1fr 1.3fr;
   gap: var(--esp-6);
 }
 
@@ -87,6 +87,12 @@
   padding-top: var(--esp-4);
   border-top: 1px solid var(--borde-barra);
   font-size: var(--txt-1);
+}
+
+@media (max-width: 1000px) {
+  .pie-ancho {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 @media (max-width: 760px) {

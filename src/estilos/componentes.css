@@ -615,3 +615,28 @@ textarea::placeholder {
   font-weight: 700;
   text-align: center;
 }
+
+/* Casilla con texto */
+.ui-casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--txt-2);
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-casilla input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--acento);
+}
+
+.ui-casilla a {
+  color: var(--enlace);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
