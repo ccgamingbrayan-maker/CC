@@ -77,8 +77,6 @@ export default function DetalleCarta() {
         .order("creado_en", { ascending: false })
         .limit(20)
         .then(({ data: accs }) => sumar({ accesorios: (accs ?? []).map((a) => ({ ...a, tipo: "accesorio" })) }));
-
-      sumar({ compra: await buscarEnOtrasTiendas(data) });
     }
     cargar();
     return () => {
@@ -89,6 +87,16 @@ export default function DetalleCarta() {
   const carta = carga.id === id ? carga.carta : null;
   const cartaId = carta?.id;
   const userId = user?.id;
+
+  // Los precios de otras tiendas son una referencia para la tienda: los clientes no los ven.
+  useEffect(() => {
+    if (!esAdmin || !carta) return;
+    let activo = true;
+    buscarEnOtrasTiendas(carta).then((compra) => activo && setExtras((e) => ({ ...e, compra })));
+    return () => {
+      activo = false;
+    };
+  }, [esAdmin, carta]);
 
   useEffect(() => {
     if (!userId || !cartaId) return;
@@ -161,7 +169,7 @@ export default function DetalleCarta() {
       }
       editar={esAdmin && { texto: "Editar carta", onClick: () => setEditorAbierto(true) }}
       deseos={{ activo: enWishlist, onClick: toggleWishlist }}
-      extra={<BuyThisCard compra={extras.compra} />}
+      extra={esAdmin && <BuyThisCard compra={extras.compra} />}
     >
       <CarruselRelacionados key={id} titulo="También te puede interesar" items={relacionados} />
 
