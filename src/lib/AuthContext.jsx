@@ -11,6 +11,12 @@ const ADMIN_EMAILS = (
 
 const AuthContext = createContext(null);
 
+// Supabase solo acepta enlaces a basecc.cyou sin "www"; si no, manda a la portada.
+function enlaceCorreo(ruta) {
+  const origen = window.location.origin.replace("://www.", "://");
+  return new URL(ruta, origen).toString();
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -47,10 +53,7 @@ export function AuthProvider({ children }) {
       return supabase.auth.signInWithPassword({ email, password });
     },
     recuperarPassword(email) {
-      const redirectTo = new URL(
-        "/restablecer-clave",
-        window.location.origin
-      ).toString();
+      const redirectTo = enlaceCorreo("/restablecer-clave");
       return supabase.auth.resetPasswordForEmail(email, { redirectTo });
     },
     actualizarPassword(password) {
@@ -60,10 +63,7 @@ export function AuthProvider({ children }) {
       setRecuperacionPassword(false);
     },
     registro(email, password, datos = {}) {
-      const emailRedirectTo = new URL(
-        "/confirmar-cuenta",
-        window.location.origin
-      ).toString();
+      const emailRedirectTo = enlaceCorreo("/confirmar-cuenta");
       return supabase.auth.signUp({
         email,
         password,
