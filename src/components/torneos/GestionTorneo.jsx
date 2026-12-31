@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MessageCircle, Package, Pencil, Plus, Trash2, Users } from "lucide-react";
-import { describirPremio, numeroPuesto, seleccionarSobreBase } from "../../lib/distribucionPremios.js";
+import { describirPremio, kitsParaTorneo, numeroPuesto, resumirKits, seleccionarSobreBase } from "../../lib/distribucionPremios.js";
 import { PRECIO_SOBRE_DEFECTO, obtenerResumenStockTorneo } from "../../lib/torneos.js";
 import Boton from "../ui/Boton.jsx";
 import Etiqueta from "../ui/Etiqueta.jsx";
@@ -136,6 +136,7 @@ function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepar
       .join(", ");
   };
   const ganador = torneo.ganadorRifa;
+  const kits = resumirKits(saldo ? productos : kitsParaTorneo(catalogo, torneo.juego, torneo.participantes || []).productos);
 
   return (
     <section>
@@ -155,6 +156,12 @@ function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepar
             <span>{premioDe(puesto) || "Sin premio asignado"}</span>
           </li>
         ))}
+        {kits.length > 0 && (
+          <li>
+            <strong>Kits</strong>
+            <span>{kits.map((k) => <span key={k.id} className="tor-kit">{k.puestos}: {k.nombre}</span>)}</span>
+          </li>
+        )}
         <li>
           <strong>Rifa</strong>
           {calculo.numJugadores < 5 ? (

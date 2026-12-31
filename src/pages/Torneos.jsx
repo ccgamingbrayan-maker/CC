@@ -40,7 +40,7 @@ import {
   obtenerSaldosCcCoinsJugadores,
   canjearItemPrizeWall,
 } from "../lib/torneos.js";
-import { repartoDesactualizado } from "../lib/distribucionPremios.js";
+import { KITS_POR_MES, PACKS_POR_KIT, repartoDesactualizado } from "../lib/distribucionPremios.js";
 import { useAuth } from "../lib/AuthContext.jsx";
 import "../estilos/perfil.css";
 import "../estilos/admin.css";
@@ -426,7 +426,7 @@ export default function Torneos() {
   async function handleCargarKitsMensuales() {
     if (!(await preguntar({
       titulo: "Reponer kits de Bandai",
-      texto: "Se suman 7 sobres Winner y 56 Tournament Packs a lo que ya hay.",
+      texto: `Se suman ${KITS_POR_MES} sobres Winner y ${KITS_POR_MES * PACKS_POR_KIT} Tournament Packs a lo que ya hay.`,
       boton: "Sumar kits",
     }))) return;
     await ejecutar(async () => {

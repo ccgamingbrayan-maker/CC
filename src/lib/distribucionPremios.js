@@ -86,35 +86,65 @@ export function esKitGratuito(producto) {
   return ['kits de torneo', 'sobres de torneo'].includes(normalizar(producto?.categoria));
 }
 
-// Kits de Bandai: 1 sobre Winner para el primer lugar y 1 Tournament Pack para cada jugador.
+// Puestos seguidos en un solo texto: "2° al 9°".
+export function rangoPuestos(puestos) {
+  const unicos = [...new Set(puestos.map(String))];
+  const numeros = unicos.map(Number).sort((a, b) => a - b);
+  const seguidos = numeros.length > 2 && numeros.every((n, i) => Number.isInteger(n) && n === numeros[0] + i);
+  return seguidos ? `${numeros[0]}° al ${numeros[numeros.length - 1]}°` : unicos.map(etiquetaPuesto).join(', ');
+}
+
+// Cada kit de Bandai trae 1 sobre Winner y 8 Tournament Packs, y se usa uno por torneo.
+export const KITS_POR_MES = 6;
+export const PACKS_POR_KIT = 8;
+
+// El Winner es para el 1° y los Tournament Packs, uno por jugador, del 2° al 9°. El resto no recibe.
 // No consumen el pozo. Si no alcanza el stock, el kit no se incluye y se avisa.
 export function kitsParaTorneo(catalogo, juego, participantes) {
-  const numJugadores = participantes?.length || 0;
   const productos = [];
   const avisos = [];
-  const buscar = (categoria) => (catalogo || []).find(
-    (producto) => normalizar(producto.categoria) === categoria && normalizar(producto.juego) === normalizar(juego)
-  );
-  const agregar = (producto, puesto, necesarios) => {
-    if (!producto || necesarios === 0) return;
-    if (Number(producto.stock) < necesarios) {
-      avisos.push(`${producto.nombre}: se necesitan ${necesarios} y hay ${Number(producto.stock) || 0}`);
+  const agregar = (categoria, desde, hasta) => {
+    const producto = (catalogo || []).find(
+      (p) => normalizar(p.categoria) === categoria && normalizar(p.juego) === normalizar(juego)
+    );
+    const ganadores = ordenarParticipantesPorPuesto(participantes || []).filter((p) => {
+      const puesto = numeroPuesto(p.puesto);
+      return puesto !== null && puesto >= desde && puesto <= hasta;
+    });
+    if (!producto || ganadores.length === 0) return;
+    if ((Number(producto.stock) || 0) < ganadores.length) {
+      avisos.push(`${producto.nombre}: se necesitan ${ganadores.length} y hay ${Number(producto.stock) || 0}`);
       return;
     }
-    productos.push({
-      id: `kit-${producto.id}`,
-      catalogoId: producto.id,
-      nombre: producto.nombre,
-      categoria: producto.categoria,
-      imagen: producto.imagen,
-      cantidad: 1,
-      puesto,
-      valorCop: 0,
-    });
+    for (const jugador of ganadores) {
+      productos.push({
+        id: `kit-${producto.id}-${jugador.id}`,
+        catalogoId: producto.id,
+        jugadorId: jugador.id,
+        nombre: producto.nombre,
+        categoria: producto.categoria,
+        imagen: producto.imagen,
+        cantidad: 1,
+        puesto: String(numeroPuesto(jugador.puesto)),
+        valorCop: 0,
+      });
+    }
   };
-  agregar(buscar('kits de torneo'), '1', (participantes || []).filter((p) => numeroPuesto(p.puesto) === 1).length);
-  agregar(buscar('sobres de torneo'), 'todos', numJugadores);
+  agregar('kits de torneo', 1, 1);
+  agregar('sobres de torneo', 2, 1 + PACKS_POR_KIT);
   return { productos, avisos };
+}
+
+// Una línea por kit: [{ id, nombre, puestos: "2° al 9°" }].
+export function resumirKits(productos) {
+  const porId = new Map();
+  for (const p of productos || []) {
+    if (!esKitGratuito(p)) continue;
+    const id = p.catalogoId || p.id;
+    if (!porId.has(id)) porId.set(id, { id, nombre: p.nombre, lista: [] });
+    porId.get(id).lista.push(p.puesto);
+  }
+  return [...porId.values()].map(({ id, nombre, lista }) => ({ id, nombre, puestos: rangoPuestos(lista) }));
 }
 
 // Avisa si después de guardar el reparto cambiaron jugadores, puestos, victorias o costo.

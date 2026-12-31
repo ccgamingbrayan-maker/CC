@@ -10,8 +10,9 @@ import { JUEGOS_TORNEO, pesos } from "./util.js";
 const CATEGORIAS = [
   ["Sobres", "Sobres"],
   ["Cajas / Displays", "Cajas o displays"],
-  ["Sobres de Torneo", "Sobres de torneo (promo)"],
-  ["Cartas Promo", "Cartas promo o Winner"],
+  ["Kits de Torneo", "Sobre Winner, para el 1°"],
+  ["Sobres de Torneo", "Tournament Pack, del 2° al 9°"],
+  ["Cartas Promo", "Cartas promo"],
   ["Playmats", "Playmats"],
   ["Accesorios", "Accesorios, fundas o deck boxes"],
 ];

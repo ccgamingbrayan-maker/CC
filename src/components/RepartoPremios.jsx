@@ -8,6 +8,7 @@ import {
   esSobreBaseElegible,
   formatearPicks,
   kitsParaTorneo,
+  resumirKits,
   numeroPuesto,
   ordenarParticipantesPorPuesto,
   puestosQuePremia,
@@ -444,8 +445,8 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                 )}
                 {(kits.productos.length > 0 || kits.avisos.length > 0) && (
                   <p className="rp-ayuda">
-                    {kits.productos.length > 0 && `Además, gratis de Bandai: ${kits.productos
-                      .map((k) => `${k.nombre} ${k.puesto === "1" ? "para el 1°" : "para todos"}`).join(" y ")}. `}
+                    {kits.productos.length > 0 && `Además, gratis de Bandai: ${resumirKits(kits.productos)
+                      .map((k) => `${k.puestos}, ${k.nombre}`).join("; ")}. `}
                     {kits.avisos.length > 0 && `Kits que no se entregan por falta de stock: ${kits.avisos.join("; ")}.`}
                   </p>
                 )}

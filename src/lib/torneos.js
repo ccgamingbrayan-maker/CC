@@ -1,10 +1,12 @@
 import { supabase } from './supabase.js';
 import {
+  KITS_POR_MES,
+  PACKS_POR_KIT,
   describirPremio,
   esKitGratuito,
-  etiquetaPuesto,
   kitsParaTorneo,
   numeroPuesto,
+  rangoPuestos,
   seleccionarSobreBase,
   winsDe,
 } from './distribucionPremios.js';
@@ -28,18 +30,20 @@ const KITS_MENSUALES = [
     nombre: 'Sobre Winner Oficial Bandai (Kits Mensuales)',
     juego: 'One Piece TCG',
     categoria: 'Kits de Torneo',
-    stock: 7,
+    stock: KITS_POR_MES,
+    imagen: 'https://www.basecc.cyou/img/productos/winner-pack-2026-vol4.webp',
     valorCop: 0,
-    notas: '7 kits al mes = 7 sobres Winner (1 por torneo para el 1er lugar)',
+    notas: `${KITS_POR_MES} al mes, 1 por torneo para el 1°`,
   },
   {
     id: 'premio-tournament-pack',
     nombre: 'Tournament Pack Participante (Kits Mensuales)',
     juego: 'One Piece TCG',
     categoria: 'Sobres de Torneo',
-    stock: 56,
+    stock: KITS_POR_MES * PACKS_POR_KIT,
+    imagen: 'https://www.basecc.cyou/img/productos/tournament-pack-2026-vol4.webp',
     valorCop: 0,
-    notas: '7 kits al mes * 8 sobres = 56 sobres de participante',
+    notas: `${KITS_POR_MES * PACKS_POR_KIT} al mes, ${PACKS_POR_KIT} por torneo: 1 para cada jugador del 2° al ${1 + PACKS_POR_KIT}°`,
   },
 ];
 
@@ -556,7 +560,7 @@ export function obtenerResumenStockTorneo(torneo) {
       imagen: producto?.imagen || item.imagen,
       stockActual,
       suficiente: stockActual >= item.requerido,
-      detalle: [...new Set(item.puestos.map(etiquetaPuesto))].join(', '),
+      detalle: rangoPuestos(item.puestos),
     };
   });
 
@@ -624,7 +628,9 @@ export async function guardarReparticionPersonalizadaTorneo(torneoId, reparto, p
     const puesto = numeroPuesto(participante.puesto);
     const productos = [
       ...(reparto.premiosPorParticipante.get(participante.id) || []),
-      ...productosGratis.filter((producto) => aplicaProductoAlPuesto(producto, puesto)),
+      ...productosGratis.filter((producto) => (
+        producto.jugadorId ? producto.jugadorId === participante.id : aplicaProductoAlPuesto(producto, puesto)
+      )),
     ];
     return { inscripcion: participante.id, premio: resumirProductos(productos), productos };
   });

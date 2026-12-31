@@ -517,3 +517,7 @@
     font-size: var(--txt-1);
   }
 }
+
+.tor-kit {
+  display: block;
+}

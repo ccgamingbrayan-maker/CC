@@ -11,6 +11,7 @@ import {
   puestosQuePremia,
   repartirPiezas,
   repartoDesactualizado,
+  resumirKits,
   seleccionarSobreBase,
 } from './distribucionPremios.js';
 
@@ -175,16 +176,33 @@ test('describe piezas en vez de la caja completa', () => {
   assert.equal(describirPremio({ nombre: 'Sobre', cantidad: 3 }), '3x Sobre');
 });
 
+const KITS = (stock, winner = 1) => [
+  { id: 'w', nombre: 'Winner', categoria: 'Kits de Torneo', juego: 'One Piece TCG', stock: winner },
+  { id: 't', nombre: 'Tournament Pack', categoria: 'Sobres de Torneo', juego: 'One Piece TCG', stock },
+];
+const puestosDe = (r, id) => r.productos.filter((k) => k.catalogoId === id).map((k) => Number(k.puesto));
+
+test('Winner para el 1° y un Tournament Pack del 2° al 9°; el resto no recibe', () => {
+  for (const [jugadores, packs] of [[1, 0], [4, 3], [8, 7], [9, 8], [10, 8], [24, 8]]) {
+    const r = kitsParaTorneo(KITS(48), 'One Piece TCG', jugadoresDe(jugadores));
+    assert.deepEqual(puestosDe(r, 'w'), [1], `${jugadores} jugadores`);
+    assert.deepEqual(puestosDe(r, 't'), Array.from({ length: packs }, (_, i) => i + 2), `${jugadores} jugadores`);
+    assert.ok(r.productos.every((k) => k.cantidad === 1 && k.valorCop === 0));
+  }
+  assert.deepEqual(resumirKits(kitsParaTorneo(KITS(48), 'One Piece TCG', jugadoresDe(16)).productos).map((k) => k.puestos), ['1°', '2° al 9°']);
+});
+
+test('sin puesto no hay kit, y con puestos repetidos se cuenta uno por jugador', () => {
+  const r = kitsParaTorneo(KITS(48), 'One Piece TCG', [{ id: 'a', puesto: '' }, { id: 'b', puesto: '3' }, { id: 'c', puesto: '3' }]);
+  assert.deepEqual(r.productos.map((k) => k.jugadorId), ['b', 'c']);
+});
+
 test('los kits gratuitos solo se incluyen si alcanza el stock', () => {
-  const kits = (stock) => [
-    { id: 'w', nombre: 'Winner', categoria: 'Kits de Torneo', juego: 'One Piece TCG', stock: 1 },
-    { id: 't', nombre: 'Tournament Pack', categoria: 'Sobres de Torneo', juego: 'One Piece TCG', stock },
-  ];
-  assert.deepEqual(kitsParaTorneo(kits(8), 'One Piece TCG', jugadoresDe(8)).productos.map((k) => k.puesto), ['1', 'todos']);
-  const corto = kitsParaTorneo(kits(7), 'One Piece TCG', jugadoresDe(8));
-  assert.equal(corto.productos.length, 1);
+  const corto = kitsParaTorneo(KITS(7), 'One Piece TCG', jugadoresDe(12));
+  assert.deepEqual([puestosDe(corto, 'w'), puestosDe(corto, 't')], [[1], []]);
   assert.equal(corto.avisos.length, 1);
-  assert.equal(kitsParaTorneo(kits(8), 'Riftbound TCG', jugadoresDe(8)).productos.length, 0);
+  assert.equal(kitsParaTorneo(KITS(8, 0), 'One Piece TCG', jugadoresDe(12)).productos.length, 8);
+  assert.equal(kitsParaTorneo(KITS(8), 'Riftbound TCG', jugadoresDe(8)).productos.length, 0);
 });
 
 test('la carpeta solo cabe cuando la asistencia deja sobres para todo el top', () => {
