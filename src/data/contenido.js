@@ -28,6 +28,14 @@ const CONTENIDO = {
     fotos: [{ imagen: `${FOTOS}sobre-unleashed.webp`, texto: "Sobre de Unleashed" }],
     incluye: ["24 sobres de Unleashed", "14 cartas en cada sobre"],
   },
+  [`${FOTOS}vault-unleashed.webp`]: {
+    fotos: [{ imagen: `${FOTOS}sobre-unleashed.webp`, texto: "Sobre de Unleashed" }],
+    incluye: ["6 sobres de Unleashed, de 14 cartas cada uno", "36 runas básicas", "3 fichas de arte completo", "2 separadores", "Caja para guardar cartas"],
+  },
+  [`${FOTOS}vault-radiance.webp`]: {
+    fotos: [{ imagen: `${FOTOS}sobre-radiance.webp`, texto: "Sobre de Radiance" }],
+    incluye: ["6 sobres de Radiance, de 14 cartas cada uno", "36 runas básicas", "3 fichas de arte completo", "2 separadores", "Caja para guardar cartas"],
+  },
   [`${FOTOS}showdown-radiance.webp`]: {
     fotos: [],
     incluye: ["2 mazos listos para jugar, de 56 cartas: Evelynn y Seraphine", "2 sobres de Radiance", "2 tapetes de papel", "Reglamento"],
