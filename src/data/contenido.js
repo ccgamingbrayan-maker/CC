@@ -36,6 +36,14 @@ const CONTENIDO = {
     fotos: [],
     incluye: ["1 caja con 4 ventanas para mostrar cartas", "4 soportes para que las cartas no se caigan", "24 separadores de colores"],
   },
+  [`${FOTOS}deck-box-one-piece-chopper.webp`]: {
+    fotos: [{ imagen: `${FOTOS}deck-box-one-piece-chopper-abierta.webp`, texto: "La deck box abierta, con cartas" }],
+    incluye: [],
+  },
+  [`${FOTOS}deck-box-one-piece-frutas.webp`]: {
+    fotos: [{ imagen: `${FOTOS}deck-box-one-piece-frutas-abierta.webp`, texto: "La deck box abierta, con cartas" }],
+    incluye: [],
+  },
   [`${FOTOS}deck-box-gran-ola.webp`]: DECK_BOX,
   [`${FOTOS}deck-box-noche-estrellada.webp`]: DECK_BOX,
   [`${FOTOS}carpeta-naranja.webp`]: {
