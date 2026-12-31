@@ -89,9 +89,9 @@
   mask-image: linear-gradient(90deg, transparent, #000 70%);
 }
 
-/* Las cartas se muestran completas, sin recortes ni degradado */
-.portada-aviso-preventas img {
-  padding: var(--esp-2) var(--esp-2) var(--esp-2) 0;
+/* La caja se muestra completa, sin recortes ni degradado */
+.portada-aviso-caja img {
+  padding: var(--esp-3) var(--esp-5) var(--esp-3) 0;
   object-fit: contain;
   object-position: 100% 50%;
   mask-image: none;
@@ -212,6 +212,11 @@
   .portada-principal > div {
     height: 250px;
     padding: 0 var(--esp-4);
+  }
+
+  .portada-principal p {
+    max-width: 175px;
+    line-height: 1.25;
   }
 
   .portada-principal h1 {

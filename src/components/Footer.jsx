@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { MapPin, MessageCircle, Phone } from "lucide-react";
 import { RESPONSABLE, SEDE, TELEFONO_TIENDA, WHATSAPP_TIENDA } from "../lib/tienda.js";
-import Logo from "./ui/Logo.jsx";
 import "../estilos/pie.css";
 
 const SALUDO = encodeURIComponent("Hola CCGamingStore, tengo una consulta");
@@ -11,7 +10,7 @@ export default function Footer() {
     <footer className="pie" id="nosotros">
       <div className="pie-ancho">
         <div className="pie-marca">
-          <p className="pie-logo"><Logo /></p>
+          <p className="pie-logo">CCGaming<span>Store</span></p>
           <p>
             Cartas de One Piece, Pokémon y Magic: The Gathering, accesorios y torneos en Cali.
             Tienda y torneos oficiales Bandai TCG+.

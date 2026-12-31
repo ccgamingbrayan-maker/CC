@@ -25,7 +25,7 @@ export default function Home() {
       <section className="portada-principal">
         <img src="/img/portada/op18.webp" alt="" fetchPriority="high" />
         <div>
-          <p>One Piece OP18</p>
+          <p>Preventa One Piece OP18{desde != null && `, desde $${Number(desde).toLocaleString("es-CO")}`}</p>
           <h1>The Dominance of God</h1>
           <Boton como={Link} to="/catalogo/5">Compra ahora</Boton>
         </div>
@@ -33,11 +33,11 @@ export default function Home() {
 
       <div className="portada-ancho">
         <div className="portada-avisos">
-          <section className="portada-aviso portada-aviso-preventas">
-            <img src="/img/portada/cartas-cc.svg" alt="" />
-            <h2>Preventas abiertas</h2>
-            <p>{desde == null ? "Aparta los próximos lanzamientos" : `Desde $${Number(desde).toLocaleString("es-CO")}`}</p>
-            <Link to="/catalogo/5">Ver preventas</Link>
+          <section className="portada-aviso portada-aviso-caja">
+            <img src="/img/productos/caja-eb05.webp" alt="" />
+            <h2>Heroines Edition</h2>
+            <p>One Piece EB05, caja sellada</p>
+            <Link to="/catalogo/1?set=Heroines%20Edition%20Vol.%202">Ver la caja</Link>
           </section>
           <section className="portada-aviso portada-aviso-riftbound">
             <img src="/img/portada/legacy.webp" alt="" />
