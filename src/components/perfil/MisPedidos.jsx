@@ -4,6 +4,7 @@ import { Package } from "lucide-react";
 import { supabase } from "../../lib/supabase.js";
 import { imagenLiviana } from "../../lib/portada.js";
 import Cargando from "../Cargando.jsx";
+import GuiaEnvio from "../GuiaEnvio.jsx";
 import Boton from "../ui/Boton.jsx";
 import Etiqueta from "../ui/Etiqueta.jsx";
 import Vacio from "./Vacio.jsx";
@@ -59,6 +60,7 @@ export default function MisPedidos({ user }) {
               </div>
               <Etiqueta tono={tono}>{estado}</Etiqueta>
             </header>
+            {p.guia && <GuiaEnvio transportadora={p.transportadora} guia={p.guia} />}
             <ul className="pedidos-lista">
               {(p.items ?? []).map((it, i) => (
                 <li key={i}>

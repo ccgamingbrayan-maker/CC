@@ -183,6 +183,12 @@
   display: none;
 }
 
+.guia-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
 .pedido-whatsapp {
   margin-left: auto;
 }

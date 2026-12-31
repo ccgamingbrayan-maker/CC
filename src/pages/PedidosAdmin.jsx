@@ -6,6 +6,8 @@ import Cargando from '../components/Cargando.jsx';
 import Boton from '../components/ui/Boton.jsx';
 import Etiqueta from '../components/ui/Etiqueta.jsx';
 import Modal from '../components/ui/Modal.jsx';
+import VentanaGuia from '../components/VentanaGuia.jsx';
+import { enlaceRastreo } from '../lib/envios.js';
 import '../estilos/admin.css';
 
 const ESTADOS = {
@@ -26,11 +28,14 @@ const FILTROS = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado', 'to
 const pesos = (n) => `$${Number(n || 0).toLocaleString('es-CO')}`;
 const cop = (n) => `${pesos(n)} COP`;
 
-function urlWhatsApp(tel, nombre, id) {
-  const digitos = String(tel || '').replace(/\D/g, '');
+function urlWhatsApp({ telefono, nombre_cliente: nombre, id, transportadora, guia }) {
+  const digitos = String(telefono || '').replace(/\D/g, '');
   if (!digitos) return null;
   const numero = digitos.length === 10 ? `57${digitos}` : digitos;
-  const texto = `¡Hola ${nombre || ''}! Te escribimos de CCGamingStore por tu pedido #${id}.`;
+  const enlace = enlaceRastreo(transportadora, guia);
+  const texto = guia
+    ? `¡Hola ${nombre || ''}! Tu pedido #${id} de CCGamingStore va en camino por ${transportadora}. Tu número de guía es ${guia}.${enlace ? ` Rastréalo aquí: ${enlace}` : ''}`
+    : `¡Hola ${nombre || ''}! Te escribimos de CCGamingStore por tu pedido #${id}.`;
   return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
 }
 
@@ -41,6 +46,7 @@ export default function PedidosAdmin() {
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
   const [porCancelar, setPorCancelar] = useState(null);
+  const [conGuia, setConGuia] = useState(null);
 
   const cargar = useCallback(async () => {
     const { data, error: errorCarga } = await supabase
@@ -61,6 +67,7 @@ export default function PedidosAdmin() {
 
   async function cambiar(pedido, estado) {
     setPorCancelar(null);
+    setConGuia(null);
     setOcupado(pedido.id);
     setError('');
     setMensaje('');
@@ -75,6 +82,27 @@ export default function PedidosAdmin() {
     }
     setMensaje(`Pedido #${pedido.id}: ${ESTADOS[estado]}`);
     await cargar();
+  }
+
+  async function guardarGuia(transportadora, guia) {
+    setError('');
+    setMensaje('');
+    const { error: errorRpc } = await supabase.rpc('admin_guardar_guia', {
+      p_pedido_id: conGuia.id,
+      p_transportadora: transportadora,
+      p_guia: guia,
+    });
+    if (errorRpc) return errorRpc.message;
+    setMensaje(`Pedido #${conGuia.id}: guía guardada`);
+    setConGuia(null);
+    await cargar();
+    return null;
+  }
+
+  function elegir(pedido, estado) {
+    if (estado === 'cancelado') setPorCancelar(pedido);
+    else if (estado === 'enviado' && pedido.metodo_entrega === 'envio') setConGuia(pedido);
+    else cambiar(pedido, estado);
   }
 
   if (pedidos === null) return <Cargando texto='Cargando pedidos…' />;
@@ -115,7 +143,7 @@ export default function PedidosAdmin() {
       ) : (
         visibles.map((p) => {
           const dir = p.direccion || {};
-          const wa = urlWhatsApp(p.telefono, p.nombre_cliente, p.id);
+          const wa = urlWhatsApp(p);
           return (
             <article key={p.id} className='pedido'>
               <header>
@@ -151,6 +179,7 @@ export default function PedidosAdmin() {
                     ? <dd>Envío a {[dir.direccion, dir.ciudad].filter(Boolean).join(', ') || 'dirección sin escribir'}</dd>
                     : <dd>Recoge en tienda (Cali)</dd>}
                 </div>
+                {p.guia && <div><dt>Guía de {p.transportadora}</dt><dd>{p.guia}</dd></div>}
                 {p.notas && <div><dt>Notas</dt><dd>{p.notas}</dd></div>}
               </dl>
 
@@ -160,11 +189,16 @@ export default function PedidosAdmin() {
                     key={estado}
                     variante={estado === 'cancelado' ? 'peligro' : i === 0 ? 'principal' : 'secundario'}
                     disabled={ocupado === p.id}
-                    onClick={() => (estado === 'cancelado' ? setPorCancelar(p) : cambiar(p, estado))}
+                    onClick={() => elegir(p, estado)}
                   >
                     {texto}
                   </Boton>
                 ))}
+                {p.metodo_entrega === 'envio' && ['enviado', 'entregado'].includes(p.estado) && (
+                  <Boton variante='secundario' disabled={ocupado === p.id} onClick={() => setConGuia(p)}>
+                    {p.guia ? 'Cambiar guía' : 'Agregar guía'}
+                  </Boton>
+                )}
                 {wa && (
                   <Boton como='a' variante='secundario' className='pedido-whatsapp' href={wa} target='_blank' rel='noreferrer'>
                     <MessageCircle size={18} aria-hidden='true' /> WhatsApp
@@ -174,6 +208,15 @@ export default function PedidosAdmin() {
             </article>
           );
         })
+      )}
+
+      {conGuia && (
+        <VentanaGuia
+          pedido={conGuia}
+          onGuardar={guardarGuia}
+          onSinGuia={() => cambiar(conGuia, 'enviado')}
+          onCerrar={() => setConGuia(null)}
+        />
       )}
 
       {porCancelar && (

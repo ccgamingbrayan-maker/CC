@@ -80,7 +80,7 @@ function generarNotificacionesIniciales(user, pedidos, torneos) {
       notifs.push({
         id: `notif-pedido-${ped.id}-${ped.estado}`,
         titulo: `Pedido #${ped.id} - ${estado}`,
-        mensaje: `Tu pedido por $${total} COP ${detalle}.`,
+        mensaje: `Tu pedido por $${total} COP ${detalle}.${ped.guia ? ` Guía de ${ped.transportadora}: ${ped.guia}.` : ""}`,
         categoria: "pedido",
         canal: "ambos",
         leido: false,
