@@ -37,8 +37,8 @@ const CONTENIDO = {
     incluye: ["6 sobres de Radiance, de 14 cartas cada uno", "36 runas básicas, 6 de cada color", "3 fichas de arte completo", "2 separadores", "Caja para guardar cartas"],
   },
   [`${FOTOS}showdown-radiance.webp`]: {
-    fotos: [],
-    incluye: ["2 mazos listos para jugar, de 56 cartas: Evelynn y Seraphine", "2 sobres de Radiance", "2 tapetes de papel", "Reglamento"],
+    fotos: [{ imagen: `${FOTOS}showdown-radiance-contenido.webp`, texto: "Lo que trae el set" }, { imagen: `${FOTOS}sobre-radiance.webp`, texto: "Sobre de Radiance" }],
+    incluye: ["2 mazos listos para jugar, de 56 cartas: Evelynn y Seraphine", "2 sobres de Radiance, de 14 cartas cada uno", "2 cajas plegables para los mazos", "2 tapetes de papel", "Reglamento"],
   },
   [`${FOTOS}caja-2400-morada.webp`]: {
     fotos: [],
