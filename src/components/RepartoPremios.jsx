@@ -8,7 +8,6 @@ import {
   esSobreBaseElegible,
   formatearPicks,
   kitsParaTorneo,
-  resumirKits,
   numeroPuesto,
   ordenarParticipantesPorPuesto,
   puestosQuePremia,
@@ -71,14 +70,31 @@ function Imagen({ producto }) {
   return <span className="rp-imagen">{producto.imagen ? <img src={producto.imagen} alt="" /> : <Package size={22} />}</span>;
 }
 
-// Los sobres de cada puesto, uno sobre otro; el número exacto va al lado.
+// Todas las fotos de un puesto van juntas, una sobre otra; los nombres y cantidades van en la lista de al lado.
 const MAX_EN_PILA = 7;
 
-function Pila({ producto, cantidad }) {
+function Premios({ premios }) {
+  const fotos = [];
+  const quedan = premios.map((p) => p.fotos ?? p.cantidad);
+  // Una de cada premio primero, para que ninguno se quede sin foto si no caben todas.
+  for (let vuelta = 0; fotos.length < MAX_EN_PILA && quedan.some((n) => n > vuelta); vuelta += 1) {
+    premios.forEach((p, i) => { if (quedan[i] > vuelta && fotos.length < MAX_EN_PILA) fotos.push(i); });
+  }
+  fotos.sort((a, b) => a - b);
   return (
-    <span className="rp-pila" aria-hidden="true">
-      {Array.from({ length: Math.min(cantidad, MAX_EN_PILA) }, (_, i) => <Imagen key={i} producto={producto} />)}
-    </span>
+    <div className="rp-botin">
+      <span className="rp-pila" aria-hidden="true">
+        {fotos.map((i, n) => <Imagen key={n} producto={premios[i]} />)}
+      </span>
+      <ul>
+        {premios.map((p) => (
+          <li key={p.id}>
+            <b>{p.cantidad}</b>
+            <span>{p.nombre}{p.nota && <small>{p.nota}</small>}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -195,13 +211,27 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
 
   const premiados = reparto?.premiados || [];
   const idsPremiados = new Set(premiados.map((j) => j.id));
+  const kits = kitsParaTorneo(catalogo, torneo.juego, participantes || []);
+  const idsConKit = new Set(kits.productos.map((k) => k.jugadorId));
+  const soloKit = ordenarParticipantesPorPuesto(participantes || []).filter((j) => idsConKit.has(j.id) && !idsPremiados.has(j.id));
   const soloPiezas = ordenarParticipantesPorPuesto(participantes || []).flatMap((jugador) => {
     const piezas = (reparto?.premiosPorParticipante.get(jugador.id) || []).filter((x) => x.divisible);
-    return idsPremiados.has(jugador.id) || piezas.length === 0 ? [] : [{ jugador, piezas }];
+    return idsPremiados.has(jugador.id) || idsConKit.has(jugador.id) || piezas.length === 0 ? [] : [{ jugador, piezas }];
   });
   const sobreRifa = reparto?.sobresRifa ? catalogo.find((p) => p.id === sobres[0]) : null;
   const entregables = catalogo.filter((p) => p.divisible !== true && (sobres.includes(p.id) || extras[p.id] > 0));
-  const kits = kitsParaTorneo(catalogo, torneo.juego, participantes || []);
+  // Lo que se lleva un jugador: sobres y productos, piezas de carpeta y kit de Bandai.
+  const premiosDe = (jugador) => [
+    ...entregables.map((p) => ({ ...p, cantidad: entregas[jugador.id]?.[p.id] || 0 })).filter((p) => p.cantidad > 0),
+    ...(reparto?.premiosPorParticipante.get(jugador.id) || []).filter((x) => x.divisible).map((x) => ({
+      ...x,
+      fotos: 1,
+      cantidad: x.picks.length,
+      nombre: `${x.picks.length === 1 ? "pieza" : "piezas"} de ${x.nombre}`,
+      nota: `${x.picks.length === 1 ? "Elige en el turno" : "Elige en los turnos"} ${formatearPicks(x.picks)}`,
+    })),
+    ...kits.productos.filter((k) => k.jugadorId === jugador.id).map((k) => ({ ...k, nombre: k.nombre.replace(" (Kits Mensuales)", "") })),
+  ];
   const nombreDe = (id) => catalogo.find((p) => p.id === id)?.nombre || "producto";
 
   const problemas = [];
@@ -366,10 +396,10 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                     <span>Las carpetas se llevan casi todo el pozo: no quedan sobres para el top {top} y ganar no da ventaja.</span>
                   </p>
                 )}
-                <ol className={`rp-tabla ${entregables.length + Number(hayCarpetas) > 1 ? "varios" : ""}`}>
+                <ol className="rp-tabla">
                   {premiados.map((jugador, i) => {
                     const puesto = numeroPuesto(jugador.puesto);
-                    const piezas = (reparto.premiosPorParticipante.get(jugador.id) || []).filter((x) => x.divisible);
+                    const premios = premiosDe(jugador);
                     return (
                       <li key={jugador.id} className={`rp-fila p${puesto}`}>
                         <span className="rp-puesto">{puesto}°</span>
@@ -377,36 +407,19 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                           <strong title={jugador.nombre}>{jugador.nombre || "Jugador"}</strong>
                           <span>{pesos(reparto.valorPorPremiado[i])}</span>
                         </div>
-                        <div className="rp-botin">
-                          {entregables.map((p) => {
-                            const cantidad = entregas[jugador.id]?.[p.id] || 0;
-                            if (cantidad === 0) return null;
-                            return (
-                              <div key={p.id} className="rp-lote">
-                                {entregables.length > 1 && <small title={p.nombre}>{p.nombre}</small>}
-                                <Pila producto={p} cantidad={cantidad} />
-                                <span className="rp-fijo">
-                                  {sobres.includes(p.id) ? plural(cantidad, "sobre", "sobres") : plural(cantidad, "unidad", "unidades")}
-                                </span>
-                              </div>
-                            );
-                          })}
-                          {piezas.map((x) => (
-                            <div key={x.id} className="rp-lote rp-lote-pieza">
-                              <Imagen producto={x} />
-                              <span title={x.nombre}>
-                                {plural(x.picks.length, "pieza", "piezas")} de carpeta
-                                <small>{x.picks.length === 1 ? "Elige en el turno" : "Elige en los turnos"} {formatearPicks(x.picks)}</small>
-                              </span>
-                            </div>
-                          ))}
-                          {!entregas[jugador.id] && piezas.length === 0 && (
-                            <span className="rp-vacio">{entregables.length === 0 ? "Elige un premio para empezar" : "Sin premio"}</span>
-                          )}
-                        </div>
+                        {premios.length > 0
+                          ? <Premios premios={premios} />
+                          : <span className="rp-vacio">{entregables.length === 0 ? "Elige un premio para empezar" : "Sin premio"}</span>}
                       </li>
                     );
                   })}
+                  {soloKit.map((jugador) => (
+                    <li key={jugador.id} className="rp-fila rp-solo-kit">
+                      <span className="rp-puesto">{numeroPuesto(jugador.puesto)}°</span>
+                      <div className="rp-quien"><strong title={jugador.nombre}>{jugador.nombre || "Jugador"}</strong></div>
+                      <Premios premios={premiosDe(jugador)} />
+                    </li>
+                  ))}
                   {sobreRifa && (
                     <li className="rp-fila rifa">
                       <span className="rp-puesto"><Ticket size={22} aria-hidden="true" /></span>
@@ -414,12 +427,7 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                         <strong>Rifa</strong>
                         <span>{pesos(sobreRifa.valorCop)}</span>
                       </div>
-                      <div className="rp-botin">
-                        <div className="rp-lote">
-                          <Pila producto={sobreRifa} cantidad={1} />
-                          <span className="rp-fijo">1 sobre</span>
-                        </div>
-                      </div>
+                      <Premios premios={[{ ...sobreRifa, cantidad: 1 }]} />
                     </li>
                   )}
                 </ol>
@@ -443,12 +451,8 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                     </ul>
                   </div>
                 )}
-                {(kits.productos.length > 0 || kits.avisos.length > 0) && (
-                  <p className="rp-ayuda">
-                    {kits.productos.length > 0 && `Además, gratis de Bandai: ${resumirKits(kits.productos)
-                      .map((k) => `${k.puestos}, ${k.nombre}`).join("; ")}. `}
-                    {kits.avisos.length > 0 && `Kits que no se entregan por falta de stock: ${kits.avisos.join("; ")}.`}
-                  </p>
+                {kits.avisos.length > 0 && (
+                  <p className="rp-ayuda">Kits de Bandai que no se entregan porque no alcanzan: {kits.avisos.join("; ")}.</p>
                 )}
               </>
             )}

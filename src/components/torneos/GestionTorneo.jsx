@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MessageCircle, Package, Pencil, Plus, Trash2, Users } from "lucide-react";
-import { describirPremio, kitsParaTorneo, numeroPuesto, resumirKits, seleccionarSobreBase } from "../../lib/distribucionPremios.js";
+import { describirPremio, esKitGratuito, kitsParaTorneo, numeroPuesto, resumirKits, seleccionarSobreBase } from "../../lib/distribucionPremios.js";
 import { PRECIO_SOBRE_DEFECTO, obtenerResumenStockTorneo } from "../../lib/torneos.js";
 import Boton from "../ui/Boton.jsx";
 import Etiqueta from "../ui/Etiqueta.jsx";
@@ -131,7 +131,7 @@ function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepar
     if (!saldo) return `${calculo.sobresPorPuesto[puesto] ?? 0}x ${nombreSobre}`;
     return (torneo.participantes || [])
       .flatMap((p) => (numeroPuesto(p.puesto) === puesto ? p.productosPremios || [] : []))
-      .filter((x) => x.puesto !== "rifa")
+      .filter((x) => x.puesto !== "rifa" && !esKitGratuito(x))
       .map(describirPremio)
       .join(", ");
   };

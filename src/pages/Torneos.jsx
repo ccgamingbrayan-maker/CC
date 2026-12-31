@@ -40,7 +40,7 @@ import {
   obtenerSaldosCcCoinsJugadores,
   canjearItemPrizeWall,
 } from "../lib/torneos.js";
-import { KITS_POR_MES, PACKS_POR_KIT, repartoDesactualizado } from "../lib/distribucionPremios.js";
+import { KITS_POR_MES, PACKS_POR_KIT, numeroPuesto, repartoDesactualizado } from "../lib/distribucionPremios.js";
 import { useAuth } from "../lib/AuthContext.jsx";
 import "../estilos/perfil.css";
 import "../estilos/admin.css";
@@ -145,7 +145,7 @@ export default function Torneos() {
     setImportacion({ destino });
   }
 
-  function handleImportar({ nombre, juego, fecha, costo, detectados }) {
+  function handleImportar({ juego, fecha, costo, detectados }) {
     const destino = importacion.destino;
     return ejecutar(async () => {
       // A quien ya estaba inscrito solo se le actualizan los resultados, no los pagos ni los premios.
@@ -168,7 +168,6 @@ export default function Torneos() {
           estado: "finalizado",
         }
         : {
-          nombre: nombre.trim(),
           juego,
           formato: "Estándar Suizo (4 Rondas)",
           fecha,
@@ -527,7 +526,7 @@ export default function Torneos() {
       if (!match) return false;
     }
     return true;
-  });
+  }).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.numero - a.numero);
 
   // Métricas globales
   const metricasGlobales = torneos.reduce(
@@ -650,6 +649,7 @@ export default function Torneos() {
             const m = calcularMetricasTorneo(t);
             const fecha = t.fecha ? new Date(t.fecha) : null;
             const [estado, tono] = ESTADOS_TORNEO[t.estado] ?? [t.estado];
+            const ganador = t.estado === "finalizado" && t.participantes.find((p) => numeroPuesto(p.puesto) === 1);
             return (
               <li key={t.id}>
                 <button type="button" className="tor-abrir" onClick={() => setTorneoDetalle(t)} aria-label={`Gestionar ${t.nombre}`}>
@@ -662,6 +662,7 @@ export default function Torneos() {
                     <span className="cuenta-nota">
                       {[t.juego, t.formato, fecha?.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })].filter(Boolean).join(", ")}
                     </span>
+                    {ganador && <span className="cuenta-nota">Ganó {ganador.nickname || ganador.nombre}</span>}
                   </span>
                   <Etiqueta tono={tono}>{estado}</Etiqueta>
                   <span className="tor-dato">
@@ -721,11 +722,11 @@ export default function Torneos() {
       )}
 
       {formulario && (
-        <FormularioTorneo torneo={formulario.torneo} ocupado={ocupado} onCerrar={() => setFormulario(null)} onGuardar={handleGuardarTorneo} />
+        <FormularioTorneo torneo={formulario.torneo} torneos={torneos} ocupado={ocupado} onCerrar={() => setFormulario(null)} onGuardar={handleGuardarTorneo} />
       )}
 
       {importacion && (
-        <ImportarTorneo destino={importacion.destino} catalogo={catalogoPremios} ocupado={ocupado} onCerrar={() => setImportacion(null)} onImportar={handleImportar} />
+        <ImportarTorneo destino={importacion.destino} torneos={torneos} catalogo={catalogoPremios} ocupado={ocupado} onCerrar={() => setImportacion(null)} onImportar={handleImportar} />
       )}
 
       {modalCatalogoAbierto && (

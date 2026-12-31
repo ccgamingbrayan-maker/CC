@@ -521,3 +521,66 @@
 .tor-kit {
   display: block;
 }
+
+/* Importar con una captura */
+.tor-captura {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 24px 16px;
+  border: 2px dashed var(--borde-campo);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  text-align: center;
+  cursor: pointer;
+}
+
+.tor-captura:hover {
+  background: var(--tono);
+}
+
+.tor-captura:focus-within {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.tor-captura span {
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.tor-captura [type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tor-pegar summary {
+  width: fit-content;
+  padding: 6px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tor-leido {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.tor-celda {
+  width: 84px;
+  min-height: 40px;
+}
+
+.tor-celda-nombre {
+  width: 100%;
+  min-width: 150px;
+}
+
+.tor-detectados .ui-tabla {
+  margin: var(--esp-3) 0 var(--esp-4);
+}

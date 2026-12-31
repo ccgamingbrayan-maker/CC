@@ -20,7 +20,13 @@ export { numeroPuesto };
 export const LUGAR_DEFECTO = `Sede CCGamingStore (${SEDE})`;
 const VALOR_COIN_COP = 2000;
 export const PRECIO_SOBRE_DEFECTO = 22000;
-export const COSTO_INSCRIPCION_DEFECTO = 26000;
+export const COSTO_INSCRIPCION_DEFECTO = 27000;
+// El número lo pone la base al crear el torneo; esto solo adelanta cómo se va a llamar.
+export function siguienteNombreTorneo(torneos, juego) {
+  const ultimo = Math.max(0, ...torneos.filter((t) => t.juego === juego).map((t) => t.numero || 0));
+  return `${juego === 'Riftbound TCG' ? 'RBCC' : 'OPCC'}#${ultimo + 1}`;
+}
+
 export const JUEGOS_TORNEO = ['One Piece TCG', 'Riftbound TCG'];
 export const ESTADOS_TORNEO = ['proximo', 'en_curso', 'finalizado', 'cancelado'];
 
@@ -134,6 +140,7 @@ function mapTorneo(row, movs) {
   return {
     id: row.id,
     nombre: row.nombre,
+    numero: row.numero,
     juego: row.juego,
     juegoId: row.juego_id,
     formato: row.formato || '',
@@ -166,6 +173,14 @@ async function cargarMovimientos(ids) {
     .eq('anulado', false);
   check(error);
   return data || [];
+}
+
+// Jugadores ya registrados, para reconocerlos al leer una captura.
+export async function listarJugadoresConocidos() {
+  const { data, error } = await supabase.from('jugadores').select('nombre, nickname, bandai_id');
+  check(error);
+  return (data || []).filter((j) => j.nickname || j.nombre)
+    .map((j) => ({ nickname: j.nickname || j.nombre, bandaiId: j.bandai_id || '' }));
 }
 
 export async function listarTorneos() {
@@ -327,8 +342,6 @@ async function datosBasicosTorneo(id) {
 // Los participantes que llegan SIN jugadorId (por ejemplo desde el importador de Bandai) se registran.
 // Los que ya tienen jugadorId se ignoran: se editan con guardarParticipante.
 export async function guardarTorneo(registro) {
-  const nombre = String(registro.nombre || '').trim();
-  if (!nombre) throw new Error('El nombre del torneo es obligatorio.');
   const fecha = fechaParaGuardar(registro.fecha);
   if (!fecha) throw new Error('La fecha del torneo es obligatoria.');
   if (!JUEGOS_TORNEO.includes(registro.juego)) throw new Error('Elige un juego válido.');
@@ -336,7 +349,7 @@ export async function guardarTorneo(registro) {
   const id = registro.id || nuevoId('torneo');
   const fila = {
     id,
-    nombre,
+    nombre: registro.nombre || 'Torneo', // la base lo cambia por OPCC#n o RBCC#n
     juego: registro.juego,
     juego_id: registro.juego === 'Riftbound TCG' ? 2 : 1,
     formato: limpio(registro.formato) || 'Estándar Suizo',
@@ -353,12 +366,12 @@ export async function guardarTorneo(registro) {
   if (Array.isArray(registro.productosPremios)) fila.productos_premios = registro.productosPremios;
   if (registro.productoBasePremioId !== undefined) fila.producto_base_premio_id = registro.productoBasePremioId || null;
 
-  const { error } = await supabase.from('torneos').upsert(fila);
+  const { data: guardado, error } = await supabase.from('torneos').upsert(fila).select('nombre').single();
   check(error);
 
   const nuevos = (registro.participantes || []).filter((p) => !p.jugadorId);
   if (nuevos.length > 0) {
-    const torneo = { id, nombre, costoInscripcion: fila.costo_inscripcion };
+    const torneo = { id, nombre: guardado.nombre, costoInscripcion: fila.costo_inscripcion };
     try {
       for (const p of nuevos) await guardarInscripcionCompleta(torneo, p);
     } catch (e) {

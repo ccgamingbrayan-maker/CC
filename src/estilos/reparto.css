@@ -298,33 +298,39 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 
 .rp-botin {
   display: grid;
-  gap: 10px;
+  grid-template-columns: 190px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
   min-width: 0;
 }
 
-.varios .rp-botin {
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-  gap: 10px 16px;
-}
-
-.rp-lote {
+.rp-botin li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 12px;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.35;
 }
 
-.rp-lote > small:first-child {
-  grid-column: 1 / -1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.rp-botin li + li {
+  margin-top: 5px;
+}
+
+.rp-botin b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.26;
+  text-align: right;
+}
+
+.rp-botin li small {
+  display: block;
 }
 
 .rp-pila {
   display: flex;
+  justify-content: flex-end;
   min-width: 0;
-  min-height: 60px;
 }
 
 .rp-pila .rp-imagen {
@@ -346,7 +352,7 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 }
 
 .p1 .rp-pila .rp-imagen {
-  flex-basis: 32px;
+  flex-basis: 30px;
 }
 
 .p1 .rp-pila .rp-imagen:last-child {
@@ -358,28 +364,17 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
   height: 78px;
 }
 
-.rp-fijo {
-  min-width: 58px;
-  font-size: 15px;
-  font-weight: 700;
-  text-align: right;
-  white-space: nowrap;
+.rp-fila.rp-solo-kit {
+  padding-block: 8px;
 }
 
-.rp-lote-pieza {
-  grid-template-columns: 34px minmax(0, 1fr);
-  font-size: 14px;
-  font-weight: 600;
+.rp-solo-kit .rp-puesto {
+  font-size: 20px;
 }
 
-.rp-lote-pieza .rp-imagen {
-  width: 34px;
-  height: 44px;
-}
-
-.rp-lote-pieza small {
-  display: block;
-  font-weight: 400;
+.rp-solo-kit .rp-pila .rp-imagen > * {
+  width: 30px;
+  height: 48px;
 }
 
 .rp-demas {
@@ -505,6 +500,11 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
   .rp-fila {
     grid-template-columns: 44px 92px minmax(0, 1fr);
     gap: 10px;
+  }
+
+  .rp-botin {
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: 12px;
   }
 }
 

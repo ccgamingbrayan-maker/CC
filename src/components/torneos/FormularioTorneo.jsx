@@ -1,18 +1,17 @@
 import { useState } from "react";
-import { LUGAR_DEFECTO } from "../../lib/torneos.js";
+import { COSTO_INSCRIPCION_DEFECTO, LUGAR_DEFECTO, siguienteNombreTorneo } from "../../lib/torneos.js";
 import Boton from "../ui/Boton.jsx";
 import Campo from "../ui/Campo.jsx";
 import Modal from "../ui/Modal.jsx";
 import { ESTADOS_TORNEO, JUEGOS_TORNEO } from "./util.js";
 
-export default function FormularioTorneo({ torneo, ocupado, onCerrar, onGuardar }) {
+export default function FormularioTorneo({ torneo, torneos, ocupado, onCerrar, onGuardar }) {
   const [form, setForm] = useState(() => ({
-    nombre: torneo?.nombre || "",
     juego: torneo?.juego || "One Piece TCG",
     formato: torneo?.formato || "Estándar Suizo",
     fecha: torneo?.fecha || "",
     lugar: torneo ? torneo.lugar || "" : LUGAR_DEFECTO,
-    costo: String(torneo ? torneo.costoInscripcion ?? 0 : 26000),
+    costo: String(torneo ? torneo.costoInscripcion ?? 0 : COSTO_INSCRIPCION_DEFECTO),
     cupo: String(torneo?.cupoMaximo ?? 16),
     premios: torneo?.premios || "",
     gastos: String(torneo?.gastosEvento ?? 0),
@@ -21,11 +20,11 @@ export default function FormularioTorneo({ torneo, ocupado, onCerrar, onGuardar 
   }));
   const campo = (id) => ({ value: form[id], onChange: (e) => setForm({ ...form, [id]: e.target.value }) });
 
+  const nombre = torneo && form.juego === torneo.juego ? torneo.nombre : siguienteNombreTorneo(torneos, form.juego);
+
   function guardar(e) {
     e.preventDefault();
-    if (!form.nombre.trim()) return;
     onGuardar({
-      nombre: form.nombre.trim(),
       juego: form.juego,
       formato: form.formato.trim(),
       fecha: form.fecha,
@@ -41,7 +40,7 @@ export default function FormularioTorneo({ torneo, ocupado, onCerrar, onGuardar 
 
   return (
     <Modal
-      titulo={torneo ? "Editar torneo" : "Crear torneo"}
+      titulo={torneo ? `Editar ${nombre}` : `Crear ${nombre}`}
       className="ui-modal-media"
       onCerrar={onCerrar}
       pie={
@@ -52,8 +51,7 @@ export default function FormularioTorneo({ torneo, ocupado, onCerrar, onGuardar 
       }
     >
       <form id="form-torneo" className="tor-formulario" onSubmit={guardar}>
-        <Campo className="tor-ancho" etiqueta="Nombre" required data-foco {...campo("nombre")} />
-        <Campo etiqueta="Juego" como="select" {...campo("juego")}>
+        <Campo etiqueta="Juego" como="select" data-foco {...campo("juego")}>
           {JUEGOS_TORNEO.map((j) => <option key={j.id} value={j.id}>{j.texto}</option>)}
         </Campo>
         <Campo etiqueta="Estado" como="select" {...campo("estado")}>
