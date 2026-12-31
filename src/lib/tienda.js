@@ -5,7 +5,7 @@ export const SEDE = 'Cra 76b # 2c 65, Cali';
 
 // Quién responde ante la ley por la tienda y por los datos personales.
 export const RESPONSABLE = {
-  nombre: 'Brayan Arenas',
-  nit: '', // NIT o cédula. Mientras esté vacío no se muestra.
+  nombre: 'Brayan Steven Arenas Sanchez',
+  nit: '1.192.799.729-8',
   correo: 'ccshop2026@gmail.com',
 };
