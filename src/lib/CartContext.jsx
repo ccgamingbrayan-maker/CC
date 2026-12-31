@@ -106,8 +106,9 @@ export function CartProvider({ children }) {
   }, [user?.id]);
 
   async function recargar() {
-    if (user) setItems(await enriquecer(await leerDB(user.id)));
-    else setItems(await enriquecer(leerLocal()));
+    const actuales = await enriquecer(user ? await leerDB(user.id) : leerLocal());
+    setItems(actuales);
+    return actuales;
   }
 
   // delta puede ser +1, -1, etc. Nunca supera el stock disponible.
@@ -177,6 +178,7 @@ export function CartProvider({ children }) {
         agregar,
         cambiarCantidad,
         quitar,
+        recargar,
         vaciar,
       }}
     >

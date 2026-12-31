@@ -22,7 +22,7 @@ const ENTREGAS = [
 ];
 
 export default function Checkout() {
-  const { items, total, subtotal, vaciar, cargando: cargandoCarrito } = useCart();
+  const { items, total, subtotal, recargar, vaciar, cargando: cargandoCarrito } = useCart();
   const { user, cargando: cargandoAuth } = useAuth();
   const navigate = useNavigate();
 
@@ -73,6 +73,16 @@ export default function Checkout() {
 
     setError("");
     setProcesando(true);
+
+    // Los precios se actualizan solos: si alguno cambió mientras se llenaba el formulario, se muestra antes de comprar.
+    const precios = new Map(items.map((i) => [`${i.tipo}-${i.item_id}`, i.precio]));
+    const actuales = await recargar();
+    if (actuales.length !== items.length || actuales.some((i) => precios.get(`${i.tipo}-${i.item_id}`) !== i.precio)) {
+      setProcesando(false);
+      setError("Un producto cambió de precio o ya no está. Revisa el nuevo total y vuelve a hacer el pedido.");
+      return;
+    }
+
     const { error: errorAcepta } = await supabase.rpc("aceptar_documentos", { p_version: VERSION_LEGAL });
     if (errorAcepta) {
       setProcesando(false);

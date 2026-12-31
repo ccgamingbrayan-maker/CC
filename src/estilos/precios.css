@@ -1,0 +1,123 @@
+/* Precios según TCGplayer */
+.precios-reglas {
+  display: grid;
+  grid-template-columns: 200px 140px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--esp-3) var(--esp-5);
+  margin: var(--esp-5) 0 var(--esp-4);
+  padding: 20px;
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.precios-reglas .ui-casilla {
+  align-self: center;
+}
+
+.precios-error {
+  margin-bottom: var(--esp-4);
+}
+
+.precios {
+  border-radius: var(--radio);
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+}
+
+.precios-todos {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--esp-3) 20px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.precios li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 310px 300px;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
+  padding: var(--esp-3) 20px;
+}
+
+.precios li + li {
+  border-top: 1px solid var(--borde);
+}
+
+.precios img {
+  width: 48px;
+  height: 67px;
+  border-radius: var(--radio-carta);
+  object-fit: contain;
+}
+
+.precios h2 {
+  font-size: var(--txt-2);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.precios-carta p,
+.precios dt {
+  color: var(--texto-suave);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.precios dl {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: var(--esp-4);
+}
+
+.precios dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.precios dd span {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.precios-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--esp-2);
+}
+
+@media (max-width: 1100px) {
+  .precios-reglas {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .precios-reglas .ui-casilla {
+    grid-column: 1 / -1;
+  }
+
+  .precios-reglas .ui-boton {
+    justify-self: start;
+  }
+
+  .precios li {
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .precios dl,
+  .precios-acciones {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .precios li,
+  .precios-reglas {
+    padding: var(--esp-4);
+  }
+}
