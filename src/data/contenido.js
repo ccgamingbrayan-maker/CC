@@ -14,7 +14,20 @@ const starter = (numero, lider) => ({
   },
 });
 
+const miniCase = (diseno, personaje) => ({
+  [`${FOTOS}mini-case-${diseno}.webp`]: {
+    fotos: [{ imagen: `${FOTOS}mini-case-${diseno}-carta.webp`, texto: `Carta promocional de ${personaje}` }, { imagen: `${FOTOS}sobre-op17.webp`, texto: "Sobre de OP17" }],
+    incluye: [`1 mini case de ${personaje}`, `1 carta promocional de ${personaje}`, "2 sobres de OP17, de 12 cartas cada uno"],
+  },
+});
+
 const CONTENIDO = {
+  ...miniCase("shanks-verde-oscuro", "Shanks"),
+  ...miniCase("shanks-verde-claro", "Shanks"),
+  ...miniCase("luffy-rojo", "Luffy"),
+  ...miniCase("luffy-amarillo", "Luffy"),
+  ...miniCase("hancock-morado", "Boa Hancock"),
+  ...miniCase("hancock-rosado", "Boa Hancock"),
   ...starter(31, "Luffy"),
   ...starter(33, "Kuzan"),
   ...starter(34, "Katakuri"),
