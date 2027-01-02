@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, Minus, Package, Plus, Ticket } from "lucide-react";
 import {
   alcanzaParaCarpeta,
   asignacionesDesdePremios,
   calcularReparto,
   esKitGratuito,
+  esPremioSobre,
   esSobreBaseElegible,
   formatearPicks,
   kitsParaTorneo,
@@ -12,7 +13,9 @@ import {
   ordenarParticipantesPorPuesto,
   puestosQuePremia,
   seleccionarSobreBase,
+  valorSobresIncluidos,
 } from "../lib/distribucionPremios.js";
+import { conPreciosDeHoy, consultarPreciosPremios } from "../lib/preciosPremios.js";
 import Boton from "./ui/Boton.jsx";
 import Modal from "./ui/Modal.jsx";
 import Pestanas from "./ui/Pestanas.jsx";
@@ -39,6 +42,8 @@ function estadoInicial(torneo, catalogo, guardado, vencido, precioReferencia) {
       catalogo.filter((p) => esSobre(p) && stockDe(p) > 0), torneo.productoBasePremioId, torneo.juego, precioReferencia
     );
     if (sugerido) sobres.push(sugerido.id);
+    const adicional = catalogo.find((p) => p.id === torneo.premioAdicionalId);
+    if (adicional && stockDe(adicional) > 0) extras[adicional.id] = 1;
   }
   // El primero es el que pone el sobre de rifa.
   sobres.sort((a, b) => Number(b === torneo.productoBasePremioId) - Number(a === torneo.productoBasePremioId));
@@ -70,24 +75,26 @@ function Imagen({ producto }) {
   return <span className="rp-imagen">{producto.imagen ? <img src={producto.imagen} alt="" /> : <Package size={22} />}</span>;
 }
 
-// Todas las fotos de un puesto van juntas, una sobre otra; los nombres y cantidades van en la lista de al lado.
-const MAX_EN_PILA = 7;
+// Las fotos de un puesto: primero todos los sobres y después lo demás. Las unidades repetidas se montan un poco.
+const MAX_REPETIDAS = 5;
 
 function Premios({ premios }) {
-  const fotos = [];
-  const quedan = premios.map((p) => p.fotos ?? p.cantidad);
-  // Una de cada premio primero, para que ninguno se quede sin foto si no caben todas.
-  for (let vuelta = 0; fotos.length < MAX_EN_PILA && quedan.some((n) => n > vuelta); vuelta += 1) {
-    premios.forEach((p, i) => { if (quedan[i] > vuelta && fotos.length < MAX_EN_PILA) fotos.push(i); });
-  }
-  fotos.sort((a, b) => a - b);
+  const grupos = [premios.filter(esPremioSobre), premios.filter((p) => !esPremioSobre(p))].filter((g) => g.length > 0);
   return (
     <div className="rp-botin">
-      <span className="rp-pila" aria-hidden="true">
-        {fotos.map((i, n) => <Imagen key={n} producto={premios[i]} />)}
-      </span>
+      <div className="rp-fotos" aria-hidden="true">
+        {grupos.map((grupo, g) => (
+          <div key={g} className={esPremioSobre(grupo[0]) ? undefined : "rp-otros"}>
+            {grupo.map((p) => (
+              <span key={p.id} className="rp-pila" title={p.nombre}>
+                {Array.from({ length: Math.min(MAX_REPETIDAS, p.fotos ?? p.cantidad) }, (_, n) => <Imagen key={n} producto={p} />)}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
       <ul>
-        {premios.map((p) => (
+        {grupos.flat().map((p) => (
           <li key={p.id}>
             <b>{p.cantidad}</b>
             <span>{p.nombre}{p.nota && <small>{p.nota}</small>}</span>
@@ -111,8 +118,28 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
   const numJugadores = participantes?.length || 0;
   const top = puestosQuePremia(numJugadores);
 
+  // Los divisibles se ordenan con el precio del mercado al momento de repartir.
+  const [precios, setPrecios] = useState({ estado: "cargando" });
+  const [intento, setIntento] = useState(0);
+  useEffect(() => {
+    let vigente = true;
+    consultarPreciosPremios().then(
+      (datos) => vigente && setPrecios({ estado: "listo", ...datos }),
+      () => vigente && setPrecios({ estado: "error" })
+    );
+    return () => { vigente = false; };
+  }, [intento]);
+
+  const catalogoHoy = useMemo(() => catalogo.map((p) => conPreciosDeHoy(p, precios.porId || {})), [catalogo, precios]);
+  // Un reparto guardado conserva los precios del día en que se hizo.
+  const catalogoGuardado = useMemo(() => catalogo.map((p) => {
+    const previo = (torneo.productosPremios || []).find((x) => x.divisible && x.piezas && x.catalogoId === p.id);
+    return previo ? { ...p, piezas: previo.piezas, valorCop: previo.valorCop } : p;
+  }), [catalogo, torneo.productosPremios]);
+
   const calcular = useCallback((idsSobres, cantidades, asignadas) => {
-    const buscar = (id) => catalogo.find((p) => p.id === id);
+    const lista = asignadas ? catalogoGuardado : catalogoHoy;
+    const buscar = (id) => lista.find((p) => p.id === id);
     return calcularReparto({
       participantes: participantes || [],
       costoInscripcion: torneo.costoInscripcion || 0,
@@ -120,7 +147,7 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
       productos: Object.entries(cantidades).map(([id, cantidad]) => ({ producto: buscar(id), cantidad })),
       asignaciones: asignadas,
     });
-  }, [catalogo, participantes, torneo.costoInscripcion]);
+  }, [catalogoGuardado, catalogoHoy, participantes, torneo.costoInscripcion]);
 
   const { reparto, errorCalculo } = useMemo(() => {
     try {
@@ -174,14 +201,15 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
   }
   const PESTANAS = [
     { id: "sobres", texto: "Sobres", elegidos: sobres.length },
-    { id: "carpetas", texto: "Carpetas", elegidos: grupos.carpetas.reduce((n, p) => n + (extras[p.id] || 0), 0) },
+    { id: "carpetas", texto: "Divisibles", elegidos: grupos.carpetas.reduce((n, p) => n + (extras[p.id] || 0), 0) },
     { id: "otros", texto: "Otros", elegidos: grupos.otros.reduce((n, p) => n + (extras[p.id] || 0), 0) },
   ].filter((t) => t.id === "sobres" || grupos[t.id].length > 0);
   const preciosSobres = sobres.map((id) => Number(catalogo.find((p) => p.id === id)?.valorCop)).filter((precio) => precio > 0);
   const cabeCarpeta = (p) => alcanzaParaCarpeta({
     numJugadores,
     disponibleCOP: libreParaExtras,
-    precioCarpeta: Number(p.valorCop) || 0,
+    // Los sobres que trae también son para el top.
+    precioCarpeta: (Number(p.valorCop) || 0) - valorSobresIncluidos(p),
     precioSobre: preciosSobres.length > 0 ? Math.min(...preciosSobres) : Number(precioReferencia) || 0,
   });
   // Agregar otra unidad nunca puede pasarse del pozo ni quedar sin entregar.
@@ -196,12 +224,14 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
     }
   };
   const hayCarpetas = grupos.carpetas.some((p) => extras[p.id] > 0);
+  const usaPrecios = !asignaciones && grupos.carpetas.some((p) => extras[p.id] > 0 && p.piezas?.some((x) => x.tcg));
+  const esperaPrecios = usaPrecios && precios.estado === "cargando";
   const sinCarpetas = !hayCarpetas && !grupos.carpetas.some(cabeCarpeta);
   const AYUDA = {
     sobres: "Toca uno o varios. Con el pozo se entregan los que alcancen; si eliges varios, se alternan.",
     carpetas: sinCarpetas
-      ? `Con esta asistencia (${plural(numJugadores, "jugador", "jugadores")}) no se da carpeta: no quedarían sobres suficientes para el top ${top}.`
-      : "Opcional, para torneos con buena asistencia. Una pieza por jugador, empezando por el 1°. Cuando todos tienen una, la ronda vuelve a empezar.",
+      ? `Con ${plural(numJugadores, "jugador", "jugadores")} y esta inscripción el pozo no da para un divisible: no quedarían sobres suficientes para el top ${top}.`
+      : "Opcional. Se reparten solos: la pieza más cara para el 1° y así en orden. Si traen sobres, se suman a los del top.",
     otros: "Cada unidad se entrega completa a uno de los premiados.",
   };
   const texto = busqueda.trim().toLocaleLowerCase("es");
@@ -213,17 +243,15 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
   const idsPremiados = new Set(premiados.map((j) => j.id));
   const kits = kitsParaTorneo(catalogo, torneo.juego, participantes || []);
   const idsConKit = new Set(kits.productos.map((k) => k.jugadorId));
-  const soloKit = ordenarParticipantesPorPuesto(participantes || []).filter((j) => idsConKit.has(j.id) && !idsPremiados.has(j.id));
-  const soloPiezas = ordenarParticipantesPorPuesto(participantes || []).flatMap((jugador) => {
-    const piezas = (reparto?.premiosPorParticipante.get(jugador.id) || []).filter((x) => x.divisible);
-    return idsPremiados.has(jugador.id) || idsConKit.has(jugador.id) || piezas.length === 0 ? [] : [{ jugador, piezas }];
-  });
+  const piezasDe = (jugador) => (reparto?.premiosPorParticipante.get(jugador.id) || []).filter((x) => x.divisible);
+  // Fuera del top: los que reciben kit de Bandai o piezas de un divisible.
+  const demas = ordenarParticipantesPorPuesto(participantes || []).filter((j) => !idsPremiados.has(j.id) && (idsConKit.has(j.id) || piezasDe(j).length > 0));
   const sobreRifa = reparto?.sobresRifa ? catalogo.find((p) => p.id === sobres[0]) : null;
   const entregables = catalogo.filter((p) => p.divisible !== true && (sobres.includes(p.id) || extras[p.id] > 0));
-  // Lo que se lleva un jugador: sobres y productos, piezas de carpeta y kit de Bandai.
+  // Lo que se lleva un jugador: sobres y productos, piezas de divisibles y kit de Bandai.
   const premiosDe = (jugador) => [
-    ...entregables.map((p) => ({ ...p, cantidad: entregas[jugador.id]?.[p.id] || 0 })).filter((p) => p.cantidad > 0),
-    ...(reparto?.premiosPorParticipante.get(jugador.id) || []).filter((x) => x.divisible).map((x) => ({
+    ...[...entregables, ...(reparto?.sobresIncluidos || []).map((x) => ({ ...x, nota: `Viene en ${x.producto}` }))].map((p) => ({ ...p, cantidad: entregas[jugador.id]?.[p.id] || 0 })).filter((p) => p.cantidad > 0),
+    ...piezasDe(jugador).map((x) => (x.pieza ? { ...x, nota: x.producto } : {
       ...x,
       fotos: 1,
       cantidad: x.picks.length,
@@ -244,7 +272,7 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
   }
   const hayParaElTop = Object.keys(entregas).length > 0;
   const hayPremios = (reparto?.productosConfigurados || []).some((p) => p.puesto !== "rifa");
-  const puedeGuardar = !guardando && problemas.length === (error ? 1 : 0) && premiados.length > 0 && hayPremios;
+  const puedeGuardar = !guardando && !esperaPrecios && problemas.length === (error ? 1 : 0) && premiados.length > 0 && hayPremios;
 
   async function guardar() {
     if (torneo.ganadorRifa && !(await preguntar({
@@ -345,13 +373,13 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                   <div key={p.id} className={`rp-ficha ${elegido ? "elegida" : ""} ${bloqueado ? "bloqueada" : ""}`}>
                     {detalle}
                     {bloqueado ? (
-                      <small className="rp-no-alcanza">{p.divisible === true ? "No con esta asistencia" : "El pozo no alcanza"}</small>
+                      <small className="rp-no-alcanza">El pozo no alcanza</small>
                     ) : (
                       <Contador
                         cantidad={cantidad}
                         etiqueta={p.nombre}
                         puedeSumar={!agotado && !sinPrecio && !noAlcanza && cantidad < stockDe(p)}
-                        tituloSumar={noAlcanza ? (p.divisible === true ? "La asistencia no da para otra carpeta" : "El pozo no alcanza para otra unidad") : undefined}
+                        tituloSumar={noAlcanza ? "El pozo no alcanza para otra unidad" : undefined}
                         onCambiar={(delta) => cambiarExtra(p, delta)}
                       />
                     )}
@@ -373,6 +401,19 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
               {numJugadores >= 5 ? " y hay un sobre para la rifa." : ". La rifa es desde 5 jugadores."}
             </p>
 
+            {usaPrecios && (
+              <p className={precios.estado === "error" ? "ui-mensaje-aviso rp-aviso" : "rp-ayuda"} role="status">
+                {precios.estado === "cargando" && "Consultando precios del mercado…"}
+                {precios.estado === "listo" && `Piezas ordenadas con el precio del mercado${precios.fecha ? ` del ${precios.fecha.toLocaleDateString("es-CO", { day: "numeric", month: "long" })}` : ""}.`}
+                {precios.estado === "error" && (
+                  <>
+                    <AlertCircle size={16} />
+                    <span>No se pudo consultar el mercado: se usan los últimos precios guardados.</span>
+                    <Boton variante="texto" onClick={() => { setPrecios({ estado: "cargando" }); setIntento((n) => n + 1); }}>Reintentar</Boton>
+                  </>
+                )}
+              </p>
+            )}
             {premiados.length === 0 ? (
               <p className="ui-mensaje-aviso rp-aviso" role="status">
                 <AlertCircle size={16} />
@@ -393,7 +434,7 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                 {hayCarpetas && !hayParaElTop && (
                   <p className="ui-mensaje-aviso rp-aviso" role="status">
                     <AlertCircle size={16} />
-                    <span>Las carpetas se llevan casi todo el pozo: no quedan sobres para el top {top} y ganar no da ventaja.</span>
+                    <span>Los divisibles se llevan casi todo el pozo: no quedan sobres para el top {top} y ganar no da ventaja.</span>
                   </p>
                 )}
                 <ol className="rp-tabla">
@@ -413,9 +454,9 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                       </li>
                     );
                   })}
-                  {soloKit.map((jugador) => (
+                  {demas.map((jugador) => (
                     <li key={jugador.id} className="rp-fila rp-solo-kit">
-                      <span className="rp-puesto">{numeroPuesto(jugador.puesto)}°</span>
+                      <span className="rp-puesto">{numeroPuesto(jugador.puesto) ? `${numeroPuesto(jugador.puesto)}°` : "–"}</span>
                       <div className="rp-quien"><strong title={jugador.nombre}>{jugador.nombre || "Jugador"}</strong></div>
                       <Premios premios={premiosDe(jugador)} />
                     </li>
@@ -431,26 +472,6 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
                     </li>
                   )}
                 </ol>
-                {soloPiezas.length > 0 && (
-                  <div className="rp-demas">
-                    <h4>Piezas de carpeta para los demás</h4>
-                    <ul>
-                      {soloPiezas.map(({ jugador, piezas }) => (
-                        <li key={jugador.id}>
-                          <b>{numeroPuesto(jugador.puesto) ? `${numeroPuesto(jugador.puesto)}°` : "–"}</b>
-                          <span>
-                            {jugador.nombre || "Jugador"}
-                            {piezas.map((x) => (
-                              <small key={x.id}>
-                                {plural(x.picks.length, "pieza", "piezas")}{grupos.carpetas.filter((p) => extras[p.id] > 0).length > 1 && ` de ${x.nombre}`}, turno {formatearPicks(x.picks)}
-                              </small>
-                            ))}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
                 {kits.avisos.length > 0 && (
                   <p className="rp-ayuda">Kits de Bandai que no se entregan porque no alcanzan: {kits.avisos.join("; ")}.</p>
                 )}

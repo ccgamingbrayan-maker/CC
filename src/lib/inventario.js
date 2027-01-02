@@ -48,6 +48,9 @@ export function unirInventario(cartas, accesorios, privados, juegos, { premios =
   ].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
+// Lo apartado de una caja son sobres sueltos: "20 sobres". Lo demás se cuenta igual que el producto: "2".
+export const contarParte = ({ cantidad, unidades }) => (unidades > 1 ? `${cantidad} ${cantidad === 1 ? 'sobre' : 'sobres'}` : `${cantidad}`);
+
 export const faltanTorneo = (p) => Math.max(0, (p.torneo?.fijo ?? 0) - (p.torneo?.cantidad ?? 0));
 
 // Lo que tienes en la mano para vender: no cuenta lo que solo está en torneo o en el prize wall, ni las preventas.

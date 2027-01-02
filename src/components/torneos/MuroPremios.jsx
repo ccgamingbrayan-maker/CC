@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import { Package, Trophy } from "lucide-react";
+import { agruparMuro } from "../../lib/muro.js";
 import Boton from "../ui/Boton.jsx";
 import Campo from "../ui/Campo.jsx";
 import Modal from "../ui/Modal.jsx";
@@ -60,13 +61,16 @@ function Canje({ articulo, saldos, jugadorInicial, ocupado, onCerrar, onCanjear 
 export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerrar, onCanjear }) {
   const [tab, setTab] = useState("articulos");
   const [busqueda, setBusqueda] = useState("");
+  const [seccion, setSeccion] = useState("");
   const [canjeando, setCanjeando] = useState(null);
   const [jugador, setJugador] = useState(null); // el que se eligió desde Saldos
   const [mensaje, setMensaje] = useState("");
   const q = busqueda.trim().toLowerCase();
   const coincide = (...textos) => !q || textos.some((t) => String(t || "").toLowerCase().includes(q));
   const sumar = (campo) => saldos.reduce((total, j) => total + j[campo], 0);
-  const visibles = articulos.filter((x) => coincide(x.nombre, x.categoria, x.descripcion));
+  const visibles = articulos.filter((x) => coincide(x.nombre, x.categoria, x.coleccion, x.descripcion));
+  const secciones = agruparMuro(articulos).map((s) => s.nombre);
+  const grupos = agruparMuro(visibles).filter((s) => !seccion || s.nombre === seccion);
 
   async function canjear(datos) {
     if (!(await onCanjear(datos))) return;
@@ -98,6 +102,12 @@ export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerr
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
+          {tab === "articulos" && (
+            <select className="ui-control" aria-label="Sección" value={seccion} onChange={(e) => setSeccion(e.target.value)}>
+              <option value="">Todas las secciones</option>
+              {secciones.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          )}
           {tab === "articulos" && <Boton como={Link} variante="secundario" to="/admin/inventario?ver=muro">Cambiar en Inventario</Boton>}
         </div>
       )}
@@ -110,33 +120,35 @@ export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerr
               <Boton variante="texto" onClick={() => setJugador(null)}>Cancelar</Boton>
             </p>
           )}
-          {visibles.length === 0 ? (
+          {grupos.length === 0 ? (
             <div className="tor-nada">
               <Package size={36} aria-hidden="true" />
               <p>{articulos.length === 0 ? "Todavía no hay artículos para canjear." : "Ningún artículo coincide."}</p>
             </div>
-          ) : (
-            <ul className="tor-productos">
-              {visibles.map((x) => (
-                <li key={x.id}>
-                  <span className="tor-foto">{x.imagen ? <img src={x.imagen} alt="" loading="lazy" /> : <Package size={22} aria-hidden="true" />}</span>
-                  <span className="tor-producto">
-                    <strong>{x.nombre}</strong>
-                    <span className="cuenta-nota">{x.categoria}</span>
-                    {x.descripcion && <span className="cuenta-nota">{x.descripcion}</span>}
-                  </span>
-                  <span className="tor-valor">
-                    <b>{x.costoCcCoins} CC Coins</b>
-                    <span className="cuenta-nota">{pesos(x.costoCcCoins * VALOR_COIN)}</span>
-                  </span>
-                  <span>{x.stock === 1 ? "Queda" : "Quedan"} <b>{x.stock}</b></span>
-                  <span className="tor-botones">
-                    <Boton variante="secundario" disabled={x.stock <= 0} onClick={() => setCanjeando(x)}>{x.stock > 0 ? "Canjear" : "Agotado"}</Boton>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : grupos.map((g) => (
+            <Fragment key={g.nombre}>
+              <h3 className="tor-seccion">{g.nombre} <span>{g.productos.length}</span></h3>
+              <ul className="tor-productos tor-muro">
+                {g.productos.map((x) => (
+                  <li key={x.id}>
+                    <span className="tor-foto">{x.imagen ? <img src={x.imagen} alt="" loading="lazy" /> : <Package size={22} aria-hidden="true" />}</span>
+                    <span className="tor-producto">
+                      <strong>{x.nombre}</strong>
+                      {x.descripcion && <span className="cuenta-nota">{x.descripcion}</span>}
+                    </span>
+                    <span className="tor-valor">
+                      <b>{x.costoCcCoins} CC Coins</b>
+                      <span className="cuenta-nota">{pesos(x.costoCcCoins * VALOR_COIN)}</span>
+                    </span>
+                    <span className="tor-quedan">{x.stock === 1 ? "Queda" : "Quedan"} <b>{x.stock}</b></span>
+                    <span className="tor-botones">
+                      <Boton variante="secundario" disabled={x.stock <= 0} onClick={() => setCanjeando(x)}>{x.stock > 0 ? "Canjear" : "Agotado"}</Boton>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          ))}
         </>
       )}
 

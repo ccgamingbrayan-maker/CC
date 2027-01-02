@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PENDIENTES, agruparInventario, faltanTorneo, filtrarInventario, conMismoNombre, nombreSinPreventa, resumirInventario, unirInventario } from './inventario.js';
+import { PENDIENTES, agruparInventario, contarParte, faltanTorneo, filtrarInventario, conMismoNombre, nombreSinPreventa, resumirInventario, unirInventario } from './inventario.js';
 
 const lista = unirInventario(
   [{ id: 1, nombre: 'Caja Éxodo', juego_id: 1, expansion: 'OP01', stock: 2, precio: 500 }, { id: 2, nombre: 'Zoro', juego_id: 1, stock: 0, precio: 10 }],
@@ -70,4 +70,8 @@ test('agrupa por juego, con lo demás y lo agotado al final', () => {
   ));
   assert.deepEqual(grupos.map((g) => g.nombre), ['One Piece', 'Riftbound', 'Playmats', 'Accesorios']);
   assert.deepEqual(nombres(grupos[0].productos), ['Zoro', 'Ace']);
+});
+
+test('lo apartado de una caja se cuenta en sobres', () => {
+  assert.deepEqual([{ cantidad: 20, unidades: 24 }, { cantidad: 1, unidades: 24 }, { cantidad: 2, unidades: 1 }].map(contarParte), ['20 sobres', '1 sobre', '2']);
 });

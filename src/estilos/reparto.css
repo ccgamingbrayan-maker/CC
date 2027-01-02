@@ -298,10 +298,14 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 
 .rp-botin {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
+}
+
+.rp-botin > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 18px;
 }
 
 .rp-botin li {
@@ -310,10 +314,6 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
   gap: 6px;
   font-size: 14px;
   line-height: 1.35;
-}
-
-.rp-botin li + li {
-  margin-top: 5px;
 }
 
 .rp-botin b {
@@ -327,41 +327,52 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
   display: block;
 }
 
+.rp-fotos,
+.rp-fotos > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rp-fotos {
+  column-gap: 26px;
+}
+
 .rp-pila {
   display: flex;
-  justify-content: flex-end;
-  min-width: 0;
 }
 
 .rp-pila .rp-imagen {
-  flex: 0 1 25px;
-  min-width: 0;
+  width: 66px;
+  height: 106px;
   overflow: visible;
 }
 
-.rp-pila .rp-imagen:last-child {
-  flex: none;
+.rp-pila .rp-imagen + .rp-imagen {
+  margin-left: -44px;
 }
 
 .rp-pila .rp-imagen > * {
-  justify-self: start;
-  max-width: none;
-  width: 37px;
-  height: 60px;
-  filter: drop-shadow(-2px 2px 2px var(--sombra-color));
+  filter: drop-shadow(-1px 2px 2px var(--sombra-color));
+}
+
+/* Los que no son sobres conservan su forma: un protector horizontal se ve ancho. */
+.rp-fotos .rp-otros .rp-pila .rp-imagen {
+  width: auto;
+}
+
+.rp-fotos .rp-otros .rp-pila .rp-imagen img {
+  width: auto;
+  max-width: 120px;
 }
 
 .p1 .rp-pila .rp-imagen {
-  flex-basis: 30px;
+  width: 80px;
+  height: 129px;
 }
 
-.p1 .rp-pila .rp-imagen:last-child {
-  flex: none;
-}
-
-.p1 .rp-pila .rp-imagen > * {
-  width: 48px;
-  height: 78px;
+.p1 .rp-pila .rp-imagen + .rp-imagen {
+  margin-left: -54px;
 }
 
 .rp-fila.rp-solo-kit {
@@ -370,44 +381,6 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 
 .rp-solo-kit .rp-puesto {
   font-size: 20px;
-}
-
-.rp-solo-kit .rp-pila .rp-imagen > * {
-  width: 30px;
-  height: 48px;
-}
-
-.rp-demas {
-  margin: 14px 0;
-  padding: 16px 14px 0;
-  border-top: 1px solid var(--borde);
-}
-
-.rp-demas h4 {
-  margin-bottom: 10px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.rp-demas ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 12px 16px;
-}
-
-.rp-demas li {
-  display: flex;
-  gap: 8px;
-  font-size: 14px;
-}
-
-.rp-demas b {
-  min-width: 28px;
-  color: var(--texto-suave);
-}
-
-.rp-demas small {
-  display: block;
 }
 
 .rp-tabla ~ .rp-ayuda {
@@ -501,11 +474,6 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
     grid-template-columns: 44px 92px minmax(0, 1fr);
     gap: 10px;
   }
-
-  .rp-botin {
-    grid-template-columns: 130px minmax(0, 1fr);
-    gap: 12px;
-  }
 }
 
 @media (max-width: 760px) {
@@ -551,6 +519,22 @@ button.rp-ficha:hover:not(:disabled) .rp-foto {
 
   .rp-botin {
     grid-column: 1 / -1;
+  }
+
+  .rp-fotos,
+  .rp-fotos > div {
+    gap: 8px;
+  }
+
+  .rp-pila .rp-imagen,
+  .p1 .rp-pila .rp-imagen {
+    width: 62px;
+    height: 100px;
+  }
+
+  .rp-pila .rp-imagen + .rp-imagen,
+  .p1 .rp-pila .rp-imagen + .rp-imagen {
+    margin-left: -44px;
   }
 
   .rp-contador {

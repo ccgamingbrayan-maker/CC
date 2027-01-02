@@ -60,11 +60,11 @@ export function formatearPicks(picks) {
   return `${picks.slice(0, -1).join(', ')} y ${picks[picks.length - 1]}`;
 }
 
-// Texto de un premio. De una carpeta divisible cada jugador recibe piezas, no la carpeta completa.
+// Texto de un premio. De un divisible cada jugador recibe piezas: con nombre ("1x Nami P-139") o, si no se escribieron, por turnos.
 export function describirPremio(premio) {
   const nombre = premio?.nombre || 'Premio';
   const cantidad = Math.max(1, Number(premio?.cantidad) || 1);
-  if (premio?.divisible !== true) return `${cantidad}x ${nombre}`;
+  if (premio?.divisible !== true || premio.pieza) return `${cantidad}x ${nombre}`;
 
   const picks = Array.isArray(premio.picks) ? premio.picks : [];
   const piezas = picks.length || cantidad;
@@ -209,6 +209,42 @@ export function repartirPiezas(numJugadores, piezas) {
   return turnos;
 }
 
+// Primero todos los sobres (de tienda, Winner y Tournament Pack) y después lo demás.
+const CATEGORIAS_SOBRE = ['sobres', 'kits de torneo', 'sobres de torneo'];
+export const esPremioSobre = (premio) => premio?.divisible !== true
+  && CATEGORIAS_SOBRE.includes(String(premio?.categoria || '').trim().toLowerCase());
+export const sobresPrimero = (premios) => [...premios].sort((a, b) => Number(esPremioSobre(b)) - Number(esPremioSobre(a)));
+
+// Los sobres que trae un divisible. Se entregan al top como cualquier otro sobre, pero ya están
+// pagos con el producto y salen de él, no del inventario de sobres.
+export function sobresIncluidos(producto, cantidad = 1) {
+  const sobres = new Map();
+  for (const pieza of producto?.piezas || []) {
+    if (!pieza.sobre) continue;
+    const id = `${producto.id}:${pieza.nombre}`;
+    const previo = sobres.get(id);
+    sobres.set(id, {
+      id, nombre: pieza.nombre, categoria: 'Sobres', imagen: pieza.imagen || producto.imagen,
+      valorCop: Math.max(0, Number(pieza.valorCop) || 0), stock: (previo?.stock || 0) + cantidad, producto: producto.nombre,
+    });
+  }
+  return [...sobres.values()];
+}
+export const valorSobresIncluidos = (producto) => sobresIncluidos(producto).reduce((total, x) => total + x.valorCop * x.stock, 0);
+
+// Las demás piezas de un divisible, de la más cara a la más barata; con 2 unidades sale cada una dos veces.
+// Sus precios se ajustan para que, con los sobres, sumen el del producto. Sin piezas escritas devuelve [].
+export function piezasPorPrecio(producto, cantidad = 1) {
+  const piezas = (producto?.piezas || []).filter((pieza) => !pieza.sobre);
+  const valor = (pieza) => Math.max(0, Number(pieza.valorCop) || 0);
+  const total = piezas.reduce((suma, pieza) => suma + valor(pieza), 0);
+  const precio = Math.max(0, (Number(producto?.valorCop) || 0) - valorSobresIncluidos(producto));
+  return [...piezas]
+    .sort((a, b) => valor(b) - valor(a))
+    .map((pieza) => ({ ...pieza, precio: valor(pieza), valorCop: total > 0 ? (valor(pieza) * precio) / total : precio / piezas.length }))
+    .flatMap((pieza) => Array(cantidad).fill(pieza));
+}
+
 const enteroPositivo = (valor) => Math.max(0, Math.floor(Number(valor) || 0));
 const precioDe = (producto) => Math.max(0, Number(producto?.valorCop) || 0);
 const stockDe = (producto) => (producto?.stock == null ? Infinity : enteroPositivo(producto.stock));
@@ -281,12 +317,17 @@ export function calcularReparto({
     gastado += precioSobre;
   }
 
+  const sobresPorPuesto = {};
   const entregar = (indice, producto, cantidad) => {
     const jugador = premiados[indice];
     const puesto = String(numeroPuesto(jugador.puesto));
     const costo = precioDe(producto) * cantidad;
     sumarA(premiosPorParticipante.get(jugador.id), { ...datosDe(producto), id: `${producto.id}-${puesto}`, puesto }, cantidad);
-    sumarA(productosConfigurados, { ...datosDe(producto), id: `reparto-${producto.id}-${puesto}`, puesto }, cantidad);
+    // Los sobres de un divisible ya salen del inventario con él.
+    if (!idsIncluidos.has(producto.id)) {
+      sumarA(productosConfigurados, { ...datosDe(producto), id: `reparto-${producto.id}-${puesto}`, puesto }, cantidad);
+    }
+    if (idsSobres.has(producto.id) || idsIncluidos.has(producto.id)) sobresPorPuesto[puesto] = (sobresPorPuesto[puesto] || 0) + cantidad;
     usar(producto, cantidad);
     valores[indice] += costo;
     gastado += costo;
@@ -311,8 +352,20 @@ export function calcularReparto({
     .map(({ producto, cantidad }) => ({ producto, cantidad: enteroPositivo(cantidad) }))
     .filter(({ producto, cantidad }) => producto && cantidad > 0 && precioDe(producto) > 0);
 
+  const incluidos = [];
+  const piezasElegidas = [];
+  const enOrden = ordenarParticipantesPorPuesto(jugadores);
+  const darPiezas = (piezas, alJugador) => repartirPiezas(enOrden.length, piezas).forEach((picks, i) => {
+    if (picks.length === 0) return;
+    const jugador = enOrden[i];
+    const puesto = numeroPuesto(jugador.puesto);
+    const valor = alJugador(premiosPorParticipante.get(jugador.id), picks, puesto ? String(puesto) : 'participante');
+    valorPiezas.set(jugador.id, (valorPiezas.get(jugador.id) || 0) + valor);
+  });
+
   for (const { producto, cantidad } of elegidos.filter((x) => x.producto.divisible === true)) {
-    const partes = Number(producto.partes);
+    const conNombre = producto.piezas?.length > 0;
+    const partes = conNombre ? producto.piezas.length : Number(producto.partes);
     if (!Number.isInteger(partes) || partes < 2) {
       throw new Error(`El producto divisible "${producto.nombre}" debe tener al menos 2 partes.`);
     }
@@ -321,22 +374,16 @@ export function calcularReparto({
       productosSinAsignar.push({ id: producto.id, nombre: producto.nombre, cantidad });
       continue;
     }
-    const enOrden = ordenarParticipantesPorPuesto(jugadores);
-    repartirPiezas(enOrden.length, partes * cantidad).forEach((picks, i) => {
-      if (picks.length === 0) return;
-      const jugador = enOrden[i];
-      const puesto = numeroPuesto(jugador.puesto);
-      premiosPorParticipante.get(jugador.id).push({
-        ...datosDe(producto),
-        id: `${producto.id}-piezas`,
-        cantidad: picks.length,
-        puesto: puesto ? String(puesto) : 'participante',
-        divisible: true,
-        partes,
-        picks,
+    const sobresDentro = sobresIncluidos(producto, cantidad);
+    incluidos.push(...sobresDentro);
+    if (conNombre) {
+      piezasElegidas.push(...piezasPorPrecio(producto, cantidad).map((pieza) => ({ producto, partes, pieza })));
+    } else {
+      darPiezas(partes * cantidad, (premios, picks, puesto) => {
+        premios.push({ ...datosDe(producto), id: `${producto.id}-piezas`, cantidad: picks.length, puesto, divisible: true, partes, picks });
+        return (precioDe(producto) / partes) * picks.length;
       });
-      valorPiezas.set(jugador.id, (valorPiezas.get(jugador.id) || 0) + (precioDe(producto) / partes) * picks.length);
-    });
+    }
     productosConfigurados.push({
       ...datosDe(producto),
       id: `reparto-${producto.id}`,
@@ -344,16 +391,48 @@ export function calcularReparto({
       puesto: 'divisible',
       divisible: true,
       partes,
+      // Con los precios del momento, para que un reparto guardado no cambie después.
+      ...(conNombre ? { piezas: producto.piezas } : {}),
     });
     usar(producto, cantidad);
-    gastado += costo;
-    costoProductosCOP += costo;
+    // Los sobres que trae se suman al entregarlos.
+    const costoSobres = sobresDentro.reduce((total, x) => total + x.valorCop * x.stock, 0);
+    gastado += costo - costoSobres;
+    costoProductosCOP += costo - costoSobres;
   }
+
+  // Las piezas de todos los divisibles van en una sola fila, de la más cara a la más barata.
+  piezasElegidas.sort((a, b) => b.pieza.precio - a.pieza.precio);
+  darPiezas(piezasElegidas.length, (premios, picks, puesto) => picks.reduce((total, pick) => {
+    const { producto, partes, pieza } = piezasElegidas[pick - 1];
+    const igual = premios.find((x) => x.pieza && x.catalogoId === producto.id && x.nombre === pieza.nombre);
+    if (igual) {
+      igual.cantidad += 1;
+      igual.picks.push(pick);
+    } else {
+      premios.push({
+        ...datosDe(producto),
+        id: `${producto.id}-pieza-${pick}`,
+        nombre: pieza.nombre,
+        imagen: pieza.imagen || producto.imagen,
+        valorCop: Math.round(pieza.valorCop),
+        cantidad: 1,
+        puesto,
+        divisible: true,
+        partes,
+        picks: [pick],
+        pieza: true,
+        producto: producto.nombre,
+      });
+    }
+    return total + pieza.valorCop;
+  }, 0));
+  const idsIncluidos = new Set(incluidos.map((x) => x.id));
 
   objetivos = pesos.map((peso) => ((poolRestanteCOP - gastado) * peso) / 100);
   const enteros = elegidos.filter((x) => x.producto.divisible !== true && !idsSobres.has(x.producto.id));
   if (asignaciones) {
-    const disponibles = [...sobresElegidos, ...enteros.map((x) => x.producto)];
+    const disponibles = [...incluidos, ...sobresElegidos, ...enteros.map((x) => x.producto)];
     premiados.forEach((jugador, i) => {
       for (const producto of disponibles) {
         const cantidad = enteroPositivo(asignaciones[jugador.id]?.[producto.id]);
@@ -361,6 +440,7 @@ export function calcularReparto({
       }
     });
   } else {
+    for (const sobre of incluidos) for (let i = 0; i < sobre.stock; i += 1) entregar(siguientePuesto(precioDe(sobre)), sobre, 1);
     enteros.sort((a, b) => precioDe(b.producto) - precioDe(a.producto));
     for (const { producto, cantidad } of enteros) {
       for (let unidad = 0; unidad < cantidad; unidad += 1) {
@@ -417,11 +497,6 @@ export function calcularReparto({
     });
   }
 
-  const sobresPorPuesto = {};
-  for (const x of productosConfigurados) {
-    if (!idsSobres.has(x.catalogoId) || x.puesto === 'rifa') continue;
-    sobresPorPuesto[x.puesto] = (sobresPorPuesto[x.puesto] || 0) + x.cantidad;
-  }
   const diferencia = Math.round(poolRestanteCOP - gastado);
   return {
     numJugadores,
@@ -446,6 +521,7 @@ export function calcularReparto({
       .map(({ producto, cantidad }) => ({ id: producto.id, nombre: producto.nombre, necesarios: cantidad, stock: stockDe(producto) })),
     productosConfigurados,
     productosSinAsignar,
+    sobresIncluidos: incluidos,
     premiosPorParticipante,
   };
 }

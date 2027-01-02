@@ -48,7 +48,7 @@ const CONTENIDO = {
     incluye: ["2 mazos listos para jugar, de Luffy y de Ace, con 51 cartas y 10 cartas DON!! cada uno", "1 sobre de OP17, de 12 cartas", "2 cajas para los mazos", "1 tapete para 2 jugadores", "2 guías para aprender a jugar"],
   },
   [`${FOTOS}heroines-gift.webp`]: {
-    fotos: [...fotosDe("heroines", HEROINAS), { imagen: `${FOTOS}sobre-eb05.webp`, texto: "Sobre de EB05" }],
+    fotos: [...fotosDe("heroines", HEROINAS), { imagen: `${FOTOS}sobre-eb05.webp`, texto: "Sobre de EB05" }, { imagen: `${FOTOS}heroines-protectores.webp`, texto: "Protectores de Nami y Robin" }],
     incluye: ["2 sobres de EB05, de 12 cartas cada uno", `10 cartas promocionales: ${HEROINAS.map(([, nombre]) => nombre).join(", ")}`, "70 protectores con diseño especial"],
   },
   [`${FOTOS}gift-of-the-rift.webp`]: {

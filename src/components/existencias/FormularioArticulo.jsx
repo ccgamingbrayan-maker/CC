@@ -6,13 +6,13 @@ import Campo from '../ui/Campo.jsx';
 import Modal from '../ui/Modal.jsx';
 import CampoFoto from './CampoFoto.jsx';
 
-const CATEGORIAS = ['Playmats', 'Fundas / Sleeves', 'Deck Boxes', 'Cartas Promo', 'Accesorios', 'Sobres'];
+const CATEGORIAS = ['Sobres', 'Cartas', 'Cartas Promo', 'Accesorios', 'Playmats', 'Fundas / Sleeves', 'Deck Boxes'];
 
 // Artículo que solo está en el prize wall. onGuardar(datos) responde true si quedó guardado.
 export default function FormularioArticulo({ articulo, encabezado, error, ocupado, onGuardar, onCerrar }) {
   const [f, setF] = useState({
     nombre: articulo?.nombre ?? '', categoria: articulo?.categoria ?? 'Accesorios', costoCcCoins: String(articulo?.costoCcCoins ?? 10),
-    stock: String(articulo?.stock ?? 1), imagen: articulo?.imagen ?? '', descripcion: articulo?.descripcion ?? '',
+    stock: String(articulo?.stock ?? 1), imagen: articulo?.imagen ?? '', descripcion: articulo?.descripcion ?? '', coleccion: articulo?.coleccion ?? '',
   });
   const campo = (id) => ({ value: f[id], onChange: (e) => setF({ ...f, [id]: e.target.value }) });
 
@@ -45,6 +45,7 @@ export default function FormularioArticulo({ articulo, encabezado, error, ocupad
         <Campo etiqueta='Categoría' como='select' {...campo('categoria')}>
           {CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
         </Campo>
+        <Campo etiqueta='Colección (opcional)' maxLength={60} ayuda='Los premios de la misma colección salen juntos en el prize wall.' {...campo('coleccion')} />
         <Campo etiqueta='Descripción (opcional)' {...campo('descripcion')} />
         <CampoFoto valor={f.imagen} onCambiar={(imagen) => setF({ ...f, imagen })} />
       </form>

@@ -3,6 +3,7 @@ import {
   KITS_POR_MES,
   PACKS_POR_KIT,
   describirPremio,
+  sobresPrimero,
   esKitGratuito,
   kitsParaTorneo,
   numeroPuesto,
@@ -151,6 +152,7 @@ function mapTorneo(row, movs) {
     notas: row.notas || '',
     productosPremios: Array.isArray(row.productos_premios) ? row.productos_premios : [],
     productoBasePremioId: row.producto_base_premio_id || null,
+    premioAdicionalId: row.premio_adicional_id || null,
     stockPremiosDescontado: !!row.stock_premios_descontado,
     ganadorRifa: ganador
       ? { id: ganador.id, nombre: ganador.nombre, nickname: ganador.nickname || ganador.nombre, puesto: ganador.puesto }
@@ -360,6 +362,7 @@ export async function guardarTorneo(registro) {
     actualizado_en: new Date().toISOString(),
   };
   if (Array.isArray(registro.productosPremios)) fila.productos_premios = registro.productosPremios;
+  if (registro.premioAdicionalId !== undefined) fila.premio_adicional_id = registro.premioAdicionalId || null;
   if (registro.productoBasePremioId !== undefined) fila.producto_base_premio_id = registro.productoBasePremioId || null;
 
   const { data: guardado, error } = await supabase.from('torneos').upsert(fila).select('nombre').single();
@@ -411,11 +414,13 @@ const mapCatalogo = (r) => ({
   notas: r.notas || '',
   divisible: r.divisible === true,
   partes: r.partes == null ? null : Number(r.partes),
+  piezas: Array.isArray(r.piezas) ? r.piezas : [],
 });
 
 const aFilaCatalogo = (p) => {
   const divisible = p.divisible === true;
-  const partes = divisible ? Number(p.partes) : null;
+  const piezas = divisible ? (p.piezas || []).map((x) => ({ nombre: String(x.nombre || '').trim(), imagen: limpio(x.imagen), valorCop: Math.max(0, numero(x.valorCop)), ...(x.sobre ? { sobre: true } : {}), ...(entero(x.tcg) > 0 ? { tcg: entero(x.tcg) } : {}) })).filter((x) => x.nombre) : [];
+  const partes = divisible ? piezas.length || Number(p.partes) : null;
   if (divisible && (!Number.isInteger(partes) || partes < 2)) {
     throw new Error('Un producto divisible debe tener al menos 2 partes enteras.');
   }
@@ -431,6 +436,7 @@ const aFilaCatalogo = (p) => {
     notas: limpio(p.notas),
     divisible,
     partes,
+    piezas: piezas.length > 0 ? piezas : null,
     actualizado_en: new Date().toISOString(),
   };
 };
@@ -604,12 +610,12 @@ export async function guardarReparticionPersonalizadaTorneo(torneoId, reparto, p
 
   const premios = torneo.participantes.map((participante) => {
     const puesto = numeroPuesto(participante.puesto);
-    const productos = [
+    const productos = sobresPrimero([
       ...(reparto.premiosPorParticipante.get(participante.id) || []),
       ...productosGratis.filter((producto) => (
         producto.jugadorId ? producto.jugadorId === participante.id : aplicaProductoAlPuesto(producto, puesto)
       )),
-    ];
+    ]);
     return { inscripcion: participante.id, premio: resumirProductos(productos), productos };
   });
 
@@ -663,7 +669,7 @@ export async function sortearRifaTorneo(torneoId) {
   for (const p of participantes) {
     const teniaRifa = (p.productosPremios || []).some((producto) => producto.puesto === 'rifa');
     if (p.id !== ganador.id && !teniaRifa) continue;
-    const productos = (p.productosPremios || []).filter((producto) => producto.puesto !== 'rifa');
+    let productos = (p.productosPremios || []).filter((producto) => producto.puesto !== 'rifa');
     if (p.id === ganador.id) {
       productos.push({
         ...productoRifa,
@@ -673,6 +679,7 @@ export async function sortearRifaTorneo(torneoId) {
         puesto: 'rifa',
       });
     }
+    productos = sobresPrimero(productos);
     const { error } = await supabase
       .from('torneo_inscripciones')
       .update({ premio_ganado: resumirProductos(productos), productos_premios: productos })
@@ -708,6 +715,7 @@ export const mapPrizeWall = (r) => {
     id: r.id,
     nombre: r.nombre,
     categoria: r.categoria || 'Accesorios',
+    coleccion: r.coleccion || '',
     costoCcCoins: costo,
     equivalenteCop: numero(r.valor_cop, costo * VALOR_COIN_COP) || costo * VALOR_COIN_COP,
     stock: r.stock || 0,
@@ -730,6 +738,7 @@ export async function guardarItemPrizeWall(item) {
     id: item.id || nuevoId('pw'),
     nombre,
     categoria: limpio(item.categoria) || 'Accesorios',
+    coleccion: limpio(item.coleccion),
     costo_coins: costo,
     valor_cop: numero(item.equivalenteCop) || costo * VALOR_COIN_COP,
     stock: Math.max(0, entero(item.stock)),

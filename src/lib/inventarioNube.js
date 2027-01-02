@@ -37,7 +37,7 @@ export async function cargarInventario() {
     id: x.id, nombre: x.nombre, detalle: [x.juego, x.categoria].filter(Boolean).join(', '), grupo: x.juego?.replace(/ TCG$/, ''), imagen: foto.get(x.id), cantidad: x.stock, precio: Number(x.valor_cop) || 0,
   }));
   const articulos = muro.map((x) => ({
-    id: x.id, nombre: x.nombre, detalle: x.categoria || 'Accesorios', grupo: 'Prize wall', imagen: x.imagen, cantidad: x.stock, precio: x.costo_coins, articulo: mapPrizeWall(x),
+    id: x.id, nombre: x.nombre, detalle: [x.categoria || 'Accesorios', x.coleccion].filter(Boolean).join(', '), grupo: 'Prize wall', imagen: x.imagen, cantidad: x.stock, precio: x.costo_coins, articulo: mapPrizeWall(x),
   }));
   return {
     productos: unirInventario(cartas, accesorios, privados, juegos, { premios, vinculos, articulos, vinculosMuro }),

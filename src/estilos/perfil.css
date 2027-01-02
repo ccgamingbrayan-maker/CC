@@ -351,8 +351,8 @@
 }
 
 .torneo-premios img {
-  width: 40px;
-  height: 40px;
+  width: 56px;
+  height: 80px;
   border-radius: var(--radio-1);
   object-fit: contain;
 }

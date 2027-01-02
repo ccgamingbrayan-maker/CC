@@ -3,9 +3,9 @@ import { COSTO_INSCRIPCION_DEFECTO, LUGAR_DEFECTO, siguienteNombreTorneo } from 
 import Boton from "../ui/Boton.jsx";
 import Campo from "../ui/Campo.jsx";
 import Modal from "../ui/Modal.jsx";
-import { ESTADOS_TORNEO, JUEGOS_TORNEO } from "./util.js";
+import { ESTADOS_TORNEO, JUEGOS_TORNEO, pesos } from "./util.js";
 
-export default function FormularioTorneo({ torneo, torneos, ocupado, onCerrar, onGuardar }) {
+export default function FormularioTorneo({ torneo, torneos, catalogo, ocupado, onCerrar, onGuardar }) {
   const [form, setForm] = useState(() => ({
     juego: torneo?.juego || "One Piece TCG",
     formato: torneo?.formato || "Estándar Suizo",
@@ -17,10 +17,14 @@ export default function FormularioTorneo({ torneo, torneos, ocupado, onCerrar, o
     gastos: String(torneo?.gastosEvento ?? 0),
     estado: torneo?.estado || "proximo",
     notas: torneo?.notas || "",
+    adicional: torneo?.premioAdicionalId || "",
   }));
   const campo = (id) => ({ value: form[id], onChange: (e) => setForm({ ...form, [id]: e.target.value }) });
 
   const nombre = torneo && form.juego === torneo.juego ? torneo.nombre : siguienteNombreTorneo(torneos, form.juego);
+
+  const divisibles = catalogo.filter((p) => p.divisible && p.juego === form.juego && (p.stock > 0 || p.id === form.adicional));
+  const adicional = divisibles.some((p) => p.id === form.adicional) ? form.adicional : "";
 
   function guardar(e) {
     e.preventDefault();
@@ -35,6 +39,7 @@ export default function FormularioTorneo({ torneo, torneos, ocupado, onCerrar, o
       gastosEvento: Number(form.gastos) || 0,
       estado: form.estado,
       notas: form.notas.trim(),
+      premioAdicionalId: adicional || null,
     });
   }
 
@@ -61,6 +66,19 @@ export default function FormularioTorneo({ torneo, torneos, ocupado, onCerrar, o
         <Campo etiqueta="Formato" {...campo("formato")} />
         <Campo etiqueta="Inscripción (COP)" type="number" required {...campo("costo")} />
         <Campo etiqueta="Cupo de jugadores" type="number" {...campo("cupo")} />
+        {divisibles.length > 0 && (
+          <Campo
+            className="tor-ancho"
+            etiqueta="Premio adicional para dividir (opcional)"
+            como="select"
+            ayuda="Sale del pozo, así que sube la inscripción. Se reparte por piezas: la más cara al 1° y así en orden."
+            {...campo("adicional")}
+            value={adicional}
+          >
+            <option value="">Ninguno</option>
+            {divisibles.map((p) => <option key={p.id} value={p.id}>{p.nombre}, {pesos(p.valorCop)}, {p.partes} piezas</option>)}
+          </Campo>
+        )}
         <Campo className="tor-ancho" etiqueta="Lugar" required {...campo("lugar")} />
         <Campo etiqueta="Gastos del torneo (COP)" type="number" {...campo("gastos")} />
         <Campo etiqueta="Notas (opcional)" {...campo("notas")} />

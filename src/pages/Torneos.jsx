@@ -637,7 +637,7 @@ export default function Torneos() {
       )}
 
       {formulario && (
-        <FormularioTorneo torneo={formulario.torneo} torneos={torneos} ocupado={ocupado} onCerrar={() => setFormulario(null)} onGuardar={handleGuardarTorneo} />
+        <FormularioTorneo torneo={formulario.torneo} torneos={torneos} catalogo={catalogoPremios} ocupado={ocupado} onCerrar={() => setFormulario(null)} onGuardar={handleGuardarTorneo} />
       )}
 
       {importacion && (

@@ -135,6 +135,7 @@ function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepar
       .map(describirPremio)
       .join(", ");
   };
+  const adicional = !saldo && catalogo.find((p) => p.id === torneo.premioAdicionalId);
   const ganador = torneo.ganadorRifa;
   const kits = resumirKits(saldo ? productos : kitsParaTorneo(catalogo, torneo.juego, torneo.participantes || []).productos);
 
@@ -156,6 +157,12 @@ function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepar
             <span>{premioDe(puesto) || "Sin premio asignado"}</span>
           </li>
         ))}
+        {adicional && (
+          <li>
+            <strong>Extra</strong>
+            <span>{adicional.nombre}<span className="cuenta-nota">{calculo.productosSinAsignar.length > 0 || adicional.stock <= 0 ? (adicional.stock > 0 ? "El pozo no alcanza para este premio." : "Está agotado.") : `${adicional.partes} piezas, la más cara para el 1° y así en orden.`}</span></span>
+          </li>
+        )}
         {kits.length > 0 && (
           <li>
             <strong>Kits</strong>
@@ -234,9 +241,10 @@ export default function GestionTorneo({
 }) {
   const [tab, setTab] = useState("jugadores");
   const [inscribiendo, setInscribiendo] = useState(false);
-  const calculo = estimarReparto(torneo.participantes || [], catalogo, torneo.juego, torneo.costoInscripcion, torneo.productoBasePremioId);
+  const calculo = estimarReparto(torneo.participantes || [], catalogo, torneo.juego, torneo.costoInscripcion, torneo.productoBasePremioId,
+    catalogo.find((p) => p.id === torneo.premioAdicionalId));
   const sobres = saldo
-    ? (torneo.productosPremios || []).filter(esSobreEntregado).reduce((total, x) => total + (Number(x.cantidad) || 0), 0)
+    ? [...(torneo.productosPremios || []).filter((x) => x.puesto === "rifa"), ...(torneo.participantes || []).flatMap((p) => (p.productosPremios || []).filter((x) => x.puesto !== "rifa"))].filter(esSobreEntregado).reduce((total, x) => total + (Number(x.cantidad) || 0), 0)
     : calculo.totalSobresTienda;
   const [estado, tono] = ESTADOS_TORNEO[torneo.estado] ?? [torneo.estado];
   const fecha = torneo.fecha

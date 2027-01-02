@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Minus, Package, PackageCheck, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { pesos } from '../../lib/pesos.js';
-import { faltanTorneo, seVende } from '../../lib/inventario.js';
+import { contarParte, faltanTorneo, seVende } from '../../lib/inventario.js';
 import CampoDinero from '../ui/CampoDinero.jsx';
 import Boton from '../ui/Boton.jsx';
 import Cajon from '../ui/Cajon.jsx';
@@ -94,11 +94,11 @@ export default function PanelProducto({ producto: p, haySiguiente, error, ocupad
             <dl>
               <div>
                 <dt>Torneo</dt>
-                <dd>{p.torneo ? `${p.torneo.cantidad} a ${pesos(p.torneo.precio)}` : 'Nada'}{faltan > 0 && <span className='exi-pendiente'>faltan {faltan}</span>}</dd>
+                <dd>{p.torneo ? `${contarParte(p.torneo)} a ${pesos(p.torneo.precio)}` : 'Nada'}{faltan > 0 && <span className='exi-pendiente'>faltan {faltan}</span>}</dd>
               </div>
               <div>
                 <dt>Prize wall</dt>
-                <dd>{p.muro ? `${p.muro.cantidad} a ${p.muro.precio} CC Coins` : 'Nada'}</dd>
+                <dd>{p.muro ? `${contarParte(p.muro)} a ${p.muro.precio} CC Coins` : 'Nada'}</dd>
               </div>
             </dl>
             <Boton variante='secundario' disabled={ocupado} onClick={onRepartir}>{p.torneo || p.muro ? 'Cambiar lo apartado' : 'Apartar para torneo o prize wall'}</Boton>

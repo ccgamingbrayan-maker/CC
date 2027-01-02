@@ -40,12 +40,13 @@ export function enlaceWhatsapp(telefono) {
 export const esSobreEntregado = (producto) => producto.divisible !== true && Number(producto.valorCop) > 0
   && String(producto.categoria || "").trim().toLowerCase() === "sobres";
 
-// Mismo cálculo del reparto real, sin productos elegidos: así la estimación coincide.
-export function estimarReparto(participantes, catalogo, juego, costo, sobreBaseId = null) {
+// Mismo cálculo del reparto real, con el premio adicional si el torneo tiene uno: así la estimación coincide.
+export function estimarReparto(participantes, catalogo, juego, costo, sobreBaseId = null, adicional = null) {
   const sobre = seleccionarSobreBase(catalogo, sobreBaseId, juego, PRECIO_SOBRE_DEFECTO);
   return calcularReparto({
     participantes,
     sobres: [sobre || { id: "sobre-estimado", nombre: "Sobre de tienda", valorCop: PRECIO_SOBRE_DEFECTO }],
     costoInscripcion: costo,
+    productos: adicional?.stock > 0 ? [{ producto: adicional, cantidad: 1 }] : [],
   });
 }

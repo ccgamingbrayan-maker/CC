@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, PackageSearch, Plus, Search, Tags } from 'lucide-react';
 import { KITS_POR_MES, PACKS_POR_KIT } from '../lib/distribucionPremios.js';
+import { agruparMuro } from '../lib/muro.js';
 import { pesos } from '../lib/pesos.js';
 import { LUGARES, PENDIENTES, agruparInventario, filtrarInventario, resumirInventario } from '../lib/inventario.js';
 import { borrarPropio, borrarPublicado, cargarInventario, crearPreventa, guardarConteo, guardarPropio, leerFotosPesadas, leerPublicado, publicarPropio, recibirPreventa, repartirProducto, separarProducto } from '../lib/inventarioNube.js';
@@ -156,8 +157,13 @@ export default function Inventario() {
     );
   }
 
-  const productos = leidos.map((p) => (p.imagen || !fotos[p.clave] ? p : { ...p, imagen: fotos[p.clave] }));
-  const grupos = agruparInventario(filtrarInventario(productos, { lugar, pendiente, texto }));
+  const productos = leidos.map((p) => ({
+    ...p,
+    imagen: p.imagen || fotos[p.clave],
+    torneo: p.torneo && { ...p.torneo, imagen: p.torneo.imagen || fotos[`premio-${p.torneo.id}`] },
+  }));
+  const filtrados = filtrarInventario(productos, { lugar, pendiente, texto });
+  const grupos = lugar === 'muro' ? agruparMuro(filtrados, (p) => (p.muro ?? p).articulo) : agruparInventario(filtrados);
   const visibles = grupos.flatMap((g) => g.productos);
   const total = resumirInventario(productos);
   const sinCosto = productos.filter(PENDIENTES.costo.pasa).length;

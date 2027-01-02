@@ -8,12 +8,14 @@ import {
   formatearPicks,
   kitsParaTorneo,
   ordenarParticipantesPorPuesto,
+  piezasPorPrecio,
   puestosQuePremia,
   repartirPiezas,
   repartoDesactualizado,
   resumirKits,
   seleccionarSobreBase,
 } from './distribucionPremios.js';
+import { conPreciosDeHoy } from './preciosPremios.js';
 
 const EB05 = { id: 'eb05', nombre: 'EB05', categoria: 'Sobres', valorCop: 21000, stock: 144 };
 const OP18 = { id: 'op18', nombre: 'OP18', categoria: 'Sobres', valorCop: 20000, stock: 288 };
@@ -222,4 +224,53 @@ test('la carpeta solo cabe cuando la asistencia deja sobres para todo el top', (
   };
   for (const n of [2, 4, 5, 6, 7, 8, 9]) assert.equal(cabe(n), false, `${n} jugadores`);
   for (const n of [12, 14, 16, 24]) assert.equal(cabe(n), true, `${n} jugadores`);
+});
+
+test('un divisible con piezas da la más cara al primero y sigue en orden', () => {
+  const LIVE = {
+    id: 'live', nombre: 'Live Action', categoria: 'Cartas Promo', valorCop: 140000, stock: 1, divisible: true, partes: 7, imagen: 'caja.webp',
+    piezas: [5, 27, 3, 22, 7, 3, 3].map((n, i) => ({ nombre: `C${i}-${n}`, imagen: `${i}.webp`, valorCop: n * 2000 })),
+  };
+  const piezas = (r, j) => r.premiosPorParticipante.get(j).filter((x) => x.pieza);
+  const doce = calcularReparto({ participantes: jugadoresDe(12), costoInscripcion: 40000, sobres: [OP18], productos: [{ producto: LIVE, cantidad: 1 }] });
+  assert.deepEqual(jugadoresDe(12).map((j) => piezas(doce, j.id).map((x) => x.valorCop)), [[54000], [44000], [14000], [10000], [6000], [6000], [6000], [], [], [], [], []]);
+  assert.equal(describirPremio(piezas(doce, 'j1')[0]), '1x C1-27');
+  assert.equal(piezas(doce, 'j1')[0].imagen, '1.webp');
+  assert.equal(doce.productosConfigurados.find((x) => x.catalogoId === 'live').cantidad, 1);
+  const cinco = calcularReparto({ participantes: jugadoresDe(5), costoInscripcion: 60000, sobres: [OP18], productos: [{ producto: LIVE, cantidad: 1 }] });
+  assert.deepEqual(jugadoresDe(5).map((j) => piezas(cinco, j.id).length), [2, 2, 1, 1, 1]);
+  assert.deepEqual(piezasPorPrecio({ ...LIVE, valorCop: 280000 }, 2).slice(0, 3).map((x) => x.valorCop), [108000, 108000, 88000]);
+  assert.deepEqual(piezasPorPrecio(CAJA), []);
+});
+
+test('los sobres de un divisible van al top como sobres normales y no salen del inventario de sobres', () => {
+  const GIFT = {
+    id: 'gift', nombre: 'Gift', categoria: 'Cajas / Displays', valorCop: 200000, stock: 2, divisible: true, partes: 4,
+    piezas: [
+      { nombre: 'Sobre EB05', valorCop: 21000, sobre: true }, { nombre: 'Sobre EB05', valorCop: 21000, sobre: true },
+      { nombre: 'Hina', valorCop: 2000 }, { nombre: 'Nami', valorCop: 18000 },
+    ],
+  };
+  const MINI = { ...GIFT, id: 'mini', nombre: 'Mini', valorCop: 60000, piezas: [{ nombre: 'Sobre OP17', valorCop: 20000, sobre: true }, { nombre: 'Sobre OP17', valorCop: 20000, sobre: true }, { nombre: 'Caja', valorCop: 14000 }, { nombre: 'Carta', valorCop: 6000 }] };
+  const armar = (productos, asignaciones = null) => calcularReparto({ participantes: jugadoresDe(12), costoInscripcion: 50000, sobres: [OP18], productos, asignaciones });
+  const r = armar([{ producto: GIFT, cantidad: 1 }, { producto: MINI, cantidad: 1 }]);
+  const de = (j) => r.premiosPorParticipante.get(j);
+  assert.deepEqual(['j1', 'j2', 'j3', 'j4'].map((j) => de(j).find((x) => x.pieza)?.nombre), ['Nami', 'Caja', 'Carta', 'Hina']);
+  const dentro = [...r.premiosPorParticipante.values()].flat().filter((x) => /^Sobre/.test(x.nombre));
+  assert.equal(dentro.reduce((t, x) => t + x.cantidad, 0), 4);
+  assert.ok(dentro.every((x) => !x.divisible && x.categoria === 'Sobres' && Number(x.puesto) <= 4));
+  assert.ok(!r.productosConfigurados.some((x) => /^Sobre/.test(x.nombre)));
+  const entregado = r.productosConfigurados.reduce((t, x) => t + x.valorCop * x.cantidad, 0);
+  assert.equal(r.montoCcCoinsCOP + entregado + r.saldoRestanteCOP, r.totalInscripcionCOP);
+  for (let i = 1; i < 4; i += 1) assert.ok(r.valorPorPremiado[i] <= r.valorPorPremiado[i - 1]);
+  const otra = armar([{ producto: GIFT, cantidad: 1 }, { producto: MINI, cantidad: 1 }], asignacionesDesdePremios(r.premiosPorParticipante));
+  assert.deepEqual(otra.premiosPorParticipante, r.premiosPorParticipante);
+  assert.equal(otra.saldoRestanteCOP, r.saldoRestanteCOP);
+});
+
+test('los precios del mercado cambian el orden de las piezas sin cambiar el total', () => {
+  const p = { id: 'x', valorCop: 100000, piezas: [{ nombre: 'A', valorCop: 30000, tcg: 1 }, { nombre: 'B', valorCop: 10000, tcg: 2 }, { nombre: 'Caja', valorCop: 10000 }] };
+  const hoy = piezasPorPrecio(conPreciosDeHoy(p, { 1: 20000, 2: 70000 }));
+  assert.deepEqual(hoy.map((x) => [x.nombre, x.valorCop]), [['B', 70000], ['A', 20000], ['Caja', 10000]]);
+  assert.equal(conPreciosDeHoy(p, {}), p);
 });

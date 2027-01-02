@@ -306,6 +306,19 @@
   margin-bottom: var(--esp-4);
 }
 
+.tor-seccion {
+  margin: var(--esp-5) 0 var(--esp-2);
+  font-size: 22px;
+  font-stretch: 80%;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.tor-seccion span {
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
 .tor-productos li {
   display: flex;
   flex-wrap: wrap;
@@ -368,6 +381,34 @@
 
 .tor-ancho {
   grid-column: 1 / -1;
+}
+
+.tor-piezas {
+  display: grid;
+  gap: var(--esp-2);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tor-piezas legend {
+  font-weight: 700;
+}
+
+.tor-piezas > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+  gap: var(--esp-2);
+  padding-bottom: var(--esp-2);
+  border-bottom: 1px solid var(--borde);
+}
+
+.tor-piezas > div > label {
+  grid-column: 1 / -1;
+}
+
+.tor-piezas > .ui-boton {
+  justify-self: start;
 }
 
 .tor-subir {
@@ -583,4 +624,18 @@
 
 .tor-detectados .ui-tabla {
   margin: var(--esp-3) 0 var(--esp-4);
+}
+
+@media (max-width: 700px) {
+  .tor-muro li {
+    display: grid;
+    grid-template: "foto producto boton" auto "foto valor quedan" auto / 56px minmax(0, 1fr) auto;
+    gap: var(--esp-1) var(--esp-3);
+  }
+
+  .tor-muro .tor-foto { grid-area: foto; }
+  .tor-muro .tor-producto { grid-area: producto; }
+  .tor-muro .tor-valor { grid-area: valor; }
+  .tor-muro .tor-quedan { grid-area: quedan; text-align: right; }
+  .tor-muro .tor-botones { grid-area: boton; }
 }
