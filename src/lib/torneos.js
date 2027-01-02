@@ -10,6 +10,7 @@ import {
   seleccionarSobreBase,
   winsDe,
 } from './distribucionPremios.js';
+import { subirFotoPremio } from './fotosCartas.js';
 import { SEDE } from './tienda.js';
 
 export { numeroPuesto };
@@ -18,7 +19,7 @@ export { numeroPuesto };
 // Constantes
 // ---------------------------------------------------------------------------
 export const LUGAR_DEFECTO = `Sede CCGamingStore (${SEDE})`;
-const VALOR_COIN_COP = 2000;
+export const VALOR_COIN_COP = 2000;
 export const PRECIO_SOBRE_DEFECTO = 22000;
 export const COSTO_INSCRIPCION_DEFECTO = 27000;
 // El número lo pone la base al crear el torneo; esto solo adelanta cómo se va a llamar.
@@ -27,8 +28,8 @@ export function siguienteNombreTorneo(torneos, juego) {
   return `${juego === 'Riftbound TCG' ? 'RBCC' : 'OPCC'}#${ultimo + 1}`;
 }
 
-export const JUEGOS_TORNEO = ['One Piece TCG', 'Riftbound TCG'];
-export const ESTADOS_TORNEO = ['proximo', 'en_curso', 'finalizado', 'cancelado'];
+const JUEGOS_TORNEO = ['One Piece TCG', 'Riftbound TCG'];
+const ESTADOS_TORNEO = ['proximo', 'en_curso', 'finalizado', 'cancelado'];
 
 const KITS_MENSUALES = [
   {
@@ -52,9 +53,6 @@ const KITS_MENSUALES = [
     notas: `${KITS_POR_MES * PACKS_POR_KIT} al mes, ${PACKS_POR_KIT} por torneo: 1 para cada jugador del 2° al ${1 + PACKS_POR_KIT}°`,
   },
 ];
-
-// Ultimo catalogo cargado; lo usa obtenerResumenStockTorneo, que es sincrona.
-let catalogoCache = [];
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -142,7 +140,6 @@ function mapTorneo(row, movs) {
     nombre: row.nombre,
     numero: row.numero,
     juego: row.juego,
-    juegoId: row.juego_id,
     formato: row.formato || '',
     fecha: fechaParaInput(row.fecha),
     lugar: row.lugar || '',
@@ -155,7 +152,6 @@ function mapTorneo(row, movs) {
     productosPremios: Array.isArray(row.productos_premios) ? row.productos_premios : [],
     productoBasePremioId: row.producto_base_premio_id || null,
     stockPremiosDescontado: !!row.stock_premios_descontado,
-    fechaUltimoDescuentoStock: row.fecha_descuento_stock || null,
     ganadorRifa: ganador
       ? { id: ganador.id, nombre: ganador.nombre, nickname: ganador.nickname || ganador.nombre, puesto: ganador.puesto }
       : null,
@@ -442,107 +438,76 @@ const aFilaCatalogo = (p) => {
 export async function listarCatalogoPremios() {
   const { data, error } = await supabase.from('catalogo_premios').select('*').order('creado_en', { ascending: false });
   check(error);
-  catalogoCache = (data || []).map(mapCatalogo);
-  return catalogoCache;
+  return (data || []).map(mapCatalogo);
+}
+
+// Un producto completo, con su foto, para editarlo.
+export async function leerProductoCatalogo(id) {
+  const { data, error } = await supabase.from('catalogo_premios').select('*').eq('id', id).maybeSingle();
+  check(error);
+  if (!data) throw new Error('Ese producto ya no existe.');
+  return mapCatalogo(data);
 }
 
 export async function guardarProductoCatalogo(producto) {
   const fila = aFilaCatalogo(producto);
   if (!fila.nombre) throw new Error('El nombre del producto es obligatorio.');
+  // La foto va a los archivos de la tienda: dentro de la tabla se descarga entera en cada consulta.
+  if (fila.imagen?.startsWith('data:')) fila.imagen = await subirFotoPremio(supabase, fila.id, fila.imagen);
   const { error } = await supabase.from('catalogo_premios').upsert(fila);
   check(error);
-  return mapCatalogo(fila);
 }
 
 export async function eliminarProductoCatalogo(id) {
   const { error } = await supabase.from('catalogo_premios').delete().eq('id', id);
   check(error);
-  return listarCatalogoPremios();
 }
 
-export async function ajustarStockCatalogo(id, delta) {
-  const { data, error } = await supabase.from('catalogo_premios').select('*').eq('id', id).maybeSingle();
-  check(error);
-  if (!data) return null;
-  const stock = Math.max(0, (data.stock || 0) + delta);
-  const r = await supabase.from('catalogo_premios').update({ stock, actualizado_en: new Date().toISOString() }).eq('id', id);
-  check(r.error);
-  return { ...mapCatalogo(data), stock };
+// Suma y responde si el producto existe. Solo escribe si nadie lo cambió entre medio.
+async function sumarStock(id, cantidad) {
+  for (let intento = 0; intento < 3; intento += 1) {
+    const { data, error } = await supabase.from('catalogo_premios').select('stock').eq('id', id).maybeSingle();
+    check(error);
+    if (!data) return false;
+    const r = await supabase.from('catalogo_premios').update({ stock: data.stock + cantidad, actualizado_en: new Date().toISOString() })
+      .eq('id', id).eq('stock', data.stock).select('stock');
+    check(r.error);
+    if (r.data.length > 0) return true;
+  }
+  throw new Error('El stock cambió mientras lo ajustabas. Inténtalo de nuevo.');
 }
 
 // Suma los kits del mes al stock que ya haya.
 export async function cargarKitsMensualesBandai() {
   for (const kit of KITS_MENSUALES) {
-    const { data, error } = await supabase.from('catalogo_premios').select('id, stock').eq('id', kit.id).maybeSingle();
+    if (await sumarStock(kit.id, kit.stock)) continue;
+    const { error } = await supabase.from('catalogo_premios').insert(aFilaCatalogo(kit));
     check(error);
-    if (data) {
-      const r = await supabase.from('catalogo_premios').update({ stock: (data.stock || 0) + kit.stock, actualizado_en: new Date().toISOString() }).eq('id', kit.id);
-      check(r.error);
-    } else {
-      const r = await supabase.from('catalogo_premios').insert(aFilaCatalogo(kit));
-      check(r.error);
-    }
   }
-  return listarCatalogoPremios();
 }
 
 // ---------------------------------------------------------------------------
 // Stock de premios (funcion de la base: una sola vez por torneo)
 // ---------------------------------------------------------------------------
-async function llamarAjusteStock(torneoId, revertir) {
+async function leerDetalleDescuento(torneoId) {
+  const { data, error } = await supabase.from('torneos').select('stock_descontado_detalle').eq('id', torneoId).maybeSingle();
+  check(error);
+  return data?.stock_descontado_detalle || {};
+}
+
+// Descuenta los premios del torneo, o los devuelve. "movidos" dice cuántas unidades de cada producto.
+export async function moverStockPremiosTorneo(torneoId, revertir = false) {
+  const previo = revertir ? await leerDetalleDescuento(torneoId) : null;
   const { error } = await supabase.rpc('ajustar_stock_premios_torneo', { p_torneo: torneoId, p_revertir: revertir });
   check(error);
+  const [detalle, torneo, catalogo] = await Promise.all([
+    previo ?? leerDetalleDescuento(torneoId), cargarTorneo(torneoId), listarCatalogoPremios(),
+  ]);
+  const movidos = catalogo.filter((p) => detalle[p.id] > 0).map((p) => ({ nombre: p.nombre, cantidad: detalle[p.id], stock: p.stock }));
+  return { torneo, catalogo, movidos };
 }
 
-function diferenciasStock(antes, despues) {
-  const salida = [];
-  for (const d of despues) {
-    const a = antes.find((x) => x.id === d.id);
-    if (a && a.stock !== d.stock) salida.push({ id: d.id, nombre: d.nombre, antes: a.stock, despues: d.stock });
-  }
-  return salida;
-}
-
-async function descontarInterno(torneoId) {
-  const antes = await listarCatalogoPremios();
-  await llamarAjusteStock(torneoId, false);
-  const despues = await listarCatalogoPremios();
-  return diferenciasStock(antes, despues).map((d) => ({
-    id: d.id,
-    nombre: d.nombre,
-    descontado: d.antes - d.despues,
-  }));
-}
-
-export async function descontarStockCatalogoPorTorneo(torneoId) {
-  try {
-    const itemsDescontados = await descontarInterno(torneoId);
-    return { torneo: await cargarTorneo(torneoId), itemsDescontados, catalogo: catalogoCache };
-  } catch (e) {
-    return { error: e.message };
-  }
-}
-
-export async function revertirDescuentoStockCatalogoPorTorneo(torneoId) {
-  try {
-    const antes = await listarCatalogoPremios();
-    await llamarAjusteStock(torneoId, true);
-    const despues = await listarCatalogoPremios();
-    const itemsRestaurados = diferenciasStock(antes, despues).map((d) => ({
-      id: d.id,
-      nombre: d.nombre,
-      restaurado: d.despues - d.antes,
-      nuevoStock: d.despues,
-    }));
-    return { torneo: await cargarTorneo(torneoId), itemsRestaurados, catalogo: despues };
-  } catch (e) {
-    return { error: e.message };
-  }
-}
-
-export function obtenerResumenStockTorneo(torneo) {
-  if (!torneo) return null;
-  const catalogo = catalogoCache;
+export function obtenerResumenStockTorneo(torneo, catalogo) {
   const requeridosPorProducto = new Map();
   for (const producto of torneo.productosPremios || []) {
     const productoId = producto.catalogoId || producto.id;
@@ -670,7 +635,7 @@ export async function sortearRifaTorneo(torneoId) {
     return { error: 'La rifa está disponible desde cinco participantes; no aplica para torneos de cuatro.' };
   }
   const participantes = torneo.participantes;
-  const catalogo = catalogoCache.length > 0 ? catalogoCache : await listarCatalogoPremios();
+  const catalogo = await listarCatalogoPremios();
   const prodSobres = seleccionarSobreBase(catalogo, torneo.productoBasePremioId, torneo.juego || 'One Piece TCG', PRECIO_SOBRE_DEFECTO);
   const productoRifa = (torneo.productosPremios || []).find(
     (producto) => producto.puesto === 'rifa'
@@ -737,7 +702,7 @@ export function calcularMetricasTorneo(torneo) {
 // ---------------------------------------------------------------------------
 // Prize Wall y CC Coins
 // ---------------------------------------------------------------------------
-const mapPrizeWall = (r) => {
+export const mapPrizeWall = (r) => {
   const costo = r.costo_coins || 0;
   return {
     id: r.id,
@@ -775,23 +740,11 @@ export async function guardarItemPrizeWall(item) {
   };
   const { error } = await supabase.from('prizewall_items').upsert(fila);
   check(error);
-  return mapPrizeWall(fila);
 }
 
 export async function eliminarItemPrizeWall(id) {
   const { error } = await supabase.from('prizewall_items').delete().eq('id', id);
   check(error);
-  return listarPrizeWall();
-}
-
-export async function ajustarStockPrizeWall(id, delta) {
-  const { data, error } = await supabase.from('prizewall_items').select('*').eq('id', id).maybeSingle();
-  check(error);
-  if (!data) return null;
-  const stock = Math.max(0, (data.stock || 0) + delta);
-  const r = await supabase.from('prizewall_items').update({ stock, actualizado_en: new Date().toISOString() }).eq('id', id);
-  check(r.error);
-  return mapPrizeWall({ ...data, stock });
 }
 
 const mapCanje = (r) => ({
@@ -851,19 +804,12 @@ export async function obtenerSaldosCcCoinsJugadores() {
 }
 
 export async function canjearItemPrizeWall({ itemId, jugadorIdentificador, cantidad = 1 }) {
-  const { data, error } = await supabase.rpc('canjear_prizewall', {
+  const { error } = await supabase.rpc('canjear_prizewall', {
     p_item: itemId,
     p_jugador: jugadorIdentificador,
     p_cantidad: Math.max(1, entero(cantidad)),
   });
-  if (error) return { error: error.message };
-
-  const canje = mapCanje(data);
-  const items = await listarPrizeWall();
-  const item = items.find((x) => x.id === itemId) || { id: itemId, nombre: canje.itemNombre };
-  const saldos = await obtenerSaldosCcCoinsJugadores();
-  const nuevoSaldo = saldos.find((s) => s.key === jugadorIdentificador)?.saldoActualCoins ?? 0;
-  return { exito: true, item, canje, nuevoSaldo };
+  check(error);
 }
 
 // ---------------------------------------------------------------------------

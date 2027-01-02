@@ -360,7 +360,7 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
               })}
               {visibles.length === 0 && (
                 <p className="rp-vacio">
-                  {texto ? "No hay premios con ese nombre." : "No hay sobres en el catálogo de premios. Agrégalos con categoría Sobres, precio y stock."}
+                  {texto ? "No hay premios con ese nombre." : "No hay sobres para torneo. Agrégalos en Inventario con categoría Sobres, precio y cantidad."}
                 </p>
               )}
             </div>

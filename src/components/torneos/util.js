@@ -1,7 +1,7 @@
 import { calcularReparto, describirPremio, seleccionarSobreBase } from "../../lib/distribucionPremios.js";
-import { PRECIO_SOBRE_DEFECTO } from "../../lib/torneos.js";
+import { PRECIO_SOBRE_DEFECTO, VALOR_COIN_COP } from "../../lib/torneos.js";
 
-export const VALOR_COIN = 2000;
+export const VALOR_COIN = VALOR_COIN_COP;
 export const JUEGOS_TORNEO = [
   { id: "One Piece TCG", texto: "One Piece" },
   { id: "Riftbound TCG", texto: "Riftbound" },

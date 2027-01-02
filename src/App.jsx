@@ -3,7 +3,6 @@ import Home from './pages/Home.jsx';
 import Catalogo from './pages/Catalogo.jsx';
 import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
-import AgregarCarta from './pages/AgregarCarta.jsx';
 import Accesorios from './pages/Accesorios.jsx';
 import DetalleAccesorio from './pages/DetalleAccesorio.jsx';
 import DetalleCarta from './pages/DetalleCarta.jsx';
@@ -17,6 +16,7 @@ import Torneos from './pages/Torneos.jsx';
 import Clientes from './pages/Clientes.jsx';
 import PedidosAdmin from './pages/PedidosAdmin.jsx';
 import Cobros from './pages/Cobros.jsx';
+import Inventario from './pages/Inventario.jsx';
 import PreciosAdmin from './pages/PreciosAdmin.jsx';
 import CuponesAdmin from './pages/CuponesAdmin.jsx';
 import SolicitudesAdmin from './pages/SolicitudesAdmin.jsx';
@@ -80,14 +80,7 @@ export default function App() {
               </RutaAdmin>
             }
           />
-          <Route
-            path='/admin/agregar'
-            element={
-              <RutaAdmin>
-                <AgregarCarta />
-              </RutaAdmin>
-            }
-          />
+          <Route path='/admin/agregar' element={<Navigate to='/admin/inventario' replace />} />
           <Route
             path='/admin/torneos'
             element={
@@ -117,6 +110,14 @@ export default function App() {
             element={
               <RutaAdmin>
                 <Cobros />
+              </RutaAdmin>
+            }
+          />
+          <Route
+            path='/admin/inventario'
+            element={
+              <RutaAdmin>
+                <Inventario />
               </RutaAdmin>
             }
           />

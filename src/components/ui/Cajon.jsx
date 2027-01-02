@@ -3,7 +3,8 @@ import { X } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import Boton from "./Boton.jsx";
 
-// Panel que entra desde un lado (izquierda o derecha). Como Modal, usa <dialog>: foco, Escape y fondo bloqueado.
+// Panel que entra desde un lado (izquierda o derecha). Como Modal, usa <dialog>: foco, Escape y fondo bloqueado,
+// y abre con el cursor en el campo que tenga data-foco.
 export default function Cajon({ titulo, onCerrar, pie, lado, className, children }) {
   const ref = useRef(null);
   const tituloId = useId();
@@ -11,6 +12,7 @@ export default function Cajon({ titulo, onCerrar, pie, lado, className, children
   useEffect(() => {
     const dialogo = ref.current;
     dialogo.showModal();
+    dialogo.querySelector("[data-foco]")?.focus();
     return () => dialogo.close();
   }, []);
 

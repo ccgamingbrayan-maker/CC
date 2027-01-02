@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle, Pencil, Plus, Trash2, Trophy } from "lucide-react";
 import Cargando from "../components/Cargando.jsx";
 import RepartoPremios from "../components/RepartoPremios.jsx";
-import CatalogoPremios from "../components/torneos/CatalogoPremios.jsx";
 import FormularioTorneo from "../components/torneos/FormularioTorneo.jsx";
 import GestionTorneo from "../components/torneos/GestionTorneo.jsx";
 import ImportarTorneo from "../components/torneos/ImportarTorneo.jsx";
@@ -21,26 +20,18 @@ import {
   eliminarParticipante,
   calcularMetricasTorneo,
   listarCatalogoPremios,
-  guardarProductoCatalogo,
-  eliminarProductoCatalogo,
-  ajustarStockCatalogo,
-  descontarStockCatalogoPorTorneo,
-  revertirDescuentoStockCatalogoPorTorneo,
+  moverStockPremiosTorneo,
   guardarReparticionPersonalizadaTorneo,
   listarSaldosPremiosTorneo,
   PRECIO_SOBRE_DEFECTO,
   LUGAR_DEFECTO,
   sortearRifaTorneo,
-  cargarKitsMensualesBandai,
   listarPrizeWall,
-  guardarItemPrizeWall,
-  eliminarItemPrizeWall,
-  ajustarStockPrizeWall,
   listarCanjesPrizeWall,
   obtenerSaldosCcCoinsJugadores,
   canjearItemPrizeWall,
 } from "../lib/torneos.js";
-import { KITS_POR_MES, PACKS_POR_KIT, numeroPuesto, repartoDesactualizado } from "../lib/distribucionPremios.js";
+import { numeroPuesto, repartoDesactualizado } from "../lib/distribucionPremios.js";
 import { useAuth } from "../lib/AuthContext.jsx";
 import "../estilos/perfil.css";
 import "../estilos/admin.css";
@@ -118,7 +109,6 @@ export default function Torneos() {
 
   // Catálogo General de Premios e Inventario
   const [catalogoPremios, setCatalogoPremios] = useState([]);
-  const [modalCatalogoAbierto, setModalCatalogoAbierto] = useState(false);
   const [descontandoStock, setDescontandoStock] = useState(false);
 
   // Apartado de Productos de Premiación
@@ -229,6 +219,17 @@ export default function Torneos() {
     setModalRepartirPremiosAbierto(true);
   }
 
+  function avisarPremios(texto) {
+    setMensajeProdPremio(texto);
+    setTimeout(() => setMensajeProdPremio(""), 6000);
+  }
+
+  function mostrarMovimiento({ torneo, catalogo }) {
+    setTorneoDetalle(torneo);
+    setTorneos((prev) => prev.map((t) => (t.id === torneo.id ? torneo : t)));
+    setCatalogoPremios(catalogo);
+  }
+
   async function handleGuardarReparticion(reparto, productoBaseId) {
     const resultado = await guardarReparticionPersonalizadaTorneo(torneoDetalle.id, reparto, productoBaseId);
     setTorneoDetalle(resultado.torneo);
@@ -238,8 +239,7 @@ export default function Torneos() {
     setSaldosPremios(resultado.saldos);
     setErrorSaldosPremios("");
     setModalRepartirPremiosAbierto(false);
-    setMensajeProdPremio("Premiación guardada. Falta descontarla del inventario.");
-    setTimeout(() => setMensajeProdPremio(""), 6000);
+    avisarPremios("Premiación guardada. Falta descontarla del inventario.");
   }
 
   async function handleDescontarStockPremios() {
@@ -255,22 +255,10 @@ export default function Torneos() {
     }))) return;
     setDescontandoStock(true);
     try {
-      const resultado = await descontarStockCatalogoPorTorneo(torneoDetalle.id);
-      if (resultado?.error) throw new Error(resultado.error);
-      if (resultado?.torneo) {
-        setTorneoDetalle(resultado.torneo);
-        setTorneos((prev) => prev.map((torneo) => (
-          torneo.id === resultado.torneo.id ? resultado.torneo : torneo
-        )));
-        setCatalogoPremios(resultado.catalogo || await listarCatalogoPremios());
-        const detalle = (resultado.itemsDescontados || [])
-          .map((item) => `${item.descontado}x ${item.nombre}`)
-          .join(", ");
-        setMensajeProdPremio(detalle
-          ? `Inventario descontado: ${detalle}.`
-          : "Inventario descontado.");
-        setTimeout(() => setMensajeProdPremio(""), 6000);
-      }
+      const resultado = await moverStockPremiosTorneo(torneoDetalle.id);
+      mostrarMovimiento(resultado);
+      const detalle = resultado.movidos.map((m) => `${m.cantidad}x ${m.nombre}`).join(", ");
+      avisarPremios(detalle ? `Inventario descontado: ${detalle}.` : "Inventario descontado.");
     } catch (error) {
       avisar(error?.message || "No se pudo descontar el inventario.");
     } finally {
@@ -280,32 +268,9 @@ export default function Torneos() {
 
   function handleCanjear({ item, jugadorKey, cantidad }) {
     return ejecutar(async () => {
-      const res = await canjearItemPrizeWall({ itemId: item.id, jugadorIdentificador: jugadorKey, cantidad });
-      if (res.error) throw new Error(res.error);
+      await canjearItemPrizeWall({ itemId: item.id, jugadorIdentificador: jugadorKey, cantidad });
       await cargarDatos();
     }, "No se pudo registrar el canje.");
-  }
-
-  function handleGuardarItemPW(item) {
-    return ejecutar(async () => {
-      await guardarItemPrizeWall(item);
-      await cargarDatos();
-    }, "No se pudo guardar el artículo.");
-  }
-
-  async function handleEliminarItemPW(item) {
-    if (!(await preguntar({ titulo: "Eliminar artículo", texto: `“${item.nombre}” deja de estar en el muro de premios.`, boton: "Eliminar", peligro: true }))) return;
-    await ejecutar(async () => {
-      await eliminarItemPrizeWall(item.id);
-      await cargarDatos();
-    }, "No se pudo eliminar el artículo.");
-  }
-
-  function handleAjustarStockPW(id, delta) {
-    return encolar(async () => {
-      await ajustarStockPrizeWall(id, delta);
-      await cargarDatos();
-    }, "No se pudo ajustar el stock.");
   }
 
   function handleGuardarTorneo(campos) {
@@ -398,65 +363,15 @@ export default function Torneos() {
     if (!torneoDetalle) return;
     if (!(await preguntar({
       titulo: "Devolver al inventario",
-      texto: "Los premios de este torneo vuelven al catálogo de premios.",
+      texto: "Los premios de este torneo vuelven a lo apartado para torneo.",
       boton: "Devolver",
     }))) return;
     await ejecutar(async () => {
-      const res = await revertirDescuentoStockCatalogoPorTorneo(torneoDetalle.id);
-      if (res?.error) throw new Error(res.error);
-      if (res?.torneo) {
-        setTorneoDetalle(res.torneo);
-        setTorneos((prev) => prev.map((t) => (t.id === res.torneo.id ? res.torneo : t)));
-        const catActualizado = await listarCatalogoPremios();
-        setCatalogoPremios(catActualizado);
-        if (res.itemsRestaurados?.length > 0) {
-          const restTexto = res.itemsRestaurados
-            .map((i) => `${i.restaurado} de ${i.nombre} (ahora hay ${i.nuevoStock})`)
-            .join(", ");
-          setMensajeProdPremio(`Volvieron al inventario: ${restTexto}.`);
-        } else {
-          setMensajeProdPremio("Los premios volvieron al inventario.");
-        }
-        setTimeout(() => setMensajeProdPremio(""), 6000);
-      }
+      const resultado = await moverStockPremiosTorneo(torneoDetalle.id, true);
+      mostrarMovimiento(resultado);
+      const detalle = resultado.movidos.map((m) => `${m.cantidad} de ${m.nombre} (ahora hay ${m.stock})`).join(", ");
+      avisarPremios(detalle ? `Volvieron al inventario: ${detalle}.` : "Los premios volvieron al inventario.");
     }, "No se pudo devolver el inventario.");
-  }
-
-  async function handleCargarKitsMensuales() {
-    if (!(await preguntar({
-      titulo: "Reponer kits de Bandai",
-      texto: `Se suman ${KITS_POR_MES} sobres Winner y ${KITS_POR_MES * PACKS_POR_KIT} Tournament Packs a lo que ya hay.`,
-      boton: "Sumar kits",
-    }))) return;
-    await ejecutar(async () => {
-      const nuevoCat = await cargarKitsMensualesBandai();
-      setCatalogoPremios(nuevoCat);
-    }, "No se pudieron cargar los kits.");
-  }
-
-  function handleGuardarProducto(item) {
-    return ejecutar(async () => {
-      await guardarProductoCatalogo(item);
-      setCatalogoPremios(await listarCatalogoPremios());
-    }, "No se pudo guardar el producto del catálogo.");
-  }
-
-  async function handleEliminarProducto(item) {
-    if (!(await preguntar({ titulo: "Eliminar producto", texto: `“${item.nombre}” deja de estar en el catálogo de premios.`, boton: "Eliminar", peligro: true }))) return;
-    await ejecutar(async () => {
-      setCatalogoPremios(await eliminarProductoCatalogo(item.id));
-    }, "No se pudo eliminar el producto.");
-  }
-
-  function handleAjustarStock(id, delta) {
-    return encolar(async () => {
-      const res = await ajustarStockCatalogo(id, delta);
-      if (res) {
-        setCatalogoPremios((prev) =>
-          prev.map((item) => (item.id === id ? { ...item, stock: res.stock } : item))
-        );
-      }
-    }, "No se pudo ajustar el stock.");
   }
 
   async function handleEliminarParticipante(p) {
@@ -561,8 +476,8 @@ export default function Torneos() {
       <header className="admin-cabeza">
         <h1>Torneos</h1>
         <div className="tor-botones">
-          <Boton variante="secundario" onClick={() => setModalCatalogoAbierto(true)}>Catálogo de premios</Boton>
-          <Boton variante="secundario" onClick={() => setModalPrizeWallAbierto(true)}>Muro de premios</Boton>
+          <Boton como={Link} variante="secundario" to="/admin/inventario?ver=torneo">Productos de torneo</Boton>
+          <Boton variante="secundario" onClick={() => setModalPrizeWallAbierto(true)}>Prize wall</Boton>
           {torneos.length > 0 && (
             <>
               <Boton variante="secundario" onClick={() => abrirImportar()}>Importar</Boton>
@@ -729,19 +644,6 @@ export default function Torneos() {
         <ImportarTorneo destino={importacion.destino} torneos={torneos} catalogo={catalogoPremios} ocupado={ocupado} onCerrar={() => setImportacion(null)} onImportar={handleImportar} />
       )}
 
-      {modalCatalogoAbierto && (
-        <CatalogoPremios
-          productos={catalogoPremios}
-          ocupado={ocupado}
-          onCerrar={() => setModalCatalogoAbierto(false)}
-          onGuardar={handleGuardarProducto}
-          onEliminar={handleEliminarProducto}
-          onStock={handleAjustarStock}
-          onKits={handleCargarKitsMensuales}
-          avisar={avisar}
-        />
-      )}
-
       {modalPrizeWallAbierto && (
         <MuroPremios
           articulos={itemsPrizeWall}
@@ -749,9 +651,6 @@ export default function Torneos() {
           canjes={canjesPrizeWall}
           ocupado={ocupado}
           onCerrar={() => setModalPrizeWallAbierto(false)}
-          onGuardar={handleGuardarItemPW}
-          onEliminar={handleEliminarItemPW}
-          onStock={handleAjustarStockPW}
           onCanjear={handleCanjear}
         />
       )}

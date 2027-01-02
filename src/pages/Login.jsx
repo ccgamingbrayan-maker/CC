@@ -44,7 +44,7 @@ export default function Login() {
   // Si ya hay sesión: el admin va al panel y el usuario normal al home.
   useEffect(() => {
     if (cargando || recuperacionPassword || !user) return;
-    navigate(esAdmin ? "/admin/agregar" : redirect || "/", { replace: true });
+    navigate(esAdmin ? "/admin/inventario" : redirect || "/", { replace: true });
   }, [cargando, recuperacionPassword, user, esAdmin, redirect, navigate]);
 
   function cambiarModo(nuevo) {

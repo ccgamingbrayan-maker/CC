@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
 import { Grid2X2, LayoutGrid, Maximize2, Search } from "lucide-react";
 import { buscarPrintsMagic } from "../lib/scryfall.js";
 import { buscarPrintsRiftbound } from "../lib/riftbound.js";
@@ -8,6 +7,8 @@ import { esVersionEspecial, fotoOnePiece, normalPrimero } from "../lib/mazos.js"
 import { buscarPrintsPokemon } from "../lib/pokemon.js";
 import { supabase } from "../lib/supabase.js";
 import { guardarFotoCarta } from "../lib/fotosCartas.js";
+import { PREVENTAS } from "../lib/cartas.js";
+import { guardarConteo } from "../lib/inventarioNube.js";
 import {
   listarJuegos,
   listarExpansiones,
@@ -22,7 +23,6 @@ import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import Pestanas from "../components/ui/Pestanas.jsx";
 import Segmento from "../components/ui/Segmento.jsx";
-import AgregarAccesorio from "./AgregarAccesorio.jsx";
 import "../estilos/fila.css";
 import "../estilos/perfil.css";
 import "../estilos/coleccion.css";
@@ -57,10 +57,8 @@ const BUSCADORES = {
   riftbound: buscarPrintsRiftbound,
 };
 
-export default function AgregarCarta() {
-  const [searchParams] = useSearchParams();
-  const pestana = searchParams.get("tab") === "accesorios" ? "accesorios" : "cartas";
-
+// Se abre desde Inventario. volver: el botón para regresar.
+export default function AgregarCarta({ volver }) {
   const [fuenteActiva, setFuenteActiva] = useState("onepiece");
   const [nombre, setNombre] = useState("");
   const [datosApi, setDatosApi] = useState(null);
@@ -72,6 +70,7 @@ export default function AgregarCarta() {
   const [userSelectedJuego, setUserSelectedJuego] = useState(false);
   const [precio, setPrecio] = useState("");
   const [stock, setStock] = useState("");
+  const [costo, setCosto] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [mensajeTipo, setMensajeTipo] = useState("info"); // "info" | "success" | "error"
   const [buscando, setBuscando] = useState(false);
@@ -259,7 +258,7 @@ export default function AgregarCarta() {
     }
 
     const imagen = await guardarFotoCarta(supabase, datosApi.imagen);
-    const { error } = await supabase.from("cartas").insert({
+    const { data: creada, error } = await supabase.from("cartas").insert({
       juego_id: Number(juegoToSave),
       nombre: datosApi.nombre,
       imagen,
@@ -267,21 +266,35 @@ export default function AgregarCarta() {
       stock: isCarrusel ? null : stock ? Number(stock) : null,
       expansion: isCarrusel ? null : expansionFinal,
       condicion: isCarrusel ? null : condicion,
-    });
+    }).select("id").single();
+
+    // Queda contada en el inventario, con su costo privado. Las preventas y el carrusel no se cuentan.
+    let sinInventario = false;
+    if (!error && !isCarrusel && Number(juegoToSave) !== PREVENTAS) {
+      const datos = { cantidad: Number(stock), precio: Number(precio) };
+      try {
+        await guardarConteo({ tipo: "carta", id: creada.id, cantidadVista: datos.cantidad, precio: datos.precio }, { ...datos, costo: costo ? Number(costo) : null });
+      } catch {
+        sinInventario = true;
+      }
+    }
     setGuardando(false);
 
     if (error) {
       setMensaje("Error al guardar: " + error.message);
       setMensajeTipo("error");
     } else {
-      setMensaje(`“${datosApi.nombre}” ya está en la tienda.`);
-      setMensajeTipo("success");
+      setMensaje(sinInventario
+        ? `“${datosApi.nombre}” ya está en la tienda, pero no se guardó su costo. Ponlo desde Inventario.`
+        : `“${datosApi.nombre}” ya está en la tienda.`);
+      setMensajeTipo(sinInventario ? "error" : "success");
 
       setNombre("");
       setDatosApi(null);
       setSeleccionada(null);
       setPrecio("");
       setStock("");
+      setCosto("");
       setFuente(null);
       setUserSelectedJuego(false);
       setExpansionSel("");
@@ -299,6 +312,7 @@ export default function AgregarCarta() {
     setSeleccionada(null);
     setPrecio("");
     setStock("");
+    setCosto("");
     setPrecioReferencia(null);
     setMensaje("");
   }
@@ -364,10 +378,9 @@ export default function AgregarCarta() {
     setMensaje("");
   }
 
-  if (pestana === "accesorios") return <AgregarAccesorio />;
-
   return (
     <section className="admin">
+      {volver}
       <h1>Agregar cartas</h1>
       <div className="inventario-buscar">
         <Pestanas
@@ -539,6 +552,9 @@ export default function AgregarCarta() {
                       <Campo etiqueta="Precio (COP)" type="number" value={precio} onChange={(e) => setPrecio(e.target.value)} />
                       <Campo etiqueta="Stock" type="number" value={stock} onChange={(e) => setStock(e.target.value)} />
                     </div>
+                    {Number(juegoId) !== PREVENTAS && (
+                      <Campo etiqueta="Lo que te costó (opcional)" type="number" min="0" ayuda="Cada una. Solo lo ves tú, en Inventario." value={costo} onChange={(e) => setCosto(e.target.value)} />
+                    )}
                   </>
                 )}
                 <Boton ancho onClick={guardar} disabled={guardando}>{guardando ? "Publicando…" : "Publicar en la tienda"}</Boton>

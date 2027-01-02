@@ -1,51 +1,12 @@
 import { useState } from "react";
-import { Package, Plus, Trash2, Trophy } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Package, Trophy } from "lucide-react";
 import Boton from "../ui/Boton.jsx";
 import Campo from "../ui/Campo.jsx";
-import Cantidad from "../ui/Cantidad.jsx";
 import Modal from "../ui/Modal.jsx";
 import Pestanas from "../ui/Pestanas.jsx";
 import Tabla from "../ui/Tabla.jsx";
 import { VALOR_COIN, pesos } from "./util.js";
-
-const CATEGORIAS = ["Playmats", "Fundas / Sleeves", "Deck Boxes", "Cartas Promo", "Accesorios", "Sobres"];
-
-function FormularioArticulo({ ocupado, onCerrar, onGuardar }) {
-  const [form, setForm] = useState({ nombre: "", categoria: "Accesorios", costo: "10", stock: "5", imagen: "", descripcion: "" });
-  const campo = (id) => ({ value: form[id], onChange: (e) => setForm({ ...form, [id]: e.target.value }) });
-
-  async function guardar(e) {
-    e.preventDefault();
-    if (!form.nombre.trim()) return;
-    const { costo, ...resto } = form;
-    if (await onGuardar({ ...resto, costoCcCoins: costo })) onCerrar();
-  }
-
-  return (
-    <Modal
-      titulo="Nuevo artículo"
-      className="ui-modal-media"
-      onCerrar={onCerrar}
-      pie={
-        <>
-          <Boton variante="secundario" onClick={onCerrar}>Cancelar</Boton>
-          <Boton type="submit" form="form-articulo" disabled={ocupado}>Agregar artículo</Boton>
-        </>
-      }
-    >
-      <form id="form-articulo" className="tor-formulario" onSubmit={guardar}>
-        <Campo className="tor-ancho" etiqueta="Nombre" required data-foco {...campo("nombre")} />
-        <Campo etiqueta="Precio en CC Coins" type="number" min="1" required {...campo("costo")} />
-        <Campo etiqueta="Stock" type="number" min="0" required {...campo("stock")} />
-        <Campo etiqueta="Categoría" como="select" {...campo("categoria")}>
-          {CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
-        </Campo>
-        <Campo etiqueta="Enlace de la imagen (opcional)" type="url" {...campo("imagen")} />
-        <Campo className="tor-ancho" etiqueta="Descripción (opcional)" {...campo("descripcion")} />
-      </form>
-    </Modal>
-  );
-}
 
 function Canje({ articulo, saldos, jugadorInicial, ocupado, onCerrar, onCanjear }) {
   const [jugadorKey, setJugadorKey] = useState(jugadorInicial);
@@ -96,10 +57,9 @@ function Canje({ articulo, saldos, jugadorInicial, ocupado, onCerrar, onCanjear 
   );
 }
 
-export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerrar, onGuardar, onEliminar, onStock, onCanjear }) {
+export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerrar, onCanjear }) {
   const [tab, setTab] = useState("articulos");
   const [busqueda, setBusqueda] = useState("");
-  const [nuevo, setNuevo] = useState(false);
   const [canjeando, setCanjeando] = useState(null);
   const [jugador, setJugador] = useState(null); // el que se eligió desde Saldos
   const [mensaje, setMensaje] = useState("");
@@ -116,10 +76,10 @@ export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerr
   }
 
   return (
-    <Modal titulo="Muro de premios" className="ui-modal-grande" onCerrar={onCerrar}>
+    <Modal titulo="Prize wall" className="ui-modal-grande" onCerrar={onCerrar}>
       {mensaje && <p className="ui-mensaje-ok" role="status">{mensaje}</p>}
       <Pestanas
-        etiqueta="Muro de premios"
+        etiqueta="Prize wall"
         activa={tab}
         onCambiar={setTab}
         opciones={[
@@ -138,7 +98,7 @@ export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerr
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
-          {tab === "articulos" && <Boton onClick={() => setNuevo(true)}><Plus size={18} aria-hidden="true" /> Nuevo artículo</Boton>}
+          {tab === "articulos" && <Boton como={Link} variante="secundario" to="/admin/inventario?ver=muro">Cambiar en Inventario</Boton>}
         </div>
       )}
 
@@ -169,10 +129,9 @@ export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerr
                     <b>{x.costoCcCoins} CC Coins</b>
                     <span className="cuenta-nota">{pesos(x.costoCcCoins * VALOR_COIN)}</span>
                   </span>
-                  <Cantidad valor={x.stock} minimo={0} etiqueta={`Stock de ${x.nombre}`} onCambiar={(delta) => onStock(x.id, delta)} />
+                  <span>{x.stock === 1 ? "Queda" : "Quedan"} <b>{x.stock}</b></span>
                   <span className="tor-botones">
                     <Boton variante="secundario" disabled={x.stock <= 0} onClick={() => setCanjeando(x)}>{x.stock > 0 ? "Canjear" : "Agotado"}</Boton>
-                    <Boton variante="texto" icono title="Eliminar" aria-label={`Eliminar ${x.nombre}`} onClick={() => onEliminar(x)}><Trash2 size={18} /></Boton>
                   </span>
                 </li>
               ))}
@@ -241,7 +200,6 @@ export default function MuroPremios({ articulos, saldos, canjes, ocupado, onCerr
         />
       ))}
 
-      {nuevo && <FormularioArticulo ocupado={ocupado} onCerrar={() => setNuevo(false)} onGuardar={onGuardar} />}
       {canjeando && (
         <Canje articulo={canjeando} saldos={saldos} jugadorInicial={jugador?.key ?? ""} ocupado={ocupado} onCerrar={() => setCanjeando(null)} onCanjear={canjear} />
       )}

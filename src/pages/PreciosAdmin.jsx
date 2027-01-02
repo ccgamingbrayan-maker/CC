@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Tags } from "lucide-react";
+import { ArrowLeft, RefreshCw, Tags } from "lucide-react";
+import { Link } from "react-router-dom";
 import { imagenLiviana } from "../lib/portada.js";
 import { supabase } from "../lib/supabase.js";
 import Cargando from "../components/Cargando.jsx";
@@ -79,7 +80,8 @@ export default function PreciosAdmin() {
     <section className="admin">
       <header className="admin-cabeza">
         <div>
-          <h1>Precios</h1>
+          <Boton como={Link} variante="texto" className="precios-volver" to="/admin/inventario"><ArrowLeft size={18} aria-hidden="true" /> Volver al inventario</Boton>
+          <h1>Precios de cartas</h1>
           <p className="cuenta-nota">{config?.revisado_en ? `Última revisión: ${fecha(config.revisado_en)}` : "Todavía no se han revisado"}</p>
         </div>
         <Boton variante="secundario" disabled={ocupado} onClick={revisar}>

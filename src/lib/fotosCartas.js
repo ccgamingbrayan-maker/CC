@@ -1,6 +1,6 @@
 // Guarda en la tienda una copia de la foto de cada carta, para no depender
 // de que el sitio de origen esté funcionando.
-export const BUCKET_CARTAS = "fotos-cartas";
+const BUCKET_CARTAS = "fotos-cartas";
 
 // `local` es el camino por nuestra propia página (vercel.json y vite.config.js):
 // esos sitios no dejan que el navegador lea sus fotos directamente.
@@ -55,4 +55,14 @@ export async function guardarFotoCarta(supabase, url) {
     console.warn("No se pudo copiar la foto de la carta:", e);
     return url;
   }
+}
+
+// Sube la foto elegida para un producto de torneo (llega como data:image/...) y devuelve su dirección.
+export async function subirFotoPremio(supabase, id, datos) {
+  const foto = await (await fetch(datos)).blob();
+  const ruta = `premios/${id}-${Date.now()}.${foto.type.split("/")[1]}`;
+  const cubo = supabase.storage.from(BUCKET_CARTAS);
+  const { error } = await cubo.upload(ruta, foto, { contentType: foto.type, cacheControl: "31536000" });
+  if (error) throw new Error("No se pudo subir la foto. Usa una imagen JPG, PNG o WebP.");
+  return cubo.getPublicUrl(ruta).data.publicUrl;
 }

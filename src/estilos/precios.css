@@ -121,3 +121,7 @@
     padding: var(--esp-4);
   }
 }
+
+.precios-volver {
+  margin-left: -17px;
+}

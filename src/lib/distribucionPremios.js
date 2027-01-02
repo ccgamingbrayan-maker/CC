@@ -72,7 +72,7 @@ export function describirPremio(premio) {
   return `${piezas} ${piezas === 1 ? 'pieza' : 'piezas'} de ${nombre}${detalle}`;
 }
 
-export function etiquetaPuesto(puesto) {
+function etiquetaPuesto(puesto) {
   const valor = String(puesto ?? '').trim().toLowerCase();
   if (['todos', 'participacion', 'participante'].includes(valor)) return 'Todos';
   if (valor === 'rifa') return 'Rifa';
@@ -174,7 +174,7 @@ export function puestosQuePremia(numJugadores) {
   return Math.min(2, numJugadores);
 }
 
-export const JUGADORES_MINIMOS_RIFA = 5;
+const JUGADORES_MINIMOS_RIFA = 5;
 
 // Parte del pozo que le corresponde a cada puesto, según cuántos se premian.
 const PORCENTAJES_POR_TOP = {
@@ -185,7 +185,7 @@ const PORCENTAJES_POR_TOP = {
   5: [40, 25, 16, 12, 7],
 };
 
-export function jugadoresPremiados(participantes = []) {
+function jugadoresPremiados(participantes = []) {
   const top = puestosQuePremia(participantes.length);
   return ordenarParticipantesPorPuesto(participantes)
     .filter((jugador) => {

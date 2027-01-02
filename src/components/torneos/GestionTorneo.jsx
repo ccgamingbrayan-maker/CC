@@ -186,8 +186,8 @@ function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepar
   );
 }
 
-function Inventario({ torneo, descontando, onDescontar, onDevolver }) {
-  const resumen = obtenerResumenStockTorneo(torneo);
+function Inventario({ torneo, catalogo, descontando, onDescontar, onDevolver }) {
+  const resumen = obtenerResumenStockTorneo(torneo, catalogo);
   const hayPremios = torneo.productosPremios?.length > 0;
   const descontado = torneo.stockPremiosDescontado;
 
@@ -205,7 +205,7 @@ function Inventario({ torneo, descontando, onDescontar, onDevolver }) {
       ) : (
         <>
           <ul className="tor-productos">
-            {(resumen?.requeridos || []).map((x) => (
+            {resumen.requeridos.map((x) => (
               <li key={x.id}>
                 <span className="tor-foto">{x.imagen ? <img src={x.imagen} alt="" /> : <Package size={22} aria-hidden="true" />}</span>
                 <span className="tor-producto">
@@ -220,7 +220,7 @@ function Inventario({ torneo, descontando, onDescontar, onDevolver }) {
           {descontado ? (
             <Boton variante="secundario" onClick={onDevolver}>Devolver al inventario</Boton>
           ) : (
-            <Boton onClick={onDescontar} disabled={descontando || !resumen?.todoSuficiente}>{descontando ? "Descontando…" : "Descontar del inventario"}</Boton>
+            <Boton onClick={onDescontar} disabled={descontando || !resumen.todoSuficiente}>{descontando ? "Descontando…" : "Descontar del inventario"}</Boton>
           )}
         </>
       )}
@@ -280,7 +280,7 @@ export default function GestionTorneo({
       {tab === "premios" && (
         <Premios torneo={torneo} catalogo={catalogo} calculo={calculo} saldo={saldo} mensaje={mensajeRifa} sorteando={sorteando} onRepartir={onRepartir} onSortear={onSortear} />
       )}
-      {tab === "inventario" && <Inventario torneo={torneo} descontando={descontando} onDescontar={onDescontar} onDevolver={onDevolver} />}
+      {tab === "inventario" && <Inventario torneo={torneo} catalogo={catalogo} descontando={descontando} onDescontar={onDescontar} onDevolver={onDevolver} />}
 
       {inscribiendo && (
         <InscribirJugador costo={Number(torneo.costoInscripcion) || 0} ocupado={ocupado} onCerrar={() => setInscribiendo(false)} onInscribir={onInscribir} />

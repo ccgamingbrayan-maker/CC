@@ -1,0 +1,662 @@
+/* Inventario: fondo limpio y fotos grandes. Las cantidades van en la letra angosta y pesada de los títulos de la tienda. */
+.existencias {
+  min-height: 80vh;
+  padding: var(--esp-5) max(var(--esp-5), calc((100% - var(--ancho-max)) / 2 + var(--esp-5))) var(--esp-7);
+  background: var(--fondo-panel);
+  color: var(--texto);
+}
+
+.existencias ul {
+  list-style: none;
+}
+
+.exi-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4) var(--esp-6);
+}
+
+.exi-cabeza h1 {
+  font-size: 40px;
+  font-stretch: 80%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.exi-cabeza p {
+  margin-top: var(--esp-2);
+  color: var(--texto-suave);
+  font-size: var(--txt-2);
+}
+
+.exi-cabeza p strong {
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.exi-cabeza p button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--enlace);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.exi-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+/* Lugares: cada uno muestra lo que tiene, como una mano de cartas */
+.exi-lugares {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--esp-3);
+  margin-top: var(--esp-5);
+}
+
+.exi-lugares button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  height: 148px;
+  padding: var(--esp-4);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radio-3);
+  background: var(--t04);
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.exi-lugares button:hover {
+  background: var(--t08);
+}
+
+.exi-lugares button[aria-pressed="true"] {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.exi-lugares strong {
+  font-size: 52px;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+.exi-lugares button > span:not(.exi-mano) {
+  font-size: var(--txt-2);
+  font-weight: 600;
+}
+
+.exi-mano {
+  position: absolute;
+  right: 34px;
+  bottom: -14px;
+  width: 124px;
+  height: 132px;
+}
+
+.exi-mano img {
+  position: absolute;
+  bottom: 0;
+  left: 24px;
+  width: 76px;
+  height: 108px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px var(--sombra-color));
+  transform-origin: 50% 110%;
+  transition: transform 0.2s ease-out;
+}
+
+/* La de más valor queda en el centro y encima */
+.exi-mano img:nth-child(1) {
+  z-index: 1;
+}
+
+.exi-mano img:nth-child(2) {
+  transform: translateX(-26px) rotate(-12deg);
+}
+
+.exi-mano img:nth-child(3) {
+  transform: translateX(26px) rotate(12deg);
+}
+
+.exi-lugares button:is(:hover, :focus-visible, [aria-pressed="true"]) .exi-mano img {
+  &:nth-child(1) {
+    transform: translateY(-10px);
+  }
+
+  &:nth-child(2) {
+    transform: translate(-32px, -6px) rotate(-17deg);
+  }
+
+  &:nth-child(3) {
+    transform: translate(32px, -6px) rotate(17deg);
+  }
+}
+
+/* Buscar, filtrar y contar */
+.exi-barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  margin-top: var(--esp-3);
+}
+
+.exi-buscar {
+  position: relative;
+  flex: 1 1 280px;
+}
+
+.exi-buscar svg {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  color: var(--texto-suave);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.exi-buscar input,
+.exi-barra select {
+  width: 100%;
+  height: 52px;
+  border: 1px solid transparent;
+  border-radius: var(--radio-3);
+  background: var(--t04);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px;
+}
+
+.exi-buscar input {
+  padding: 0 var(--esp-4) 0 48px;
+}
+
+.exi-buscar input::placeholder {
+  color: var(--texto-suave);
+}
+
+.exi-barra select {
+  flex: 0 1 200px;
+  padding: 0 var(--esp-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exi-barra select option {
+  background: var(--fondo-panel);
+}
+
+.exi-barra > .ui-boton {
+  height: 52px;
+  border-radius: var(--radio-3);
+}
+
+/* El avance del conteo llena el botón */
+.exi-contar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-5);
+  height: 52px;
+  padding: 0 var(--esp-4);
+  border: 0;
+  border-radius: var(--radio-3);
+  background: linear-gradient(to right, var(--acento-borde) var(--avance), var(--acento-fondo) var(--avance));
+  color: var(--texto);
+  font-size: var(--txt-2);
+  cursor: pointer;
+}
+
+.exi-contar span {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Productos */
+.exi-grupo {
+  margin-top: var(--esp-6);
+}
+
+.exi-grupo h2 {
+  margin-bottom: var(--esp-4);
+  font-size: 26px;
+  font-stretch: 80%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.exi-grupo h2 span {
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
+.exi-grupo ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: var(--esp-5) var(--esp-4);
+}
+
+.exi-ficha {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-3);
+  background: none;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.exi-ficha:focus-visible {
+  outline-offset: 4px;
+}
+
+.exi-foto {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 5 / 6;
+  border-radius: var(--radio-3);
+  background: var(--t04);
+  color: var(--texto-suave);
+  place-items: center;
+}
+
+.exi-foto img {
+  position: absolute;
+  inset: var(--esp-3);
+  width: calc(100% - 2 * var(--esp-3));
+  height: calc(100% - 2 * var(--esp-3));
+  object-fit: contain;
+  transition: transform 0.2s ease-out;
+}
+
+/* Con fondo claro, las fotos de fondo blanco se funden con el de la ficha */
+:root:not([data-tema="oscuro"]) .exi-foto img {
+  mix-blend-mode: multiply;
+}
+
+.exi-ficha:hover .exi-foto {
+  background: var(--t08);
+}
+
+.exi-ficha:hover img {
+  transform: scale(1.05);
+}
+
+.exi-linea {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.exi-linea strong {
+  font-size: 32px;
+  font-stretch: 75%;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.exi-linea span {
+  font-size: var(--txt-2);
+  font-weight: 600;
+}
+
+.exi-nombre {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--esp-1);
+  font-size: var(--txt-2);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.exi-nota {
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.exi-pendiente {
+  color: var(--aviso);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.exi-agotada .exi-foto img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.exi-agotada .exi-linea,
+.exi-agotada .exi-nombre {
+  color: var(--texto-suave);
+}
+
+.exi-vacio {
+  display: grid;
+  justify-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-7) var(--esp-4);
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.exi-vacio h2 {
+  color: var(--texto);
+  font-size: var(--txt-3);
+}
+
+/* Panel de un producto */
+.exi-panel {
+  display: grid;
+  gap: var(--esp-5);
+  padding: var(--esp-4);
+}
+
+.exi-panel > .exi-foto {
+  height: 240px;
+  aspect-ratio: auto;
+}
+
+.exi-panel h3 {
+  font-size: var(--txt-4);
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.exi-panel h3 + p {
+  margin-top: var(--esp-1);
+  color: var(--texto-suave);
+}
+
+.exi-cantidad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-3) var(--esp-3) var(--esp-4);
+  border-radius: var(--radio-3);
+  background: var(--t04);
+}
+
+.exi-cantidad label {
+  font-weight: 650;
+}
+
+.exi-cantidad > div {
+  display: flex;
+  align-items: center;
+}
+
+.exi-cantidad button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fondo-panel);
+  box-shadow: var(--sombra-1);
+  color: var(--texto);
+  cursor: pointer;
+  place-items: center;
+}
+
+.exi-cantidad button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.exi-cantidad input {
+  width: 104px;
+  height: 56px;
+  border: 0;
+  border-radius: var(--radio);
+  background: none;
+  color: var(--texto);
+  font-family: inherit;
+  font-size: 44px;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: center;
+  appearance: textfield;
+}
+
+.exi-cantidad input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.exi-ganancia {
+  color: var(--texto-suave);
+}
+
+.exi-ganancia strong {
+  color: var(--texto);
+}
+
+.exi-apartado {
+  display: grid;
+  justify-items: start;
+  gap: var(--esp-3);
+}
+
+.exi-apartado h4 {
+  font-size: var(--txt-3);
+  font-weight: 700;
+}
+
+.exi-apartado dl {
+  display: grid;
+  gap: var(--esp-2);
+  width: 100%;
+}
+
+.exi-apartado dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--esp-4);
+}
+
+.exi-apartado dt {
+  color: var(--texto-suave);
+}
+
+.exi-apartado dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.exi-apartado dd .exi-pendiente {
+  display: block;
+}
+
+.exi-acciones {
+  display: grid;
+  justify-items: start;
+}
+
+.exi-acciones .ui-boton,
+.exi-volver {
+  margin-left: -17px;
+}
+
+.exi-volver {
+  justify-self: start;
+}
+
+.ui-cajon-pie > .ui-boton[form="datos-producto"] {
+  flex: 1;
+}
+
+/* Qué agregar */
+.exi-tipos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--esp-3);
+  list-style: none;
+}
+
+.exi-tipos button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 168px;
+  padding: var(--esp-4);
+  border: 0;
+  border-radius: var(--radio-3);
+  background: var(--t04);
+  color: var(--texto);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exi-tipos button:hover {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.exi-tipos svg {
+  flex: none;
+  margin-bottom: auto;
+}
+
+.exi-tipos strong {
+  margin-top: var(--esp-4);
+  font-size: var(--txt-3);
+}
+
+.exi-tipos span {
+  margin-top: var(--esp-1);
+  font-size: 14px;
+}
+
+.exi-tipos button:not(:hover) span {
+  color: var(--texto-suave);
+}
+
+/* Repartir entre venta, torneo y prize wall */
+.exi-union {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+.exi-resultado {
+  padding: var(--esp-3) var(--esp-4);
+  border-radius: var(--radio);
+  background: var(--tono);
+}
+
+@media (max-width: 1000px) {
+  .exi-lugares {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .existencias {
+    padding: var(--esp-4) var(--esp-4) var(--esp-7);
+  }
+
+  .exi-cabeza h1 {
+    font-size: 34px;
+  }
+
+  .exi-botones {
+    width: 100%;
+    flex-direction: row-reverse;
+  }
+
+  .exi-botones .ui-boton {
+    flex: 1 1 auto;
+  }
+
+  .exi-lugares button {
+    height: 124px;
+    padding: var(--esp-3);
+  }
+
+  .exi-lugares strong {
+    font-size: 38px;
+  }
+
+  .exi-lugares button > span:not(.exi-mano) {
+    font-size: 14px;
+  }
+
+  /* Arriba a la derecha, para no tapar el texto */
+  .exi-mano {
+    top: -6px;
+    right: -6px;
+    bottom: auto;
+    transform: scale(0.62);
+    transform-origin: 100% 0;
+  }
+
+  .exi-barra select,
+  .exi-contar,
+  .exi-barra > .ui-boton {
+    flex: 1 1 140px;
+  }
+
+  .exi-contar {
+    gap: var(--esp-2);
+    padding: 0 var(--esp-3);
+    white-space: nowrap;
+  }
+
+  .exi-grupo ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-5) var(--esp-3);
+  }
+
+  .exi-tipos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .exi-tipos button {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exi-mano img,
+  .exi-foto img {
+    transition: none;
+  }
+}
+
+.exi-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}

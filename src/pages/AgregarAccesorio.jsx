@@ -5,6 +5,7 @@ import {
   listarGrupos,
   listarProductos,
 } from "../lib/tcgcsv.js";
+import { guardarConteo } from "../lib/inventarioNube.js";
 import { supabase } from "../lib/supabase.js";
 import Cargando from "../components/Cargando.jsx";
 import Elegido from "../components/inventario/Elegido.jsx";
@@ -12,6 +13,28 @@ import Rejilla from "../components/inventario/Rejilla.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import Pestanas from "../components/ui/Pestanas.jsx";
+import "../estilos/fila.css";
+import "../estilos/perfil.css";
+import "../estilos/coleccion.css";
+import "../estilos/admin.css";
+import "../estilos/inventario.css";
+
+// Publica el accesorio y lo deja contado en el inventario, con su costo privado.
+// Devuelve { error } si no se publicó, o { aviso } si solo faltó el costo.
+async function publicar(fila, costo) {
+  const { data, error } = await supabase.from("accesorios").insert(fila).select("id").single();
+  if (error) return { error };
+  try {
+    await guardarConteo({ tipo: "accesorio", id: data.id, cantidadVista: fila.stock, precio: fila.precio }, { cantidad: fila.stock, precio: fila.precio, costo: costo ? Number(costo) : null });
+    return {};
+  } catch {
+    return { aviso: true };
+  }
+}
+
+const textoListo = (nombre, aviso) => (aviso
+  ? `“${nombre}” ya está en la tienda, pero no se guardó su costo. Ponlo desde Inventario.`
+  : `“${nombre}” ya está en la tienda.`);
 
 const ESTADO_VACIO_MANUAL = {
   nombre: "",
@@ -21,9 +44,11 @@ const ESTADO_VACIO_MANUAL = {
   stock: "",
   estado: "activo",
   descripcion: "",
+  costo: "",
 };
 
-export default function AgregarAccesorio() {
+// Se abre desde Inventario. volver: el botón para regresar.
+export default function AgregarAccesorio({ volver }) {
   const [modo, setModo] = useState("catalogo"); // "catalogo" | "manual"
 
   // --- Estado del flujo por catálogo (TCGCSV) ---
@@ -36,6 +61,7 @@ export default function AgregarAccesorio() {
   const [precioReferencia, setPrecioReferencia] = useState(null);
   const [precio, setPrecio] = useState("");
   const [stock, setStock] = useState("");
+  const [costo, setCosto] = useState("");
   const [estado, setEstado] = useState("activo");
   const [cargandoGrupos, setCargandoGrupos] = useState(false);
   const [cargandoProductos, setCargandoProductos] = useState(false);
@@ -146,7 +172,7 @@ export default function AgregarAccesorio() {
     }
 
     setGuardando(true);
-    const { error } = await supabase.from("accesorios").insert({
+    const { error, aviso } = await publicar({
       nombre: seleccionado.nombre,
       precio: Number(precio),
       color: seleccionado.color || null,
@@ -157,15 +183,16 @@ export default function AgregarAccesorio() {
       sku: seleccionado.sku || null,
       descripcion: seleccionado.descripcion || null,
       url: seleccionado.url || null,
-    });
+    }, costo);
     setGuardando(false);
 
     if (error) {
       setMensaje("Error al guardar en base de datos: " + error.message);
       setMensajeTipo("error");
     } else {
-      setMensaje(`“${seleccionado.nombre}” ya está en la tienda.`);
-      setMensajeTipo("success");
+      setMensaje(textoListo(seleccionado.nombre, aviso));
+      setMensajeTipo(aviso ? "error" : "success");
+      setCosto("");
       setSeleccionado(null);
       setPrecio("");
       setStock("");
@@ -193,7 +220,7 @@ export default function AgregarAccesorio() {
     }
 
     setGuardandoManual(true);
-    const { error } = await supabase.from("accesorios").insert({
+    const { error, aviso } = await publicar({
       nombre: manual.nombre.trim(),
       precio: Number(manual.precio),
       color: manual.color.trim() || null,
@@ -201,15 +228,15 @@ export default function AgregarAccesorio() {
       stock: Number(manual.stock),
       estado: manual.estado,
       descripcion: manual.descripcion.trim() || null,
-    });
+    }, manual.costo);
     setGuardandoManual(false);
 
     if (error) {
       setMensaje("Error al guardar: " + error.message);
       setMensajeTipo("error");
     } else {
-      setMensaje(`“${manual.nombre}” ya está en la tienda.`);
-      setMensajeTipo("success");
+      setMensaje(textoListo(manual.nombre, aviso));
+      setMensajeTipo(aviso ? "error" : "success");
       setManual(ESTADO_VACIO_MANUAL);
     }
   }
@@ -236,6 +263,7 @@ export default function AgregarAccesorio() {
 
   return (
     <section className="admin">
+      {volver}
       <h1>Agregar accesorios</h1>
       <div className="inventario-buscar">
         <Pestanas
@@ -274,6 +302,7 @@ export default function AgregarAccesorio() {
               <Campo etiqueta="Precio (COP)" type="number" min={0} {...deManual("precio")} />
               <Campo etiqueta="Stock" type="number" min={0} {...deManual("stock")} />
             </div>
+            <Campo etiqueta="Lo que te costó (opcional)" type="number" min={0} ayuda="Cada uno. Solo lo ves tú, en Inventario." {...deManual("costo")} />
             <div className="ui-dos">
               <Campo etiqueta="Color (opcional)" {...deManual("color")} />
               <Campo etiqueta="Estado" como="select" {...deManual("estado")}>{estados}</Campo>
@@ -340,6 +369,7 @@ export default function AgregarAccesorio() {
                   <Campo etiqueta="Precio (COP)" type="number" min={0} value={precio} onChange={(e) => setPrecio(e.target.value)} />
                   <Campo etiqueta="Stock" type="number" min={0} value={stock} onChange={(e) => setStock(e.target.value)} />
                 </div>
+                <Campo etiqueta="Lo que te costó (opcional)" type="number" min={0} ayuda="Cada uno. Solo lo ves tú, en Inventario." value={costo} onChange={(e) => setCosto(e.target.value)} />
                 <Campo etiqueta="Estado" como="select" value={estado} onChange={(e) => setEstado(e.target.value)}>{estados}</Campo>
                 <Boton ancho onClick={guardar} disabled={guardando}>{guardando ? "Publicando…" : "Publicar en la tienda"}</Boton>
               </>
