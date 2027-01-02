@@ -215,6 +215,43 @@ export const esPremioSobre = (premio) => premio?.divisible !== true
   && CATEGORIAS_SOBRE.includes(String(premio?.categoria || '').trim().toLowerCase());
 export const sobresPrimero = (premios) => [...premios].sort((a, b) => Number(esPremioSobre(b)) - Number(esPremioSobre(a)));
 
+// El nombre como se dice en la tienda: EB05, Winner, TP, Nami. El completo queda en el inventario.
+export function nombreCorto(premio) {
+  const nombre = String(premio?.nombre || '').replace(/\s*\([^)]*Kits[^)]*\)/i, '').trim();
+  if (esPremioSobre(premio)) {
+    const codigo = nombre.match(/\b(OP|EB|ST|PRB)-?(\d{2})\b/i);
+    if (codigo) return `${codigo[1].toUpperCase()}${codigo[2]}`;
+  }
+  if (/\bwinner\b/i.test(nombre)) return 'Winner';
+  if (/^tournament pack\b/i.test(nombre)) return 'TP';
+  if (/^caja mini case\b/i.test(nombre)) return 'Mini Case';
+  const protectores = nombre.match(/^(\d+) protectores\b/i);
+  if (protectores) return `${protectores[1]} protectores`;
+  return nombre
+    .replace(/\s+(?:(?:OP|EB|ST|PRB)\d{2}|P)-\d{3}$/, '')
+    .replace(/, Heroines$/, '')
+    .replace(/^Monkey\.D\.\s*/, '')
+    .replace(/\s*\([^)]*\)$/, '');
+}
+
+// Lo que se lleva un puesto, sobres primero y sin repetir: los EB05 sueltos y los que trae un divisible son "EB05".
+export function resumirPremios(premios) {
+  const resumen = new Map();
+  // Un paquete de 10 protectores se lee "10 protectores", no "1 paquete".
+  const unidades = (corto, cantidad) => {
+    const paquete = corto.match(/^(\d+) (protectores)$/);
+    return paquete ? { corto: paquete[2], cantidad: Number(paquete[1]) * cantidad, fotos: cantidad } : { corto, cantidad };
+  };
+  for (const premio of sobresPrimero(premios)) {
+    const corto = premio.corto || nombreCorto(premio);
+    const clave = esPremioSobre(premio) ? corto : premio.id;
+    const previo = resumen.get(clave);
+    if (previo) previo.cantidad += premio.cantidad;
+    else resumen.set(clave, { ...premio, corto });
+  }
+  return [...resumen.values()].map((p) => ({ ...p, ...unidades(p.corto, p.cantidad) }));
+}
+
 // Los sobres que trae un divisible. Se entregan al top como cualquier otro sobre, pero ya están
 // pagos con el producto y salen de él, no del inventario de sobres.
 export function sobresIncluidos(producto, cantidad = 1) {

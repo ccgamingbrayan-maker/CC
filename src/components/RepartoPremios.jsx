@@ -12,6 +12,7 @@ import {
   numeroPuesto,
   ordenarParticipantesPorPuesto,
   puestosQuePremia,
+  resumirPremios,
   seleccionarSobreBase,
   valorSobresIncluidos,
 } from "../lib/distribucionPremios.js";
@@ -75,29 +76,25 @@ function Imagen({ producto }) {
   return <span className="rp-imagen">{producto.imagen ? <img src={producto.imagen} alt="" /> : <Package size={22} />}</span>;
 }
 
-// Las fotos de un puesto: primero todos los sobres y después lo demás. Las unidades repetidas se montan un poco.
+// Lo que se lleva un puesto: las fotos y, al lado, la lista corta. Las unidades repetidas se montan un poco.
 const MAX_REPETIDAS = 5;
 
 function Premios({ premios }) {
-  const grupos = [premios.filter(esPremioSobre), premios.filter((p) => !esPremioSobre(p))].filter((g) => g.length > 0);
+  const resumen = resumirPremios(premios);
   return (
-    <div className="rp-botin">
+    <div className="rp-premios">
       <div className="rp-fotos" aria-hidden="true">
-        {grupos.map((grupo, g) => (
-          <div key={g} className={esPremioSobre(grupo[0]) ? undefined : "rp-otros"}>
-            {grupo.map((p) => (
-              <span key={p.id} className="rp-pila" title={p.nombre}>
-                {Array.from({ length: Math.min(MAX_REPETIDAS, p.fotos ?? p.cantidad) }, (_, n) => <Imagen key={n} producto={p} />)}
-              </span>
-            ))}
-          </div>
+        {resumen.map((p) => (
+          <span key={p.id} className={`rp-pila ${esPremioSobre(p) ? "" : "rp-otro"}`} title={p.nombre}>
+            {Array.from({ length: Math.min(MAX_REPETIDAS, p.fotos ?? p.cantidad) }, (_, n) => <Imagen key={n} producto={p} />)}
+          </span>
         ))}
       </div>
       <ul>
-        {grupos.flat().map((p) => (
-          <li key={p.id}>
+        {resumen.map((p) => (
+          <li key={p.id} title={p.nombre}>
             <b>{p.cantidad}</b>
-            <span>{p.nombre}{p.nota && <small>{p.nota}</small>}</span>
+            <span>{p.corto}{p.nota && <small>{p.nota}</small>}</span>
           </li>
         ))}
       </ul>
@@ -250,13 +247,13 @@ export default function RepartoPremios({ torneo, catalogo, guardado, vencido, pr
   const entregables = catalogo.filter((p) => p.divisible !== true && (sobres.includes(p.id) || extras[p.id] > 0));
   // Lo que se lleva un jugador: sobres y productos, piezas de divisibles y kit de Bandai.
   const premiosDe = (jugador) => [
-    ...[...entregables, ...(reparto?.sobresIncluidos || []).map((x) => ({ ...x, nota: `Viene en ${x.producto}` }))].map((p) => ({ ...p, cantidad: entregas[jugador.id]?.[p.id] || 0 })).filter((p) => p.cantidad > 0),
-    ...piezasDe(jugador).map((x) => (x.pieza ? { ...x, nota: x.producto } : {
+    ...[...entregables, ...(reparto?.sobresIncluidos || [])].map((p) => ({ ...p, cantidad: entregas[jugador.id]?.[p.id] || 0 })).filter((p) => p.cantidad > 0),
+    ...piezasDe(jugador).map((x) => (x.pieza ? x : {
       ...x,
       fotos: 1,
       cantidad: x.picks.length,
-      nombre: `${x.picks.length === 1 ? "pieza" : "piezas"} de ${x.nombre}`,
-      nota: `${x.picks.length === 1 ? "Elige en el turno" : "Elige en los turnos"} ${formatearPicks(x.picks)}`,
+      corto: x.picks.length === 1 ? "Pieza" : "piezas",
+      nota: `${x.picks.length === 1 ? "Turno" : "Turnos"} ${formatearPicks(x.picks)}`,
     })),
     ...kits.productos.filter((k) => k.jugadorId === jugador.id).map((k) => ({ ...k, nombre: k.nombre.replace(" (Kits Mensuales)", "") })),
   ];

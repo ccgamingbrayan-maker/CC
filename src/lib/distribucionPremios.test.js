@@ -6,6 +6,7 @@ import {
   calcularReparto,
   describirPremio,
   formatearPicks,
+  nombreCorto,
   kitsParaTorneo,
   ordenarParticipantesPorPuesto,
   piezasPorPrecio,
@@ -13,6 +14,7 @@ import {
   repartirPiezas,
   repartoDesactualizado,
   resumirKits,
+  resumirPremios,
   seleccionarSobreBase,
 } from './distribucionPremios.js';
 import { conPreciosDeHoy } from './preciosPremios.js';
@@ -273,4 +275,29 @@ test('los precios del mercado cambian el orden de las piezas sin cambiar el tota
   const hoy = piezasPorPrecio(conPreciosDeHoy(p, { 1: 20000, 2: 70000 }));
   assert.deepEqual(hoy.map((x) => [x.nombre, x.valorCop]), [['B', 70000], ['A', 20000], ['Caja', 10000]]);
   assert.equal(conPreciosDeHoy(p, {}), p);
+});
+
+test('los premios se muestran con su nombre corto', () => {
+  const sobre = (nombre) => nombreCorto({ nombre, categoria: 'Sobres' });
+  assert.equal(sobre('The Dominance of God (OP18)'), 'OP18');
+  assert.equal(sobre('Sobre EB05 Heroines Vol. 2'), 'EB05');
+  assert.equal(sobre('Radiance (RAD)'), 'Radiance');
+  assert.equal(nombreCorto({ nombre: 'Sobre Winner Oficial Bandai (Kits Mensuales)' }), 'Winner');
+  assert.equal(nombreCorto({ nombre: 'Tournament Pack Participante (Kits Mensuales)' }), 'TP');
+  assert.equal(nombreCorto({ nombre: 'Nami, Heroines' }), 'Nami');
+  assert.equal(nombreCorto({ nombre: 'Boa Hancock OP13-051' }), 'Boa Hancock');
+  assert.equal(nombreCorto({ nombre: 'Monkey.D.Luffy P-108' }), 'Luffy');
+  assert.equal(nombreCorto({ nombre: 'Caja Mini Case Luffy, rojo' }), 'Mini Case');
+  assert.equal(nombreCorto({ nombre: '10 protectores Heroines para DON!!' }), '10 protectores');
+});
+
+test('los sobres iguales se suman aunque unos vengan en un divisible', () => {
+  const r = resumirPremios([
+    { id: 'nami', nombre: 'Nami, Heroines', divisible: true, cantidad: 1 },
+    { id: 'eb05', nombre: 'One Piece Heroines Edition Vol. 2 (EB05)', categoria: 'Sobres', cantidad: 3 },
+    { id: 'gift:eb05', nombre: 'Sobre EB05 Heroines Vol. 2', categoria: 'Sobres', cantidad: 2 },
+    { id: 'forros', nombre: '10 protectores Heroines para DON!!', divisible: true, cantidad: 2 },
+  ]);
+  assert.deepEqual(r.map((p) => [p.cantidad, p.corto]), [[5, 'EB05'], [1, 'Nami'], [20, 'protectores']]);
+  assert.equal(r[2].fotos, 2);
 });
