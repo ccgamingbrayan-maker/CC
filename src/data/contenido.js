@@ -21,15 +21,12 @@ const miniCase = (diseno, personaje) => ({
   },
 });
 
-// Las fotos principales de estas preventas están en TCGplayer.
-const tcgplayer = (id) => `https://tcgplayer-cdn.tcgplayer.com/product/${id}_in_600x600.jpg`;
-
 // cartas: [archivo, nombre]
-const fotosDe = (carpeta, cartas, ext) => cartas.map(([archivo, nombre]) => ({ imagen: `${FOTOS}${carpeta}-${archivo}.${ext}`, texto: `Carta de ${nombre}` }));
+const fotosDe = (carpeta, cartas) => cartas.map(([archivo, nombre]) => ({ imagen: `${FOTOS}${carpeta}-${archivo}.webp`, texto: `Carta de ${nombre}` }));
 
-const liveAction = (id, cartas) => ({
-  [tcgplayer(id)]: {
-    fotos: fotosDe("live-action", cartas, "webp"),
+const liveAction = (grupo, cartas) => ({
+  [`${FOTOS}live-action-${grupo}.webp`]: {
+    fotos: fotosDe("live-action", cartas),
     incluye: [`7 cartas: ${cartas.map(([, nombre]) => nombre).join(", ")}`, "1 carpeta para guardar las cartas"],
   },
 });
@@ -37,9 +34,9 @@ const liveAction = (id, cartas) => ({
 const HEROINAS = [["nami", "Nami"], ["hina", "Hina"], ["koala", "Koala"], ["rebecca", "Rebecca"], ["shirahoshi", "Shirahoshi"], ["hancock", "Boa Hancock"], ["robin", "Nico Robin"], ["reiju", "Vinsmoke Reiju"], ["perona", "Perona"], ["bonney", "Jewelry Bonney"]];
 
 const CONTENIDO = {
-  ...liveAction(690658, [["luffy", "Luffy"], ["zoro", "Zoro"], ["nami", "Nami"], ["usopp", "Usopp"], ["sanji", "Sanji"], ["chopper", "Chopper"], ["merry", "Merry Go"]]),
-  ...liveAction(690659, [["crocodile", "Crocodile"], ["mr3", "Mr. 3"], ["mr5", "Mr. 5"], ["all-sunday", "Ms. All Sunday"], ["wednesday", "Ms. Wednesday"], ["goldenweek", "Miss Goldenweek"], ["valentine", "Miss Valentine"]]),
-  [tcgplayer(694893)]: {
+  ...liveAction("straw-hat", [["luffy", "Luffy"], ["zoro", "Zoro"], ["nami", "Nami"], ["usopp", "Usopp"], ["sanji", "Sanji"], ["chopper", "Chopper"], ["merry", "Merry Go"]]),
+  ...liveAction("baroque", [["crocodile", "Crocodile"], ["mr3", "Mr. 3"], ["mr5", "Mr. 5"], ["all-sunday", "Ms. All Sunday"], ["wednesday", "Ms. Wednesday"], ["goldenweek", "Miss Goldenweek"], ["valentine", "Miss Valentine"]]),
+  [`${FOTOS}set-sail.webp`]: {
     fotos: [
       { imagen: `${FOTOS}set-sail-contenido.webp`, texto: "Lo que trae la caja" },
       { imagen: `${FOTOS}set-sail-cajas.webp`, texto: "Las 2 cajas para los mazos" },
@@ -50,17 +47,17 @@ const CONTENIDO = {
     ],
     incluye: ["2 mazos listos para jugar, de Luffy y de Ace, con 51 cartas y 10 cartas DON!! cada uno", "1 sobre de OP17, de 12 cartas", "2 cajas para los mazos", "1 tapete para 2 jugadores", "2 guías para aprender a jugar"],
   },
-  [tcgplayer(727129)]: {
-    fotos: [...fotosDe("heroines", HEROINAS, "jpg"), { imagen: `${FOTOS}sobre-eb05.webp`, texto: "Sobre de EB05" }],
+  [`${FOTOS}heroines-gift.webp`]: {
+    fotos: [...fotosDe("heroines", HEROINAS), { imagen: `${FOTOS}sobre-eb05.webp`, texto: "Sobre de EB05" }],
     incluye: ["2 sobres de EB05, de 12 cartas cada uno", `10 cartas promocionales: ${HEROINAS.map(([, nombre]) => nombre).join(", ")}`, "70 protectores con diseño especial"],
   },
-  [tcgplayer(714486)]: {
+  [`${FOTOS}gift-of-the-rift.webp`]: {
     fotos: [
-      { imagen: `${FOTOS}gift-rift-akali.jpg`, texto: "Carta promocional de Akali" },
-      { imagen: `${FOTOS}sobre-origins.jpg`, texto: "Sobre de Origins" },
+      { imagen: `${FOTOS}gift-rift-akali.webp`, texto: "Carta promocional de Akali" },
+      { imagen: `${FOTOS}sobre-origins.webp`, texto: "Sobre de Origins" },
       { imagen: `${FOTOS}sobre-spiritforged.webp`, texto: "Sobre de Spiritforged" },
       { imagen: `${FOTOS}sobre-unleashed.webp`, texto: "Sobre de Unleashed" },
-      { imagen: `${FOTOS}sobre-vendetta.jpg`, texto: "Sobre de Vendetta" },
+      { imagen: `${FOTOS}sobre-vendetta.webp`, texto: "Sobre de Vendetta" },
       { imagen: `${FOTOS}sobre-radiance.webp`, texto: "Sobre de Radiance" },
     ],
     incluye: ["16 sobres: 3 de Origins, 3 de Spiritforged, 3 de Unleashed, 3 de Vendetta y 4 de Radiance", "1 carta promocional de Akali, de arte alternativo", "36 runas foil, 6 de cada color", "100 protectores de Akali", "Caja para guardar hasta 2.000 cartas"],
