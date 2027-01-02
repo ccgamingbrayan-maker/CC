@@ -16,7 +16,7 @@ export async function cargarInventario() {
     leerTodo(() => supabase.from('cartas').select('id, nombre, imagen, precio, stock, expansion, condicion, juego_id').neq('juego_id', CARRUSEL)),
     leerTodo(() => supabase.from('accesorios').select('id, nombre, imagen, precio, stock, color')),
     leerTodo(() => supabase.from('inventario').select('*')),
-    leerTodo(() => supabase.from('catalogo_premios').select('id, nombre, juego, categoria, stock, valor_cop')),
+    leerTodo(() => supabase.from('catalogo_premios').select('id, nombre, juego, categoria, stock, valor_cop, costo')),
     // Las fotos viejas están dentro de la tabla y pesan mucho: se piden aparte, con leerFotosPesadas.
     leerTodo(() => supabase.from('catalogo_premios').select('id, imagen').like('imagen', 'http%')),
     leerTodo(() => supabase.from('inventario_torneo').select('*'), 'premio_id'),
@@ -26,7 +26,7 @@ export async function cargarInventario() {
   ]);
   const foto = new Map(fotos.map((x) => [x.id, x.imagen]));
   const premios = catalogo.map((x) => ({
-    id: x.id, nombre: x.nombre, detalle: [x.juego, x.categoria].filter(Boolean).join(', '), grupo: x.juego?.replace(/ TCG$/, ''), imagen: foto.get(x.id), cantidad: x.stock, precio: Number(x.valor_cop) || 0,
+    id: x.id, nombre: x.nombre, detalle: [x.juego, x.categoria].filter(Boolean).join(', '), grupo: x.juego?.replace(/ TCG$/, ''), imagen: foto.get(x.id), cantidad: x.stock, precio: Number(x.valor_cop) || 0, costo: x.costo == null ? null : Number(x.costo),
   }));
   const articulos = muro.map((x) => ({
     id: x.id, nombre: x.nombre, detalle: [x.categoria || 'Accesorios', x.coleccion].filter(Boolean).join(', '), grupo: 'Prize wall', imagen: x.imagen, cantidad: x.stock, precio: x.costo_coins, articulo: mapPrizeWall(x),
@@ -54,7 +54,7 @@ export async function guardarConteo(p, { cantidad, precio, costo }) {
     // `precio` son pesos en torneo y CC Coins en el prize wall.
     const actualizado_en = new Date().toISOString();
     const [tabla, valores] = {
-      premio: ['catalogo_premios', { valor_cop: precio ?? 0, actualizado_en }],
+      premio: ['catalogo_premios', { valor_cop: precio ?? 0, costo, actualizado_en }],
       muro: ['prizewall_items', { costo_coins: precio, valor_cop: precio * VALOR_COIN_COP, actualizado_en }],
       preventa: ['cartas', { precio }],
     }[p.tipo];

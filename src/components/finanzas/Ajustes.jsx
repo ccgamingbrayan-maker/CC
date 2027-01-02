@@ -8,7 +8,7 @@ import CampoDinero from '../ui/CampoDinero.jsx';
 
 const numero = (t) => Math.max(0, Number(String(t).replace(',', '.')) || 0);
 
-export default function Ajustes({ datos, guardando, onCambiar }) {
+export default function Ajustes({ datos, jugadores = [], guardando, onCambiar }) {
   const [f, setF] = useState(() => ({ ...datos.ajustes, desde: datos.ajustes.desde || hoy() }));
   const [aviso, setAviso] = useState(null);
   const [porRestaurar, setPorRestaurar] = useState(null);
@@ -75,6 +75,10 @@ export default function Ajustes({ datos, guardando, onCambiar }) {
         <div className='fin-campos'>
           <CampoDinero etiqueta='Tope de gasto personal al mes' {...dinero('tope')} />
           <Campo etiqueta='Parte de la ganancia para tu sueldo (%)' type='number' min='0' max='100' {...texto('pctSueldo')} />
+          <Campo etiqueta='Tu jugador en los torneos' como='select' ayuda='Juegas gratis: tu inscripción no suma a lo que entra ni queda debiendo.' {...texto('jugador')}>
+            <option value=''>Ninguno</option>
+            {[...jugadores].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((j) => <option key={j.id} value={j.id}>{j.nombre}</option>)}
+          </Campo>
         </div>
         <Boton type='submit' className='fin-izquierda' disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar ajustes'}</Boton>
       </form>

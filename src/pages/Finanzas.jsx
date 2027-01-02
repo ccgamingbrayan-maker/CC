@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { hoy, movimientosDeTienda, moverMes, nombreMes, torneosDelMes } from '../lib/finanzas.js';
+import { hoy, movimientosDeTienda, moverMes, nombreMes, sinDueno, torneosDelMes } from '../lib/finanzas.js';
 import { Conflicto, cargarFinanzas, cargarTienda, guardarFinanzas } from '../lib/finanzasNube.js';
 import Cargando from '../components/Cargando.jsx';
 import Ajustes from '../components/finanzas/Ajustes.jsx';
@@ -26,7 +26,7 @@ const VISTAS = [
 
 export default function Finanzas() {
   const [datos, setDatos] = useState(null);
-  const [tienda, setTienda] = useState(null); // lo que ya registró la tienda
+  const [leida, setLeida] = useState(null); // lo que ya registró la tienda
   const [errorTienda, setErrorTienda] = useState('');
   const [guardando, setGuardando] = useState(false);
   const revision = useRef(0);
@@ -39,7 +39,7 @@ export default function Finanzas() {
   const cargar = useCallback(async () => {
     if (ocupado.current) return;
     ocupado.current = true;
-    cargarTienda().then((t) => { setTienda(t); setErrorTienda(''); }, (e) => setErrorTienda(e.message));
+    cargarTienda().then((t) => { setLeida(t); setErrorTienda(''); }, (e) => setErrorTienda(e.message));
     try {
       const r = await cargarFinanzas();
       revision.current = r.revision;
@@ -103,6 +103,8 @@ export default function Finanzas() {
 
   const anotados = datos?.costosTienda;
   const desde = datos?.ajustes.desde;
+  const jugador = datos?.ajustes.jugador;
+  const tienda = useMemo(() => leida && sinDueno(leida, jugador), [leida, jugador]);
   const deTienda = useMemo(() => (tienda ? movimientosDeTienda(tienda, anotados, desde) : []), [tienda, anotados, desde]);
 
   if (!datos || (!tienda && !errorTienda)) {
@@ -161,7 +163,7 @@ export default function Finanzas() {
         />
       )}
       {vista === 'movimientos' && <>{selectorMes}<Movimientos lista={completos.movimientos} mes={mes} onBorrar={borrar} onEditar={setMovimiento} /></>}
-      {vista === 'ajustes' && <Ajustes datos={datos} guardando={guardando} onCambiar={cambiar} />}
+      {vista === 'ajustes' && <Ajustes datos={datos} jugadores={tienda?.jugadores} guardando={guardando} onCambiar={cambiar} />}
 
       {movimiento?.auto && <FormularioCosto movimiento={movimiento} error={error} guardando={guardando} onGuardar={guardarCosto} onCerrar={() => setMovimiento(null)} />}
       {movimiento && !movimiento.auto && <FormularioMovimiento inicial={movimiento} tasa={datos.ajustes.tasa} error={error} guardando={guardando} onGuardar={guardarMovimiento} onCerrar={() => setMovimiento(null)} />}

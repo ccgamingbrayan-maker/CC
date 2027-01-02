@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AJUSTES_INICIALES, GRUPOS, TIPOS, VACIO, armarMovimiento, calcularFactura, calcularSueldo, cuentaSocio, conSaldo, flujoMes, interesMensual, leerRespaldo, movimientosDeTienda, moverMes, guardarAparte, premiosDeTorneo, resumenMes, revisarDatos, saldos, torneosDelMes } from './finanzas.js';
+import { AJUSTES_INICIALES, GRUPOS, TIPOS, VACIO, armarMovimiento, calcularFactura, calcularSueldo, cuentaSocio, conSaldo, flujoMes, interesMensual, leerRespaldo, movimientosDeTienda, moverMes, guardarAparte, premiosDeTorneo, resumenMes, revisarDatos, saldos, sinDueno, torneosDelMes } from './finanzas.js';
 
 const factura = {
   id: 'f1', fecha: '2027-01-05', nombre: 'Prueba', pago: 'socio', envio: 20, tasa: 1000,
@@ -147,6 +147,7 @@ test('el costo del torneo sale de los premios entregados, si se sabe cuánto cos
   const t = { productos_premios: [{ id: 'sobre', valorCop: 20 }, { id: 'kit', valorCop: 0 }, { id: 'caja', valorCop: 100 }], stock_descontado_detalle: { sobre: 3, kit: 9, caja: 1 } };
   assert.deepEqual(premiosDeTorneo(t, { sobre: 12, caja: 70 }), { costo: 106, valor: 160 });
   assert.deepEqual(premiosDeTorneo(t, { sobre: 12 }), { costo: null, valor: 160 });
+  assert.deepEqual(premiosDeTorneo(t, { sobre: 12, caja: 0 }), { costo: 36, valor: 160 }); // un regalo que no costó nada
   assert.deepEqual(premiosDeTorneo({ ...t, stock_descontado_detalle: null }, { sobre: 12 }), { costo: null, valor: 0 });
 });
 
@@ -192,4 +193,17 @@ test('un torneo pagado con una carta no suma plata, pero tampoco queda debiendo'
   const fila = { jugador_id: 'a', torneo_id: 't', monto: 27 };
   const [r] = torneosDelMes({ torneos, cargos: [fila], abonos: [{ ...fila, metodo: 'carta' }] }, '2027-01');
   assert.deepEqual([r.cobrado, r.deben, r.pagaron], [0, 0, 1]);
+});
+
+test('el dueño juega gratis: su inscripción no es un ingreso ni una deuda', () => {
+  const fila = (jugador_id, torneo_id = 't') => ({ id: `${jugador_id}${torneo_id}`, jugador_id, torneo_id, monto: 27, creado_en: '2027-01-10T20:00:00Z' });
+  const torneos = [{ id: 't', nombre: 'X', fecha: '2027-01-10T20:00:00Z', productos_premios: [{ id: 's', valorCop: 20 }], stock_descontado_detalle: { s: 2 } }];
+  const tienda = { pedidos: [], torneos, costos: {}, costosPremio: { s: 12 }, cargos: [fila('yo'), fila('a')], abonos: [fila('yo'), fila('a'), fila('yo', null)], deudas: [{ id: 'yo', saldo: 27 }, { id: 'b', saldo: 5 }] };
+  const r = sinDueno(tienda, 'yo');
+  assert.deepEqual(r.deudas.map((d) => d.id), ['b']);
+  const [t] = torneosDelMes(r, '2027-01');
+  assert.deepEqual([t.jugadores, t.pagaron, t.cobrado], [1, 1, 27]);
+  assert.deepEqual(movimientosDeTienda(r).filter((m) => m.tipo === 'torneo').map((m) => [m.monto, m.costo]), [[27, 24]]);
+  assert.equal(r.abonos.length, 2); // lo que no es de torneos sigue igual
+  assert.equal(sinDueno(tienda, ''), tienda);
 });

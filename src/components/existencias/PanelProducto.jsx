@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Minus, Package, PackageCheck, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { pesos } from '../../lib/pesos.js';
-import { contarParte, faltanTorneo, seVende } from '../../lib/inventario.js';
+import { contarParte, faltanTorneo, llevaCosto, seVende } from '../../lib/inventario.js';
 import CampoDinero from '../ui/CampoDinero.jsx';
 import Boton from '../ui/Boton.jsx';
 import Cajon from '../ui/Cajon.jsx';
@@ -45,8 +45,8 @@ function Datos({ producto: p, onGuardar }) {
           <button type='button' aria-label='Sumar uno' onClick={() => sumar(1)}><Plus size={22} /></button>
         </div>
       </div>
-      <div className={vende ? 'ui-dos' : undefined}>
-        {vende && <CampoDinero etiqueta='Lo que te costó' ayuda='Cada uno. Solo lo ves tú.' placeholder='Falta' valor={costo} onCambiar={setCosto} />}
+      <div className={llevaCosto(p) ? 'ui-dos' : undefined}>
+        {llevaCosto(p) && <CampoDinero etiqueta='Lo que te costó' ayuda='Cada uno. Solo lo ves tú.' placeholder='Falta' valor={costo} onCambiar={setCosto} />}
         <CampoDinero
           etiqueta={ETIQUETA_PRECIO[p.tipo] ?? 'Precio de venta'}
           placeholder={vende ? 'Falta' : '0'}

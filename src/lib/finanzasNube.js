@@ -34,13 +34,14 @@ const traer = (tabla, campos, orden, filtrar = (q) => q) =>
 
 // Pedidos, pagos y torneos ya registrados en la tienda, el costo de cada producto y lo que debe cada cliente.
 export async function cargarTienda() {
-  const [pedidos, abonos, cargos, torneos, inventario, premios, saldos, jugadores] = await Promise.all([
+  const [pedidos, abonos, cargos, torneos, inventario, premios, catalogo, saldos, jugadores] = await Promise.all([
     traer('pedidos', 'id, estado, total, items, costo_envio, creado_en'),
     traer('cuenta_movimientos', 'id, jugador_id, monto, metodo, descripcion, torneo_id, creado_en', 'id', (q) => q.eq('tipo', 'abono').eq('anulado', false)),
     traer('cuenta_movimientos', 'id, jugador_id, monto, torneo_id', 'id', (q) => q.eq('tipo', 'cargo_torneo').eq('anulado', false)),
     traer('torneos', 'id, nombre, fecha, productos_premios, stock_descontado_detalle'),
     traer('inventario', 'id, carta_id, accesorio_id, costo', 'id', (q) => q.gt('costo', 0)),
     traer('inventario_torneo', 'premio_id, inventario_id, unidades', 'premio_id'),
+    traer('catalogo_premios', 'id, costo', 'id', (q) => q.not('costo', 'is', null)),
     traer('jugadores_saldo', 'jugador_id, saldo', 'jugador_id', (q) => q.gt('saldo', 0)),
     traer('jugadores', 'id, nombre'),
   ]);
@@ -50,10 +51,14 @@ export async function cargarTienda() {
     else if (x.accesorio_id) costos[`accesorio-${x.accesorio_id}`] = Number(x.costo);
   }
   const deInventario = new Map(inventario.map((x) => [x.id, Number(x.costo)]));
-  const costosPremio = Object.fromEntries(premios.filter((p) => deInventario.has(p.inventario_id)).map((p) => [p.premio_id, deInventario.get(p.inventario_id) / p.unidades]));
+  // Lo unido al inventario usa ese costo; lo demás, el que tiene el premio.
+  const costosPremio = Object.fromEntries([
+    ...catalogo.map((p) => [p.id, Number(p.costo)]),
+    ...premios.filter((p) => deInventario.has(p.inventario_id)).map((p) => [p.premio_id, deInventario.get(p.inventario_id) / p.unidades]),
+  ]);
   const nombres = new Map(jugadores.map((j) => [j.id, j.nombre]));
   const deudas = saldos
     .map((s) => ({ id: s.jugador_id, nombre: nombres.get(s.jugador_id) || 'Sin nombre', saldo: Number(s.saldo) }))
     .sort((a, b) => b.saldo - a.saldo);
-  return { pedidos, abonos, cargos, torneos, costos, costosPremio, deudas };
+  return { pedidos, abonos, cargos, torneos, costos, costosPremio, deudas, jugadores };
 }

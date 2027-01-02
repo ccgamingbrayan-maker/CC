@@ -14,6 +14,7 @@ export const AJUSTES_INICIALES = {
   tasa: 3500,
   tope: 0,
   pctSueldo: 70,
+  jugador: '', // tu propio jugador: juegas gratis
 };
 
 export const VACIO = { version: 2, ajustes: AJUSTES_INICIALES, facturas: [], movimientos: [], costosTienda: {}, inversiones: [], deudas: [] };
@@ -138,10 +139,18 @@ export function premiosDeTorneo({ productos_premios: productos, stock_descontado
     const precio = precios.get(id) || 0;
     if (precio === 0) continue;
     r.valor += precio * cantidad;
-    r.costo = r.costo == null || !(costosPremio[id] > 0) ? null : r.costo + costosPremio[id] * cantidad;
+    r.costo = r.costo == null || costosPremio[id] == null ? null : r.costo + costosPremio[id] * cantidad;
   }
   if (r.costo != null) r.costo = Math.round(r.costo);
   return r;
+}
+
+// Quita las inscripciones y la deuda del dueño: juega gratis, así que no son plata que entra.
+// Lo que se ganó sí sale del inventario y cuenta en el costo del torneo.
+export function sinDueno(tienda, jugador) {
+  if (!jugador) return tienda;
+  const ajeno = (m) => !m.torneo_id || m.jugador_id !== jugador;
+  return { ...tienda, abonos: tienda.abonos.filter(ajeno), cargos: tienda.cargos.filter(ajeno), deudas: tienda.deudas.filter((d) => d.id !== jugador) };
 }
 
 // Cada torneo del mes: cuánto entró, cuánto te quedaron debiendo y cuántos jugadores pagaron todo.

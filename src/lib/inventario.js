@@ -23,7 +23,7 @@ export function unirInventario(cartas, accesorios, privados, juegos, { premios =
   const partes = (privado) => ({ torneo: torneos.get(privado?.id) ?? null, muro: muros.get(privado?.id) ?? null });
   const sueltos = (tipo, lista, unidos) => {
     const usados = new Set([...unidos.values()].map((x) => x.id));
-    return lista.filter((x) => !usados.has(x.id)).map((x) => ({ ...x, clave: `${tipo}-${x.id}`, tipo, cantidadVista: x.cantidad, costo: null, contado: true, torneo: null, muro: null }));
+    return lista.filter((x) => !usados.has(x.id)).map((x) => ({ ...x, clave: `${tipo}-${x.id}`, tipo, cantidadVista: x.cantidad, costo: x.costo ?? null, contado: true, torneo: null, muro: null }));
   };
   const nombreJuego = new Map(juegos.map((j) => [Number(j.id), j.nombre]));
 
@@ -72,9 +72,13 @@ export const LUGARES = {
   muro: { texto: 'Prize wall', pasa: (p) => p.tipo === 'muro' || Boolean(p.muro) },
 };
 
+// Los premios gratis, como los kits, tienen precio 0 y no necesitan costo.
+export const llevaCosto = (p) => seVende(p) || p.tipo === 'premio';
+const faltaCosto = (p) => p.costo == null && p.cantidad + apartado(p) > 0 && (seVende(p) || (p.tipo === 'premio' && p.precio > 0));
+
 export const PENDIENTES = {
   contar: { texto: 'Por contar', pasa: (p) => !p.contado },
-  costo: { texto: 'Sin costo', pasa: (p) => seVende(p) && p.costo == null && p.cantidad + apartado(p) > 0 },
+  costo: { texto: 'Sin costo', pasa: faltaCosto },
   propios: { texto: 'Sin publicar', pasa: (p) => p.tipo === 'propio' },
   faltan: { texto: 'Falta para torneo', pasa: (p) => faltanTorneo(p) > 0 },
   agotados: { texto: 'Agotados', pasa: (p) => p.cantidad === 0 },
@@ -108,7 +112,7 @@ export function agruparInventario(productos) {
 // El producto de la lista con el mismo nombre, si hay uno.
 export const conMismoNombre = (producto, lista) => lista.find((x) => plano(x.nombre).trim() === plano(producto.nombre).trim()) ?? null;
 
-// El costo incluye lo apartado: 24 sobres de una caja de 24 cuestan una caja.
+// El costo incluye lo apartado: 24 sobres de una caja de 24 cuestan una caja. Lo que solo está en torneo no suma.
 export function resumirInventario(productos) {
   const sumar = (valor) => productos.reduce((s, p) => s + valor(p), 0);
   const cerradas = (parte) => (parte ? parte.cantidad / parte.unidades : 0);
@@ -117,7 +121,7 @@ export function resumirInventario(productos) {
     preventas: sumar((p) => (p.tipo === 'preventa' ? p.cantidad : 0)),
     torneo: sumar((p) => (p.tipo === 'premio' ? p.cantidad : p.torneo?.cantidad ?? 0)),
     muro: sumar((p) => (p.tipo === 'muro' ? p.cantidad : p.muro?.cantidad ?? 0)),
-    invertido: Math.round(sumar((p) => (p.cantidad + cerradas(p.torneo) + cerradas(p.muro)) * (p.costo ?? 0))),
+    invertido: Math.round(sumar((p) => (seVende(p) ? (p.cantidad + cerradas(p.torneo) + cerradas(p.muro)) * (p.costo ?? 0) : 0))),
     venta: sumar((p) => (seVende(p) ? p.cantidad * (p.precio ?? 0) : 0)),
   };
 }

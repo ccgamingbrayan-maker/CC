@@ -53,6 +53,14 @@ test('une la parte de torneo, reparte el costo de la caja y avisa lo que falta',
   assert.equal(conMismoNombre({ nombre: 'sobre op01 ' }, [sobres]), sobres);
 });
 
+test('un premio solo de torneo lleva su costo, sin sumarlo a la mercancía de venta', () => {
+  const premios = [{ id: 'a', nombre: 'A', cantidad: 2, precio: 20, costo: 12 }, { id: 'b', nombre: 'B', cantidad: 2, precio: 20, costo: null }, { id: 'kit', nombre: 'Kit', cantidad: 2, precio: 0, costo: null }];
+  const productos = unirInventario([], [], [], [], { premios });
+  assert.equal(productos[0].costo, 12);
+  assert.deepEqual(productos.filter(PENDIENTES.costo.pasa).map((p) => p.nombre), ['B']);
+  assert.equal(resumirInventario(productos).invertido, 0);
+});
+
 test('las preventas van aparte: no suman al inventario ni quedan por contar', () => {
   const productos = unirInventario([{ id: 1, nombre: 'Preventa caja sellada OP18', juego_id: 5, expansion: 'One Piece', condicion: 'Entrega el 15 de enero', stock: 24, precio: 530000 }], [], [], []);
   assert.equal(productos[0].detalle, 'One Piece, Entrega el 15 de enero');

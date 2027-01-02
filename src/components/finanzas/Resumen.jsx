@@ -180,7 +180,7 @@ export default function Resumen({ datos, deudas = [], torneos = [], mes, registr
             <ul className='fin-torneos'>
               {torneos.map((t) => (
                 <li key={t.id}>
-                  <span><strong>{t.nombre}</strong><small>{fechaCorta(t.fecha)}, {t.jugadores === 0 ? 'sin pagos marcados' : `pagaron ${t.pagaron} de ${t.jugadores}`}</small></span>
+                  <span><strong>{t.nombre}</strong><small>{fechaCorta(t.fecha)}, {t.jugadores === 0 ? 'sin pagos marcados' : `pagaron ${t.pagaron} de ${t.jugadores} clientes`}</small></span>
                   <span><strong>{pesos(t.cobrado)}</strong><small>{t.deben > 0 ? `deben ${pesos(t.deben)}` : 'nadie debe'}</small></span>
                 </li>
               ))}
