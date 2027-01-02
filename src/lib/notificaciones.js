@@ -4,9 +4,12 @@ import { obtenerTorneosUsuario } from "./torneos.js";
 const LOCAL_STORAGE_KEY = "cc_notificaciones_v1";
 const LOCAL_STORAGE_ENVIADOS_KEY = "cc_notificaciones_enviadas_admin_v1";
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+// El servidor de correos solo corre en el computador de la tienda: la página publicada no debe buscarlo en el de cada visitante.
+const HAY_SERVIDOR = import.meta.env.DEV || !/\/\/(localhost|127\.0\.0\.1)\b/.test(API_URL);
 
 // Llama al servidor de correos con la sesión del usuario.
 async function pedirServidor(ruta, opciones) {
+  if (!HAY_SERVIDOR) throw new Error("No hay servidor de correos configurado.");
   const { data } = await supabase.auth.getSession();
   const token = data?.session?.access_token;
   return fetch(`${API_URL}/api/notificaciones${ruta}`, {

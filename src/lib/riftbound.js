@@ -1,4 +1,5 @@
-import localRiftboundCards from "../data/riftbound_cards.json";
+// El catálogo pesa 3 MB: se descarga la primera vez que se busca una carta.
+const cargarCatalogo = () => import("../data/riftbound_cards.json").then((m) => m.default);
 
 function normalize(str) {
   return String(str || "")
@@ -12,13 +13,13 @@ function normalize(str) {
  * Búsqueda instantánea en el catálogo oficial de Riftbound TCG
  * Contiene todas las expansiones oficiales (Origins, Spiritforged, Proving Grounds).
  */
-function searchLocalRiftboundCards(query, limit = 50) {
+async function searchLocalRiftboundCards(query, limit = 50) {
   if (!query || !query.trim()) return [];
   const qNorm = normalize(query);
   const qWords = qNorm.split(/\s+/).filter(Boolean);
 
   const scored = [];
-  for (const c of localRiftboundCards) {
+  for (const c of await cargarCatalogo()) {
     const nameNorm = normalize(c.nombre);
     const cleanNorm = normalize(c.cleanName);
     const numNorm = normalize(c.numero);
@@ -86,6 +87,6 @@ async function buscarEnLinea(query, size) {
 export async function buscarPrintsRiftbound(query, limite = 30) {
   const q = query?.trim();
   if (!q) return [];
-  const locales = searchLocalRiftboundCards(q, limite);
+  const locales = await searchLocalRiftboundCards(q, limite);
   return locales.length > 0 ? locales : buscarEnLinea(q, limite);
 }

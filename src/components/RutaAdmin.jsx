@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext.jsx";
 import AdminNav from "./AdminNav.jsx";
@@ -16,7 +17,7 @@ export default function RutaAdmin({ children }) {
   return (
     <>
       <AdminNav />
-      {children}
+      <Suspense fallback={<Cargando />}>{children}</Suspense>
     </>
   );
 }

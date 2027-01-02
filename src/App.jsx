@@ -1,7 +1,7 @@
 import Navbar from './components/Navbar.jsx';
 import Home from './pages/Home.jsx';
 import Catalogo from './pages/Catalogo.jsx';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import Accesorios from './pages/Accesorios.jsx';
 import DetalleAccesorio from './pages/DetalleAccesorio.jsx';
@@ -11,15 +11,19 @@ import Checkout from './pages/Checkout.jsx';
 import Login from './pages/Login.jsx';
 import RestablecerClave from './pages/RestablecerClave.jsx';
 import ConfirmarCuenta from './pages/ConfirmarCuenta.jsx';
-import Perfil from './pages/Perfil.jsx';
-import Torneos from './pages/Torneos.jsx';
-import Clientes from './pages/Clientes.jsx';
-import PedidosAdmin from './pages/PedidosAdmin.jsx';
-import Cobros from './pages/Cobros.jsx';
-import Inventario from './pages/Inventario.jsx';
-import PreciosAdmin from './pages/PreciosAdmin.jsx';
-import CuponesAdmin from './pages/CuponesAdmin.jsx';
-import SolicitudesAdmin from './pages/SolicitudesAdmin.jsx';
+// Los estilos de las páginas que se descargan aparte van aquí para que siempre se apliquen en este orden.
+import './estilos/coleccion.css';
+import './estilos/mazos.css';
+import './estilos/mensajes.css';
+import './estilos/perfil.css';
+import './estilos/reparto.css';
+import './estilos/admin.css';
+import './estilos/torneos.css';
+import './estilos/clientes.css';
+import './estilos/cobros.css';
+import './estilos/inventario.css';
+import './estilos/existencias.css';
+import './estilos/precios.css';
 import Privacidad from './pages/legal/Privacidad.jsx';
 import Terminos from './pages/legal/Terminos.jsx';
 import Cambios from './pages/legal/Cambios.jsx';
@@ -30,6 +34,17 @@ import Cargando from './components/Cargando.jsx';
 import NotFound from './pages/NotFound.jsx';
 import { useCart } from './lib/CartContext.jsx';
 import { useAuth } from './lib/AuthContext.jsx';
+
+// El perfil y la administración se descargan solo al abrirlos: los clientes no cargan lo que no usan.
+const Perfil = lazy(() => import('./pages/Perfil.jsx'));
+const Torneos = lazy(() => import('./pages/Torneos.jsx'));
+const Clientes = lazy(() => import('./pages/Clientes.jsx'));
+const PedidosAdmin = lazy(() => import('./pages/PedidosAdmin.jsx'));
+const Cobros = lazy(() => import('./pages/Cobros.jsx'));
+const Inventario = lazy(() => import('./pages/Inventario.jsx'));
+const PreciosAdmin = lazy(() => import('./pages/PreciosAdmin.jsx'));
+const CuponesAdmin = lazy(() => import('./pages/CuponesAdmin.jsx'));
+const SolicitudesAdmin = lazy(() => import('./pages/SolicitudesAdmin.jsx'));
 
 // Guard para torneos: Admin va a su panel, Clientes van a su perfil de torneos jugados
 function RutaTorneosGuard() {
@@ -67,7 +82,7 @@ export default function App() {
           <Route path='/login' element={<Login />} />
           <Route path='/restablecer-clave' element={<RestablecerClave />} />
           <Route path='/confirmar-cuenta' element={<ConfirmarCuenta />} />
-          <Route path='/perfil' element={<Perfil />} />
+          <Route path='/perfil' element={<Suspense fallback={<Cargando />}><Perfil /></Suspense>} />
           <Route path='/privacidad' element={<Privacidad />} />
           <Route path='/terminos' element={<Terminos />} />
           <Route path='/cambios' element={<Cambios />} />

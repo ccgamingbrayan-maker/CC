@@ -10,6 +10,15 @@ import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './lib/AuthContext.jsx'
 import { CartProvider } from './lib/CartContext.jsx'
 
+// Tras publicar una versión nueva, las pestañas abiertas piden archivos que ya no existen: se recarga una vez.
+window.addEventListener('vite:preloadError', (evento) => {
+  const ultima = Number(sessionStorage.getItem('recarga-version')) || 0
+  if (Date.now() - ultima < 60000) return
+  sessionStorage.setItem('recarga-version', Date.now())
+  evento.preventDefault()
+  window.location.reload()
+})
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>

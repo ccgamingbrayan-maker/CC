@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Un solo archivo de estilos: partirlo cambiaría el orden en que se aplican.
+  build: { cssCodeSplit: false },
   server: {
     proxy: {
       "/tcgcsv": {
