@@ -1,32 +1,6 @@
-/* Cobros: jugadores a la izquierda, su cuenta a la derecha */
+/* Cuenta del cliente: deudas, pagos y préstamos. Finanzas usa algunas de estas partes. */
 .admin > .ui-pestanas {
   margin: var(--esp-3) 0 var(--esp-4);
-}
-
-.cobros {
-  display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
-  align-items: start;
-  gap: var(--esp-5);
-}
-
-.cobros-panel {
-  padding: 20px;
-  border-radius: var(--radio);
-  background: var(--fondo-panel);
-  box-shadow: var(--sombra-1);
-}
-
-.cobros-panel + .cobros-panel,
-.cobro-torneo > * + * {
-  margin-top: var(--esp-4);
-}
-
-.cobros-panel :is(h2, h3) {
-  font-size: var(--txt-3);
-  font-weight: 700;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
 }
 
 .cobros-debe {
@@ -37,109 +11,41 @@
   color: var(--ok);
 }
 
-.cobros-buscar {
-  display: flex;
-  gap: var(--esp-2);
-}
-
-.cobros-buscar .ui-control {
-  flex: 1;
-  min-width: 0;
-}
-
-.cobros-solo {
-  display: flex;
-  align-items: center;
-  gap: var(--esp-2);
-  width: fit-content;
-  min-height: var(--alto-control);
-  cursor: pointer;
-}
-
-.cobros-solo input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--acento);
-}
-
-.cobros-jugadores {
-  overflow: hidden;
-  border-radius: var(--radio);
-  background: var(--fondo-panel);
-  box-shadow: var(--sombra-1);
-}
-
-.cobros-jugadores li + li {
-  border-top: 1px solid var(--borde);
-}
-
-.cobros-jugadores button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--esp-3);
-  width: 100%;
-  min-height: 60px;
-  padding: var(--esp-2) var(--esp-4);
-  border: 0;
-  background: transparent;
-  color: var(--texto);
-  font-size: var(--txt-2);
-  text-align: left;
-  cursor: pointer;
-}
-
-.cobros-jugadores button:hover,
-.cobros-jugadores [aria-pressed="true"] {
-  background: var(--tono);
-}
-
-.cobros-jugadores [aria-pressed="true"] {
-  box-shadow: inset 3px 0 var(--acento);
-}
-
-.cobros-jugadores button:focus-visible {
-  outline-offset: -3px;
-}
-
-.cobros-jugadores button > span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.cobros-jugadores button > strong,
 .cobros-lista li > strong {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
 
-.cobros-cuenta {
-  scroll-margin-top: 130px;
+.cuenta-cliente > section {
+  padding: var(--esp-4) 0;
 }
 
-.cuenta-jugador-cabeza {
+.cuenta-cliente > section + section {
+  border-top: 1px solid var(--borde);
+}
+
+.cuenta-cliente h3 {
+  font-size: var(--txt-3);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.cuenta-cliente-saldo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--esp-3) var(--esp-5);
 }
 
-.cuenta-jugador-cabeza > div:first-child {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-.cuenta-jugador-cabeza h2,
-.cuenta-jugador-cabeza strong {
+.cuenta-cliente-saldo strong {
   font-size: var(--txt-4);
   font-variant-numeric: tabular-nums;
   font-weight: 750;
   line-height: 1.3;
 }
 
-.cuenta-jugador .admin-aviso {
+.cuenta-cliente .admin-aviso {
   margin: var(--esp-4) 0;
 }
 
@@ -159,32 +65,35 @@
   grid-column: 1 / -1;
 }
 
-.cobros-inventario {
-  position: relative;
+/* Buscador de productos y cartas para fiar o prestar */
+.buscador {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  min-width: 0;
 }
 
-.cobros-inventario ul {
-  position: absolute;
-  z-index: 6;
-  top: calc(100% + 4px);
-  right: 0;
-  left: 0;
-  max-height: 260px;
+.buscador > :is(.ui-campo, ul) {
+  width: 100%;
+}
+
+.buscador ul {
+  max-height: 272px;
   overflow-y: auto;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
-  background: var(--fondo-panel);
-  box-shadow: var(--sombra-2);
 }
 
-.cobros-inventario ul button {
+.buscador li + li {
+  border-top: 1px solid var(--borde);
+}
+
+.buscador li button {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--esp-3);
+  gap: var(--esp-3);
   width: 100%;
-  min-height: var(--alto-control);
   padding: var(--esp-2) var(--esp-3);
   border: 0;
   background: transparent;
@@ -194,8 +103,51 @@
   cursor: pointer;
 }
 
-.cobros-inventario ul button:is(:hover, :focus-visible) {
+.buscador li button:is(:hover, :focus-visible) {
   background: var(--tono);
+}
+
+.buscador li button:focus-visible {
+  outline-offset: -3px;
+}
+
+.buscador li button:disabled {
+  background: transparent;
+  cursor: default;
+  opacity: 0.55;
+}
+
+.buscador li button > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.buscador, .buscador-elegido) :is(img, .buscador-sin-foto) {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 60px;
+  place-items: center;
+  object-fit: contain;
+  color: var(--texto-suave);
+}
+
+.buscador-elegido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.buscador-elegido > div:nth-child(2) {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cobros-lista {
@@ -234,44 +186,8 @@
   gap: var(--esp-2);
 }
 
-.cobro-torneo-datos {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 300px) auto;
-  align-items: end;
-  gap: var(--esp-4) var(--esp-5);
-}
-
-.cobro-torneo-datos p {
-  display: flex;
-  flex-direction: column;
-}
-
-.cobro-torneo-datos strong {
-  font-size: 19px;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 960px) {
-  .cobros,
-  .cobro-torneo-datos {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 700px) {
-  .cobros-panel {
-    padding: var(--esp-4);
-  }
-
   .cobros-formulario {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .cobro-torneo .cuenta-cabeza {
-    flex-direction: column;
-  }
-}
-
-#nuevo-jugador {
-  padding: 0;
 }

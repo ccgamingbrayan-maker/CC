@@ -1,7 +1,15 @@
 /* Clientes de la administración */
-.clientes-buscar {
-  max-width: 560px;
+.clientes-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-4);
   margin: var(--esp-4) 0;
+}
+
+.clientes-barra [type="search"] {
+  flex: 1 1 260px;
+  max-width: 560px;
 }
 
 .clientes {

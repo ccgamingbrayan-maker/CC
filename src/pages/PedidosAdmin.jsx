@@ -9,6 +9,8 @@ import Modal from '../components/ui/Modal.jsx';
 import VentanaGuia from '../components/VentanaGuia.jsx';
 import { enlaceRastreo } from '../lib/envios.js';
 import '../estilos/admin.css';
+import { pesos } from '../lib/pesos.js';
+import { enlaceWhatsapp } from '../lib/whatsapp.js';
 
 const ESTADOS = {
   pendiente: 'Pendiente de pago',
@@ -25,18 +27,14 @@ const ACCIONES = {
 };
 const FILTROS = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado', 'todos'];
 
-const pesos = (n) => `$${Number(n || 0).toLocaleString('es-CO')}`;
 const cop = (n) => `${pesos(n)} COP`;
 
 function urlWhatsApp({ telefono, nombre_cliente: nombre, id, transportadora, guia }) {
-  const digitos = String(telefono || '').replace(/\D/g, '');
-  if (!digitos) return null;
-  const numero = digitos.length === 10 ? `57${digitos}` : digitos;
   const enlace = enlaceRastreo(transportadora, guia);
   const texto = guia
     ? `¡Hola ${nombre || ''}! Tu pedido #${id} de CCGamingStore va en camino por ${transportadora}. Tu número de guía es ${guia}.${enlace ? ` Rastréalo aquí: ${enlace}` : ''}`
     : `¡Hola ${nombre || ''}! Te escribimos de CCGamingStore por tu pedido #${id}.`;
-  return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+  return enlaceWhatsapp(telefono, texto);
 }
 
 export default function PedidosAdmin() {

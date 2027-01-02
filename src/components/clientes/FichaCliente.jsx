@@ -1,12 +1,15 @@
-import { useRef } from "react";
-import { Camera, Check, Copy, MessageCircle, Pencil } from "lucide-react";
+import { useRef, useState } from "react";
+import { Camera, Check, Copy, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { describirPremio } from "../../lib/distribucionPremios.js";
+import { pesos } from "../../lib/pesos.js";
+import { enlaceWhatsapp } from "../../lib/whatsapp.js";
 import Boton from "../ui/Boton.jsx";
 import Campo from "../ui/Campo.jsx";
 import Etiqueta from "../ui/Etiqueta.jsx";
 import Modal from "../ui/Modal.jsx";
 import Pestanas from "../ui/Pestanas.jsx";
 import Segmento from "../ui/Segmento.jsx";
+import CuentaCliente from "./CuentaCliente.jsx";
 import Foto from "./Foto.jsx";
 
 const CAMPOS_EDITABLES = [
@@ -23,17 +26,29 @@ const ESTADOS_PEDIDO = {
   entregado: ["Entregado", "ok"],
   cancelado: ["Cancelado", "mal"],
 };
-const cop = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
 const fechaDe = (f) => (f ? new Date(f).toLocaleDateString("es-CO", { year: "numeric", month: "short", day: "numeric" }) : "");
 
 export default function FichaCliente({
   cliente, mensaje, tab, onTab, notas, onNotas, onGuardarNotas,
   editando, form, onForm, onEditar, onCancelarEdicion, onGuardar,
-  copiado, onCopiar, subiendo, onFoto, onPago, onCerrar,
+  copiado, onCopiar, subiendo, onFoto, onPago, onCuenta, onEliminar, onCerrar,
 }) {
   const inputFoto = useRef(null);
+  const [confirmar, setConfirmar] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
+  const [motivo, setMotivo] = useState("");
   const torneos = cliente.torneos || [];
   const compras = cliente.compras || [];
+
+  async function eliminar() {
+    setEliminando(true);
+    setMotivo("");
+    const fallo = await onEliminar();
+    if (fallo) {
+      setMotivo(fallo);
+      setEliminando(false);
+    }
+  }
 
   return (
     <Modal titulo={cliente.nombre} className="ui-modal-media" onCerrar={onCerrar}>
@@ -85,13 +100,12 @@ export default function FichaCliente({
                   variante="secundario"
                   target="_blank"
                   rel="noreferrer"
-                  href={`https://wa.me/57${cliente.telefono.replace(/\D/g, "")}?text=${encodeURIComponent(
-                    `¡Hola ${cliente.nombre}! Te escribimos desde CCGamingStore Cali.`
-                  )}`}
+                  href={enlaceWhatsapp(cliente.telefono, `¡Hola ${cliente.nombre}! Te escribimos desde CCGamingStore Cali.`)}
                 >
                   <MessageCircle size={18} aria-hidden="true" /> WhatsApp
                 </Boton>
               )}
+              <Boton variante="peligro" onClick={() => { setMotivo(""); setConfirmar(true); }}><Trash2 size={18} aria-hidden="true" /> Eliminar cliente</Boton>
             </div>
           </div>
         )}
@@ -102,11 +116,14 @@ export default function FichaCliente({
         activa={tab}
         onCambiar={onTab}
         opciones={[
+          { id: "cuenta", texto: "Cuenta" },
           { id: "torneos", texto: `Torneos (${torneos.length})` },
           { id: "compras", texto: `Compras (${compras.length})` },
           { id: "notas", texto: "Notas" },
         ]}
       />
+
+      {tab === "cuenta" && <CuentaCliente key={cliente.id} cliente={cliente} onCambio={onCuenta} />}
 
       {tab === "torneos" && (torneos.length === 0 ? (
         <p className="ficha-cliente-nada">Todavía no ha jugado torneos.</p>
@@ -116,14 +133,14 @@ export default function FichaCliente({
             <div>
               <h3>{t.nombreTorneo}</h3>
               <p className="cuenta-nota">{[t.juego, fechaDe(t.fecha)].filter(Boolean).join(", ")}</p>
-              <p className="cuenta-nota">Puesto {t.puesto}. Mazo: {t.deck}. Inscripción: {cop(t.costoInscripcion)}</p>
+              <p className="cuenta-nota">Puesto {t.puesto}. Mazo: {t.deck}. Inscripción: {pesos(t.costoInscripcion)}</p>
               {(t.premioGanado || (t.productosPremios || []).length > 0) && (
                 <p>Premio: {t.premioGanado || t.productosPremios.map(describirPremio).join(", ")}</p>
               )}
             </div>
             <Segmento
               etiqueta={`Pago de ${t.nombreTorneo}`}
-              activa={t.estadoPago === "pagado" ? "pagado" : "debe"}
+              activa={t.estadoPago === "abono" ? "debe" : t.estadoPago}
               onCambiar={(estado) => onPago(t, estado)}
               opciones={[{ id: "pagado", texto: "Pagado" }, { id: "debe", texto: "Debe" }]}
             />
@@ -142,11 +159,11 @@ export default function FichaCliente({
                 <h3>Pedido #{p.id}</h3>
                 <p className="cuenta-nota">{fechaDe(p.creado_en)}</p>
                 {(Array.isArray(p.items) ? p.items : []).map((it, k) => <p key={k}>{it.cantidad} × {it.nombre}</p>)}
-                {p.cupon && <p>Cupón {p.cupon}: −{cop(p.descuento)}</p>}
+                {p.cupon && <p>Cupón {p.cupon}: −{pesos(p.descuento)}</p>}
               </div>
               <div className="ficha-cliente-total">
                 <Etiqueta tono={tono}>{estado}</Etiqueta>
-                <strong>{cop(p.total)} COP</strong>
+                <strong>{pesos(p.total)} COP</strong>
               </div>
             </article>
           );
@@ -158,6 +175,23 @@ export default function FichaCliente({
           <Campo etiqueta="Notas sobre este cliente" ayuda="Solo las ve la administración." como="textarea" rows={6} value={notas} onChange={(e) => onNotas(e.target.value)} />
           <Boton onClick={onGuardarNotas}>Guardar notas</Boton>
         </div>
+      )}
+
+      {confirmar && (
+        <Modal
+          titulo="Eliminar cliente"
+          onCerrar={() => !eliminando && setConfirmar(false)}
+          pie={
+            <>
+              <Boton variante="secundario" disabled={eliminando} onClick={() => setConfirmar(false)}>No eliminar</Boton>
+              <Boton variante="peligro" disabled={eliminando} onClick={eliminar}>{eliminando ? "Eliminando…" : "Eliminar cliente"}</Boton>
+            </>
+          }
+        >
+          <p>La ficha de “{cliente.nombre}” se borra para siempre, con sus notas y su foto. No se puede deshacer.</p>
+          {cliente.userId && <p>Su cuenta de la página y sus pedidos no se borran: podrá seguir entrando.</p>}
+          {motivo && <p className="ui-mensaje-mal" role="alert">{motivo}</p>}
+        </Modal>
       )}
     </Modal>
   );

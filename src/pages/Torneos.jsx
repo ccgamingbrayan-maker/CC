@@ -17,6 +17,7 @@ import {
   guardarTorneo,
   eliminarTorneo,
   guardarParticipante,
+  marcarPagosTorneo,
   eliminarParticipante,
   calcularMetricasTorneo,
   listarCatalogoPremios,
@@ -138,21 +139,11 @@ export default function Torneos() {
   function handleImportar({ juego, fecha, costo, detectados }) {
     const destino = importacion.destino;
     return ejecutar(async () => {
-      // A quien ya estaba inscrito solo se le actualizan los resultados, no los pagos ni los premios.
-      const clave = (valor) => String(valor || "").trim().toLowerCase();
-      const inscritos = destino?.participantes || [];
-      const jugadores = detectados.map((p) => {
-        const yaInscrito = inscritos.some((i) => (
-          (p.bandaiId && i.bandaiId === p.bandaiId) || (clave(p.nickname) && clave(i.nickname) === clave(p.nickname))
-        ));
-        return yaInscrito ? p : { ...p, montoPagado: costo };
-      });
-
       const guardado = await guardarTorneo(destino
         ? {
           ...destino,
           costoInscripcion: costo,
-          participantes: jugadores,
+          participantes: detectados,
           productosPremios: undefined,
           productoBasePremioId: undefined,
           estado: "finalizado",
@@ -163,11 +154,11 @@ export default function Torneos() {
           fecha,
           lugar: LUGAR_DEFECTO,
           costoInscripcion: costo,
-          cupoMaximo: Math.max(jugadores.length, 16),
+          cupoMaximo: Math.max(detectados.length, 16),
           premios: "Premiación pendiente de repartir desde el catálogo. Las CC Coins se calculan por victoria; el saldo restante se asigna a productos y sobres.",
           estado: "finalizado",
-          notas: `Importado automáticamente desde Bandai TCG+ (${jugadores.length} jugadores). Reparte los premios antes de descontar inventario.`,
-          participantes: jugadores,
+          notas: `Importado automáticamente desde Bandai TCG+ (${detectados.length} jugadores). Reparte los premios antes de descontar inventario.`,
+          participantes: detectados,
         });
       setImportacion(null);
       await cargarDatos();
@@ -211,6 +202,10 @@ export default function Torneos() {
 
   function abrirModalRepartirPremios() {
     if (!torneoDetalle) return;
+    if (calcularMetricasTorneo(torneoDetalle).sinMarcar > 0) {
+      avisar("Marca primero quién pagó, quién debe y quién abonó.");
+      return;
+    }
     if (torneoDetalle.stockPremiosDescontado) {
       avisar("Devuelve los premios al inventario antes de cambiar la premiación.");
       return;
@@ -423,9 +418,23 @@ export default function Torneos() {
     }
 
     return encolar(async () => {
-      refrescarDetalle(await guardarParticipante(torneoId, { jugadorId: p.jugadorId, montoPagado: nuevoPagado }));
+      refrescarDetalle(await marcarPagosTorneo(torneoId, [{ jugadorId: p.jugadorId, monto: nuevoPagado }]));
       await cargarDatos();
     }, "No se pudo actualizar el estado de pago.");
+  }
+
+  async function handlePagaronTodos() {
+    const { id, costoInscripcion: costo, participantes } = torneoDetalle;
+    const faltan = participantes.filter((p) => p.estadoPago === "sin_marcar");
+    if (!(await preguntar({
+      titulo: faltan.length === 1 ? "Marcar 1 pago" : `Marcar ${faltan.length} pagos`,
+      texto: `${faltan.map((p) => p.nickname || p.nombre).join(", ")}. Entran ${pesos(faltan.length * costo)} a Finanzas.`,
+      boton: "Sí, pagaron",
+    }))) return;
+    await ejecutar(async () => {
+      refrescarDetalle(await marcarPagosTorneo(id, faltan.map((p) => ({ jugadorId: p.jugadorId, monto: costo }))));
+      await cargarDatos();
+    }, "No se pudieron marcar los pagos.");
   }
 
   // Filtrado de torneos
@@ -586,7 +595,7 @@ export default function Torneos() {
                   </span>
                   <span className="tor-dato">
                     <strong>{pesos(m.totalRecaudado)}</strong>
-                    {m.totalDeuda > 0 ? <span className="tor-debe">deben {pesos(m.totalDeuda)}</span> : <span className="cuenta-nota">recaudado</span>}
+                    {m.sinMarcar > 0 ? <span className="tor-debe">{m.sinMarcar} sin marcar</span> : m.totalDeuda > 0 ? <span className="tor-debe">deben {pesos(m.totalDeuda)}</span> : <span className="cuenta-nota">recaudado</span>}
                   </span>
                 </button>
                 <Boton variante="texto" icono title="Editar" aria-label={`Editar ${t.nombre}`} onClick={() => setFormulario({ torneo: t })}><Pencil size={18} /></Boton>
@@ -615,6 +624,7 @@ export default function Torneos() {
           onResultado={handleGuardarResultado}
           onPremio={handleEditarPremio}
           onPago={handleCambiarEstadoPago}
+          onPagaronTodos={handlePagaronTodos}
           onQuitar={handleEliminarParticipante}
           onRepartir={abrirModalRepartirPremios}
           onSortear={handleSortearRifa}

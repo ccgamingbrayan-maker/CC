@@ -40,7 +40,7 @@ const Perfil = lazy(() => import('./pages/Perfil.jsx'));
 const Torneos = lazy(() => import('./pages/Torneos.jsx'));
 const Clientes = lazy(() => import('./pages/Clientes.jsx'));
 const PedidosAdmin = lazy(() => import('./pages/PedidosAdmin.jsx'));
-const Cobros = lazy(() => import('./pages/Cobros.jsx'));
+const Finanzas = lazy(() => import('./pages/Finanzas.jsx'));
 const Inventario = lazy(() => import('./pages/Inventario.jsx'));
 const PreciosAdmin = lazy(() => import('./pages/PreciosAdmin.jsx'));
 const CuponesAdmin = lazy(() => import('./pages/CuponesAdmin.jsx'));
@@ -120,19 +120,20 @@ export default function App() {
               </RutaAdmin>
             }
           />
-          <Route
-            path='/admin/cobros'
-            element={
-              <RutaAdmin>
-                <Cobros />
-              </RutaAdmin>
-            }
-          />
+          <Route path='/admin/cobros' element={<Navigate to='/admin/clientes' replace />} />
           <Route
             path='/admin/inventario'
             element={
               <RutaAdmin>
                 <Inventario />
+              </RutaAdmin>
+            }
+          />
+          <Route
+            path='/admin/finanzas'
+            element={
+              <RutaAdmin>
+                <Finanzas />
               </RutaAdmin>
             }
           />

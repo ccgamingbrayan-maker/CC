@@ -4,7 +4,7 @@ import Campo from "../ui/Campo.jsx";
 import Modal from "../ui/Modal.jsx";
 import { pesos } from "./util.js";
 
-const VACIO = { nombre: "", bandaiId: "", telefono: "", email: "", deck: "", puesto: "", wins: "0", premio: "", pago: "pagado", abono: "", notas: "" };
+const VACIO = { nombre: "", bandaiId: "", telefono: "", email: "", deck: "", puesto: "", wins: "0", premio: "", pago: "", abono: "", notas: "" };
 
 export default function InscribirJugador({ costo, ocupado, onCerrar, onInscribir }) {
   const [form, setForm] = useState(VACIO);
@@ -14,7 +14,7 @@ export default function InscribirJugador({ costo, ocupado, onCerrar, onInscribir
   async function guardar(e) {
     e.preventDefault();
     if (!form.nombre.trim()) return;
-    let montoPagado = form.pago === "debe" ? 0 : costo;
+    let montoPagado = { pagado: costo, debe: 0 }[form.pago]; // sin marcar queda undefined
     if (form.pago === "abono") {
       montoPagado = Number(form.abono);
       if (!Number.isInteger(montoPagado) || montoPagado <= 0 || montoPagado >= costo) {
@@ -56,6 +56,7 @@ export default function InscribirJugador({ costo, ocupado, onCerrar, onInscribir
         <Campo etiqueta="Teléfono (opcional)" type="tel" {...campo("telefono")} />
         <Campo etiqueta="Correo (opcional)" type="email" {...campo("email")} />
         <Campo etiqueta="Pago" como="select" {...campo("pago")}>
+          <option value="">Marcarlo después</option>
           <option value="pagado">Pagó completo ({pesos(costo)})</option>
           <option value="abono">Abonó una parte</option>
           <option value="debe">Debe</option>

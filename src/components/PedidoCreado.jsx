@@ -4,11 +4,12 @@ import { Check, CheckCircle2, Copy, MessageCircle } from "lucide-react";
 import { SEDE, WHATSAPP_TIENDA } from "../lib/tienda.js";
 import Boton from "./ui/Boton.jsx";
 import Etiqueta from "./ui/Etiqueta.jsx";
+import { pesos } from "../lib/pesos.js";
 
 const LLAVE_BREB = "1192799729";
 const TITULAR_BREB = "Brayan Arenas";
 
-const cop = (n) => `$${Number(n || 0).toLocaleString("es-CO")} COP`;
+const cop = (n) => `${pesos(n)} COP`;
 
 function mensajeWhatsApp(pedido, entrega, porConfirmar) {
   return [

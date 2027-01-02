@@ -1,6 +1,7 @@
 import Boton from "../ui/Boton.jsx";
 import Tabla from "../ui/Tabla.jsx";
-import { cop, fotoDeRespaldo, Tienes } from "./CartaMazo.jsx";
+import { pesos as cop } from "../../lib/pesos.js";
+import { fotoDeRespaldo, Tienes } from "./CartaMazo.jsx";
 
 export default function ListaMazo({ titulo, cartas, agregada, onVer, onArte, onComprar }) {
   const copias = cartas.reduce((suma, c) => suma + c.cantidad, 0);

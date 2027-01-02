@@ -1,5 +1,6 @@
 import { supabase } from "./supabase.js";
-import { listarTorneos, registrarPagoTorneo } from "./torneos.js";
+import { borrarFotosCliente } from "./fotosClientes.js";
+import { listarTorneos, marcarPagosTorneo } from "./torneos.js";
 
 const vacioANull = (v) => {
   const t = String(v ?? "").trim();
@@ -13,7 +14,7 @@ const vacioANull = (v) => {
 export async function listarClientesCompletos() {
   if (!supabase) return [];
 
-  const [jug, torneos, ped, perf, notas] = await Promise.all([
+  const [jug, torneos, ped, perf, notas, cuentas] = await Promise.all([
     supabase.from("jugadores").select("*").order("nombre"),
     listarTorneos().catch((e) => {
       console.error("No se pudieron leer los torneos:", e);
@@ -22,14 +23,17 @@ export async function listarClientesCompletos() {
     supabase.from("pedidos").select("*").order("creado_en", { ascending: false }),
     supabase.from("profiles").select("id,rol,avatar_url"),
     supabase.from("jugadores_notas").select("jugador_id,notas"),
+    supabase.from("jugadores_saldo").select("*"),
   ]);
 
-  if (jug.error) {
-    console.error("No se pudieron leer los clientes:", jug.error);
-    return [];
+  // Sin los saldos todos saldrían "al día": es mejor avisar que mostrar cuentas falsas.
+  if (jug.error || cuentas.error) {
+    console.error("No se pudieron leer los clientes:", jug.error || cuentas.error);
+    throw new Error("No se pudieron cargar los clientes. Revisa tu conexión.");
   }
 
   const notasPorJugador = new Map((notas.data || []).map((n) => [n.jugador_id, n.notas]));
+  const saldos = new Map(cuentas.data.map((s) => [s.jugador_id, Number(s.saldo)]));
   const perfiles = new Map((perf.data || []).map((p) => [p.id, p]));
 
   const clientes = (jug.data || []).map((j) => {
@@ -46,6 +50,7 @@ export async function listarClientesCompletos() {
       notasAdmin: notasPorJugador.get(j.id) || "",
       avatarUrl: j.foto_url || perfil?.avatar_url || null,
       rol: perfil?.rol || "cliente",
+      saldo: saldos.get(j.id) || 0, // lo que debe; negativo si tiene a favor
       torneos: [],
       compras: [],
     };
@@ -71,7 +76,7 @@ export async function listarClientesCompletos() {
         deck: p.deck || "Sin registrar",
         montoPagado: p.montoPagado,
         estadoPago: p.estadoPago,
-        deuda: Math.max(0, costo - p.montoPagado),
+        deuda: p.estadoPago === "sin_marcar" ? 0 : Math.max(0, costo - p.montoPagado),
         premioGanado: p.premioGanado || null,
         productosPremios: p.productosPremios,
         notas: p.notas,
@@ -85,28 +90,25 @@ export async function listarClientesCompletos() {
     if (cliente) cliente.compras.push(pedido);
   }
 
-  const resultado = clientes.map((c) => {
-    return {
-      ...c,
-      totalTorneos: c.torneos.length,
-      totalCompras: c.compras.filter((p) => p.estado !== "cancelado").reduce((s, p) => s + Number(p.total || 0), 0),
-      totalDeudaTorneos: c.torneos.reduce((s, t) => s + t.deuda, 0),
-    };
-  });
-
-  resultado.sort((a, b) => b.totalTorneos - a.totalTorneos || a.nombre.localeCompare(b.nombre));
-  return resultado;
+  return clientes.sort((a, b) => b.torneos.length - a.torneos.length || a.nombre.localeCompare(b.nombre));
 }
 
 /** Marca la inscripción de un jugador como pagada o pendiente. */
 export async function actualizarEstadoPagoCliente(torneo, nuevoEstado) {
   try {
-    await registrarPagoTorneo(torneo.torneoId, torneo.jugadorId, nuevoEstado === "pagado" ? torneo.costoInscripcion : 0);
+    await marcarPagosTorneo(torneo.torneoId, [{ jugadorId: torneo.jugadorId, monto: nuevoEstado === "pagado" ? torneo.costoInscripcion : 0 }]);
     return true;
   } catch (e) {
     console.error("No se pudo actualizar el pago:", e);
     return false;
   }
+}
+
+/** Borra la ficha de un cliente. La base se niega si tiene deudas, pagos, préstamos o torneos. */
+export async function eliminarCliente(clienteId) {
+  const { error } = await supabase.rpc("eliminar_cliente", { p_jugador: clienteId });
+  if (error) throw new Error(error.code === "P0001" ? error.message : "No se pudo eliminar el cliente. Revisa tu conexión.");
+  await borrarFotosCliente(clienteId).catch((e) => console.warn("Quedaron fotos del cliente sin borrar:", e));
 }
 
 /**

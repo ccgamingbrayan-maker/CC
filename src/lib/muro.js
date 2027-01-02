@@ -2,10 +2,10 @@
 const SOBRES = 'Sobres';
 const CARTAS = 'Otras cartas';
 const ACCESORIOS = 'Accesorios';
-export const AGOTADOS = 'Agotados';
+const AGOTADOS = 'Agotados';
 const ORDEN = { [SOBRES]: -1, [CARTAS]: 1, [ACCESORIOS]: 2, [AGOTADOS]: 3 };
 
-export function seccionMuro({ coleccion, categoria, stock }) {
+function seccionMuro({ coleccion, categoria, stock }) {
   if (stock <= 0) return AGOTADOS;
   if (coleccion) return coleccion;
   if (categoria === SOBRES) return SOBRES;

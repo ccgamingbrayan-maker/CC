@@ -12,7 +12,7 @@ export const ESTADOS_TORNEO = {
   finalizado: ["Finalizado", "ok"],
   cancelado: ["Cancelado", "mal"],
 };
-export const pesos = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
+export { pesos } from "../../lib/pesos.js";
 
 export function obtenerPremiosFisicos(participante) {
   const texto = String(participante.premioGanado || "")
@@ -28,12 +28,6 @@ export function fechaLocalAhora() {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
-}
-
-// Los celulares colombianos tienen 10 dígitos; si ya viene con indicativo se respeta.
-export function enlaceWhatsapp(telefono) {
-  const digitos = String(telefono || "").replace(/\D/g, "");
-  return `https://wa.me/${digitos.length === 10 ? `57${digitos}` : digitos}`;
 }
 
 // Unidades de sobres de expansión de un reparto guardado (las carpetas por piezas no cuentan).

@@ -1,7 +1,8 @@
 import Boton from "../ui/Boton.jsx";
 import Modal from "../ui/Modal.jsx";
 import Segmento from "../ui/Segmento.jsx";
-import { cop, fotoDeRespaldo } from "./CartaMazo.jsx";
+import { pesos as cop } from "../../lib/pesos.js";
+import { fotoDeRespaldo } from "./CartaMazo.jsx";
 
 function textoColeccion({ completa, tienes, cantidad, faltan }) {
   if (completa) return `Tienes las ${cantidad} que pide el mazo`;

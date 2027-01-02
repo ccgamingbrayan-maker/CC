@@ -5,8 +5,8 @@ import { obtenerTorneosUsuario } from "../../lib/torneos.js";
 import Cargando from "../Cargando.jsx";
 import Etiqueta from "../ui/Etiqueta.jsx";
 import Vacio from "./Vacio.jsx";
+import { pesos as cop } from "../../lib/pesos.js";
 
-const cop = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
 
 // Número del puesto a partir de textos como "1", "1° lugar", "Campeón" o "Top 4".
 function numeroDePuesto(puesto) {
@@ -24,6 +24,7 @@ function textoDePuesto(puesto) {
 }
 
 function textoDePago({ montoPagado, deuda, estadoPago }) {
+  if (estadoPago === "sin_marcar") return "Pago por confirmar";
   if (estadoPago === "pagado" || !deuda) return montoPagado > 0 ? `Pagada, ${cop(montoPagado)}` : "Pagada";
   return estadoPago === "abono" ? `Abonaste ${cop(montoPagado)}, debes ${cop(deuda)}` : `Debes ${cop(deuda)}`;
 }

@@ -21,8 +21,8 @@ import Boton from "./ui/Boton.jsx";
 import Modal from "./ui/Modal.jsx";
 import Pestanas from "./ui/Pestanas.jsx";
 import "../estilos/reparto.css";
+import { pesos } from "../lib/pesos.js";
 
-const pesos = (valor) => `$${Math.round(Number(valor) || 0).toLocaleString("es-CO")}`;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const stockDe = (producto) => Math.max(0, Math.floor(Number(producto?.stock) || 0));
 

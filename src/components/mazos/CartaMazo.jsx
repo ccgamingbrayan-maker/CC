@@ -1,7 +1,7 @@
 import Boton from "../ui/Boton.jsx";
+import { pesos as cop } from "../../lib/pesos.js";
 
 const FOTO_BASE = "https://www.optcgapi.com/media/static/Card_Images/";
-export const cop = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
 
 export function Tienes({ carta }) {
   return (

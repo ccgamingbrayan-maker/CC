@@ -639,3 +639,23 @@
   .tor-muro .tor-quedan { grid-area: quedan; text-align: right; }
   .tor-muro .tor-botones { grid-area: boton; }
 }
+
+/* Pagos del torneo */
+.tor-cobro {
+  margin-bottom: var(--esp-4);
+  padding: var(--esp-4);
+  border-radius: var(--radio);
+  background: var(--tono);
+}
+
+.tor-cobro-falta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+}
+
+.tor-cobro-falta p {
+  flex: 1 1 260px;
+}

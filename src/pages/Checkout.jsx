@@ -14,8 +14,8 @@ import Boton from "../components/ui/Boton.jsx";
 import Campo from "../components/ui/Campo.jsx";
 import Casilla from "../components/ui/Casilla.jsx";
 import "../estilos/compra.css";
+import { pesos } from "../lib/pesos.js";
 
-const pesos = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
 
 const ENTREGAS = [
   { id: "tienda", Icono: Store, titulo: "Recoger en tienda", detalle: "Gratis, en Cali" },

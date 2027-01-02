@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MessageCircle, Package, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { describirPremio, esKitGratuito, kitsParaTorneo, numeroPuesto, resumirKits, seleccionarSobreBase } from "../../lib/distribucionPremios.js";
-import { PRECIO_SOBRE_DEFECTO, obtenerResumenStockTorneo } from "../../lib/torneos.js";
+import { PRECIO_SOBRE_DEFECTO, calcularMetricasTorneo, obtenerResumenStockTorneo } from "../../lib/torneos.js";
 import Boton from "../ui/Boton.jsx";
 import Etiqueta from "../ui/Etiqueta.jsx";
 import Modal from "../ui/Modal.jsx";
@@ -10,11 +10,13 @@ import Segmento from "../ui/Segmento.jsx";
 import Tabla from "../ui/Tabla.jsx";
 import CeldaNumero from "./CeldaNumero.jsx";
 import InscribirJugador from "./InscribirJugador.jsx";
-import { ESTADOS_TORNEO, VALOR_COIN, enlaceWhatsapp, esSobreEntregado, estimarReparto, obtenerPremiosFisicos, pesos } from "./util.js";
+import { enlaceWhatsapp } from "../../lib/whatsapp.js";
+import { ESTADOS_TORNEO, VALOR_COIN, esSobreEntregado, estimarReparto, obtenerPremiosFisicos, pesos } from "./util.js";
 
-function Jugadores({ torneo, onInscribir, onResultado, onPremio, onPago, onQuitar }) {
+function Jugadores({ torneo, ocupado, onInscribir, onResultado, onPremio, onPago, onPagaronTodos, onQuitar }) {
   const participantes = torneo.participantes || [];
   const costo = Number(torneo.costoInscripcion) || 0;
+  const cobro = calcularMetricasTorneo(torneo);
 
   return (
     <section>
@@ -22,6 +24,23 @@ function Jugadores({ torneo, onInscribir, onResultado, onPremio, onPago, onQuita
         <h3>Tabla de posiciones</h3>
         <Boton onClick={onInscribir}><Plus size={18} aria-hidden="true" /> Inscribir jugador</Boton>
       </header>
+      {costo > 0 && participantes.length > 0 && (
+        <div className="tor-cobro">
+          <dl className="admin-cifras">
+            <div><dt>Ya pagaron</dt><dd>{pesos(cobro.totalRecaudado)}</dd></div>
+            <div><dt>Te deben</dt><dd>{pesos(cobro.totalDeuda)}</dd></div>
+            <div><dt>Sin marcar</dt><dd>{cobro.sinMarcar}</dd></div>
+          </dl>
+          {cobro.sinMarcar > 0 ? (
+            <div className="tor-cobro-falta">
+              <p>Marca primero a los que deben o abonan. Después, los demás quedan como pagados de una vez.</p>
+              <Boton variante="secundario" disabled={ocupado} onClick={onPagaronTodos}>{cobro.sinMarcar === 1 ? "El que falta pagó" : `Los ${cobro.sinMarcar} que faltan pagaron`}</Boton>
+            </div>
+          ) : (
+            <p className="cuenta-nota">Lo pagado ya está en Finanzas, y lo que deben, en la cuenta de cada cliente.</p>
+          )}
+        </div>
+      )}
       {participantes.length === 0 ? (
         <div className="tor-nada">
           <Users size={36} aria-hidden="true" />
@@ -83,6 +102,7 @@ function Jugadores({ torneo, onInscribir, onResultado, onPremio, onPago, onQuita
               id: "pagado",
               titulo: "Pagado",
               celda: (p) => {
+                if (p.estadoPago === "sin_marcar") return <span className="cuenta-nota">Sin marcar</span>;
                 const debe = Math.max(0, costo - (Number(p.montoPagado) || 0));
                 return (
                   <div className="tor-pagado">
@@ -117,7 +137,7 @@ function Jugadores({ torneo, onInscribir, onResultado, onPremio, onPago, onQuita
   );
 }
 
-function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepartir, onSortear }) {
+function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, sinMarcar, onIrAJugadores, onRepartir, onSortear }) {
   const productos = torneo.productosPremios || [];
   const baseId = torneo.productoBasePremioId;
   const nombreSobre = seleccionarSobreBase(catalogo, baseId, torneo.juego, PRECIO_SOBRE_DEFECTO)?.nombre || "Sobre de tienda";
@@ -143,8 +163,14 @@ function Premios({ torneo, catalogo, calculo, saldo, mensaje, sorteando, onRepar
     <section>
       <header className="tor-cabeza">
         <h3>{saldo ? "Premios asignados" : "Estimación por puesto"}</h3>
-        <Boton className="tor-repartir" onClick={onRepartir} disabled={torneo.stockPremiosDescontado}>Repartir premios</Boton>
+        <Boton className="tor-repartir" onClick={onRepartir} disabled={torneo.stockPremiosDescontado || sinMarcar > 0}>Repartir premios</Boton>
       </header>
+      {sinMarcar > 0 && (
+        <div className="ui-mensaje-aviso tor-cobro-falta">
+          <p>Antes de repartir, marca quién pagó, quién debe y quién abonó. {sinMarcar === 1 ? "Falta 1 jugador." : `Faltan ${sinMarcar} jugadores.`}</p>
+          <Boton variante="secundario" onClick={onIrAJugadores}>Marcar pagos</Boton>
+        </div>
+      )}
       <dl className="admin-cifras">
         <div><dt>Pozo para premios</dt><dd>{pesos(calculo.poolRestanteCOP)}</dd></div>
         {saldo && <div><dt>En premios</dt><dd>{pesos(enPremios)}</dd></div>}
@@ -237,7 +263,7 @@ function Inventario({ torneo, catalogo, descontando, onDescontar, onDevolver }) 
 
 export default function GestionTorneo({
   torneo, catalogo, saldo, vencido, mensaje, mensajeRifa, ocupado, sorteando, descontando,
-  onCerrar, onImportar, onInscribir, onResultado, onPremio, onPago, onQuitar, onRepartir, onSortear, onDescontar, onDevolver,
+  onCerrar, onImportar, onInscribir, onResultado, onPremio, onPago, onPagaronTodos, onQuitar, onRepartir, onSortear, onDescontar, onDevolver,
 }) {
   const [tab, setTab] = useState("jugadores");
   const [inscribiendo, setInscribiendo] = useState(false);
@@ -263,7 +289,7 @@ export default function GestionTorneo({
       <dl className="admin-cifras">
         <div><dt>Inscripción</dt><dd>{pesos(torneo.costoInscripcion)}</dd></div>
         <div><dt>Inscritos</dt><dd>{calculo.numJugadores}</dd></div>
-        <div><dt>Recaudo</dt><dd>{pesos(calculo.totalInscripcionCOP)}</dd></div>
+        <div><dt>Si todos pagan</dt><dd>{pesos(calculo.totalInscripcionCOP)}</dd></div>
         <div><dt>CC Coins</dt><dd>{calculo.totalWins} ({pesos(calculo.montoCcCoinsCOP)})</dd></div>
         <div><dt>Sobres</dt><dd>{sobres}</dd></div>
         <div><dt>Reparto</dt><dd>{vencido ? "Repetir" : saldo ? "Guardado" : "Pendiente"}</dd></div>
@@ -283,10 +309,10 @@ export default function GestionTorneo({
         ]}
       />
       {tab === "jugadores" && (
-        <Jugadores torneo={torneo} onInscribir={() => setInscribiendo(true)} onResultado={onResultado} onPremio={onPremio} onPago={onPago} onQuitar={onQuitar} />
+        <Jugadores torneo={torneo} ocupado={ocupado} onPagaronTodos={onPagaronTodos} onInscribir={() => setInscribiendo(true)} onResultado={onResultado} onPremio={onPremio} onPago={onPago} onQuitar={onQuitar} />
       )}
       {tab === "premios" && (
-        <Premios torneo={torneo} catalogo={catalogo} calculo={calculo} saldo={saldo} mensaje={mensajeRifa} sorteando={sorteando} onRepartir={onRepartir} onSortear={onSortear} />
+        <Premios torneo={torneo} catalogo={catalogo} calculo={calculo} saldo={saldo} mensaje={mensajeRifa} sorteando={sorteando} sinMarcar={calcularMetricasTorneo(torneo).sinMarcar} onIrAJugadores={() => setTab("jugadores")} onRepartir={onRepartir} onSortear={onSortear} />
       )}
       {tab === "inventario" && <Inventario torneo={torneo} catalogo={catalogo} descontando={descontando} onDescontar={onDescontar} onDevolver={onDevolver} />}
 

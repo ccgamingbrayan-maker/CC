@@ -13,6 +13,7 @@ import {
 } from './distribucionPremios.js';
 import { subirFotoPremio } from './fotosCartas.js';
 import { SEDE } from './tienda.js';
+import { traerTodo } from './traerTodo.js';
 
 export { numeroPuesto };
 
@@ -102,7 +103,8 @@ function mapInscripcion(i, movs, costo) {
   const pagado = movs
     .filter((m) => m.jugador_id === i.jugador_id && m.tipo === 'abono')
     .reduce((s, m) => s + Number(m.monto), 0);
-  let estadoPago = 'debe';
+  const tieneCargo = movs.some((m) => m.jugador_id === i.jugador_id && m.tipo === 'cargo_torneo');
+  let estadoPago = tieneCargo ? 'debe' : 'sin_marcar';
   if (pagado > 0) estadoPago = 'abono';
   if (pagado >= costo) estadoPago = 'pagado';
   const wins = i.wins || 0;
@@ -126,7 +128,6 @@ function mapInscripcion(i, movs, costo) {
     notas: i.notas || '',
     montoPagado: pagado,
     estadoPago,
-    tieneCargo: movs.some((m) => m.jugador_id === i.jugador_id && m.tipo === 'cargo_torneo'),
   };
 }
 
@@ -163,14 +164,12 @@ function mapTorneo(row, movs) {
 
 async function cargarMovimientos(ids) {
   if (ids.length === 0) return [];
-  const { data, error } = await supabase
+  return traerTodo(() => supabase
     .from('cuenta_movimientos')
-    .select('jugador_id, torneo_id, tipo, monto')
+    .select('id, jugador_id, torneo_id, tipo, monto')
     .in('torneo_id', ids)
     .in('tipo', ['cargo_torneo', 'abono'])
-    .eq('anulado', false);
-  check(error);
-  return data || [];
+    .eq('anulado', false), 'No se pudieron leer los pagos de los torneos.');
 }
 
 // Jugadores ya registrados, para reconocerlos al leer una captura.
@@ -209,16 +208,22 @@ async function asegurarJugador({ nombre, nickname, bandaiId, email, telefono }) 
     if (data) return data;
   }
   if (nick) {
-    const { data, error } = await supabase.from('jugadores').select('*').ilike('nickname', escaparLike(nick)).limit(1);
+    const buscar = (campo) => supabase.from('jugadores').select('*').ilike(campo, escaparLike(nick));
+    let { data, error } = await buscar('nickname').limit(1);
     check(error);
-    if (data && data[0]) {
-      // Completa el Bandai ID si la ficha todavía no lo tenía.
-      if (bandai && !data[0].bandai_id) {
-        const r = await supabase.from('jugadores').update({ bandai_id: bandai }).eq('id', data[0].id);
-        check(r.error);
-        data[0].bandai_id = bandai;
-      }
-      return data[0];
+    // Un cliente creado a mano puede no tener nickname: se reconoce por su nombre para no duplicarlo.
+    if (data.length === 0) {
+      ({ data, error } = await buscar('nombre').is('nickname', null).limit(2));
+      check(error);
+    }
+    if (data.length === 1) {
+      const [ficha] = data;
+      const falta = {
+        ...(!ficha.nickname && { nickname: nick }),
+        ...(bandai && !ficha.bandai_id && { bandai_id: bandai }),
+      };
+      if (Object.keys(falta).length > 0) check((await supabase.from('jugadores').update(falta).eq('id', ficha.id)).error);
+      return { ...ficha, ...falta };
     }
   }
   if (!nick && !limpio(nombre)) throw new Error('El jugador necesita al menos un nombre o nickname.');
@@ -258,73 +263,26 @@ async function upsertInscripcion(torneoId, jugadorId, p) {
   check(error);
 }
 
-// Deja el total abonado del jugador en este torneo igual a "objetivo" (cargo + abonos en cuenta_movimientos).
-async function sincronizarPago(torneo, jugadorId, objetivo, metodo = 'otro') {
-  const costo = numero(torneo.costoInscripcion);
-  const { data: movs, error } = await supabase
-    .from('cuenta_movimientos')
-    .select('id, tipo, monto')
-    .eq('jugador_id', jugadorId)
-    .eq('torneo_id', torneo.id)
-    .eq('anulado', false)
-    .in('tipo', ['cargo_torneo', 'abono']);
+// Deja lo pagado por cada jugador en "monto". pagos: [{ jugadorId, monto }]. Con 0 queda debiendo.
+async function marcarPagos(torneoId, pagos) {
+  const { error } = await supabase.rpc('marcar_pagos_torneo', {
+    p_torneo: torneoId, p_pagos: pagos.map((p) => ({ jugador: p.jugadorId, monto: Math.max(0, numero(p.monto)) })),
+  });
   check(error);
+}
 
-  const filas = [];
-  if (costo > 0 && !(movs || []).some((m) => m.tipo === 'cargo_torneo')) {
-    filas.push({
-      jugador_id: jugadorId,
-      tipo: 'cargo_torneo',
-      monto: costo,
-      descripcion: `Inscripción ${torneo.nombre}`,
-      torneo_id: torneo.id,
-    });
-  }
-
-  const abonos = (movs || []).filter((m) => m.tipo === 'abono');
-  const actual = abonos.reduce((s, m) => s + Number(m.monto), 0);
-  const meta = Math.max(0, numero(objetivo));
-
-  if (meta < actual) {
-    const r = await supabase
-      .from('cuenta_movimientos')
-      .update({ anulado: true })
-      .in('id', abonos.map((a) => a.id));
-    check(r.error);
-    if (meta > 0) {
-      filas.push({ jugador_id: jugadorId, tipo: 'abono', monto: meta, metodo, descripcion: `Pago inscripción ${torneo.nombre}`, torneo_id: torneo.id });
-    }
-  } else if (meta > actual) {
-    filas.push({ jugador_id: jugadorId, tipo: 'abono', monto: meta - actual, metodo, descripcion: `Pago inscripción ${torneo.nombre}`, torneo_id: torneo.id });
-  }
-
-  if (filas.length > 0) {
-    const r = await supabase.from('cuenta_movimientos').insert(filas);
-    check(r.error);
-  }
+export async function marcarPagosTorneo(torneoId, pagos) {
+  await marcarPagos(torneoId, pagos);
+  return cargarTorneo(torneoId);
 }
 
 async function guardarInscripcionCompleta(torneo, p) {
   const jugadorId = p.jugadorId || (await asegurarJugador(p)).id;
   await upsertInscripcion(torneo.id, jugadorId, p);
   if (p.montoPagado !== undefined && p.montoPagado !== null && p.montoPagado !== '') {
-    await sincronizarPago(torneo, jugadorId, p.montoPagado);
+    await marcarPagos(torneo.id, [{ jugadorId, monto: p.montoPagado }]);
   }
   return jugadorId;
-}
-
-// Deja lo pagado por un jugador en "monto". Lo usan Cobros y Clientes.
-export async function registrarPagoTorneo(torneoId, jugadorId, monto, { metodo = 'otro', fechaPromesa } = {}) {
-  await sincronizarPago(await datosBasicosTorneo(torneoId), jugadorId, monto, metodo);
-  if (fechaPromesa === undefined) return;
-  const { error } = await supabase
-    .from('cuenta_movimientos')
-    .update({ fecha_promesa: fechaPromesa || null })
-    .eq('torneo_id', torneoId)
-    .eq('jugador_id', jugadorId)
-    .eq('tipo', 'cargo_torneo')
-    .eq('anulado', false);
-  check(error);
 }
 
 async function datosBasicosTorneo(id) {
@@ -698,11 +656,12 @@ export async function sortearRifaTorneo(torneoId) {
 export function calcularMetricasTorneo(torneo) {
   const participantes = torneo.participantes || [];
   const costo = Number(torneo.costoInscripcion || 0);
-  const pagos = participantes.map((p) => Number(p.montoPagado || 0));
+  const sumar = (valor) => participantes.reduce((total, p) => total + valor(p), 0);
   return {
     totalInscritos: participantes.length,
-    totalRecaudado: pagos.reduce((total, pagado) => total + pagado, 0),
-    totalDeuda: pagos.reduce((total, pagado) => total + Math.max(0, costo - pagado), 0),
+    totalRecaudado: sumar((p) => Number(p.montoPagado || 0)),
+    totalDeuda: sumar((p) => (p.estadoPago === 'sin_marcar' ? 0 : Math.max(0, costo - Number(p.montoPagado || 0)))),
+    sinMarcar: sumar((p) => (p.estadoPago === 'sin_marcar' ? 1 : 0)),
   };
 }
 
@@ -725,7 +684,7 @@ export const mapPrizeWall = (r) => {
 };
 
 export async function listarPrizeWall() {
-  const { data, error } = await supabase.from('prizewall_items').select('*').order('creado_en', { ascending: false });
+  const { data, error } = await supabase.from('prizewall_items').select('*').eq('activo', true).order('creado_en', { ascending: false });
   check(error);
   return (data || []).map(mapPrizeWall);
 }
@@ -779,15 +738,14 @@ export async function obtenerSaldosCcCoinsJugadores() {
   const [j, c, i] = await Promise.all([
     supabase.from('jugadores').select('id, nombre, nickname, bandai_id, email, telefono'),
     supabase.from('jugadores_coins').select('*'),
-    supabase.from('torneo_inscripciones').select('jugador_id'),
+    traerTodo(() => supabase.from('torneo_inscripciones').select('id, jugador_id'), 'No se pudieron leer los torneos de cada jugador.'),
   ]);
   check(j.error);
   check(c.error);
-  check(i.error);
 
   const saldos = new Map((c.data || []).map((r) => [r.jugador_id, r]));
   const torneosPorJugador = {};
-  for (const r of i.data || []) torneosPorJugador[r.jugador_id] = (torneosPorJugador[r.jugador_id] || 0) + 1;
+  for (const r of i) torneosPorJugador[r.jugador_id] = (torneosPorJugador[r.jugador_id] || 0) + 1;
 
   return (j.data || [])
     .filter((x) => (torneosPorJugador[x.id] || 0) > 0)
@@ -850,7 +808,7 @@ export async function obtenerTorneosUsuario(user) {
       productosPremios: Array.isArray(r.productos_premios) ? r.productos_premios : [],
       montoPagado: pagado,
       estadoPago: r.estado_pago,
-      deuda: r.estado_pago === 'pagado' ? 0 : Math.max(0, costo - pagado),
+      deuda: ['pagado', 'sin_marcar'].includes(r.estado_pago) ? 0 : Math.max(0, costo - pagado),
       notas: r.notas,
       puntos: r.puntos,
       wins: r.wins,

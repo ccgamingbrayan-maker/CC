@@ -7,8 +7,8 @@ import Cargando from "../components/Cargando.jsx";
 import Boton from "../components/ui/Boton.jsx";
 import Cantidad from "../components/ui/Cantidad.jsx";
 import "../estilos/compra.css";
+import { pesos } from "../lib/pesos.js";
 
-const pesos = (n) => `$${Number(n).toLocaleString("es-CO")}`;
 
 export default function Carrito() {
   const { items, cargando, total, subtotal, cambiarCantidad, quitar, vaciar } = useCart();

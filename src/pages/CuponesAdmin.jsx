@@ -10,8 +10,8 @@ import Etiqueta from "../components/ui/Etiqueta.jsx";
 import Modal from "../components/ui/Modal.jsx";
 import "../estilos/admin.css";
 import "../estilos/cupones.css";
+import { pesos } from "../lib/pesos.js";
 
-const pesos = (n) => `$${Number(n).toLocaleString("es-CO")}`;
 const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 const fecha = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es-CO", { dateStyle: "medium" });
 

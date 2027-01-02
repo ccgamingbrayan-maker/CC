@@ -4,6 +4,7 @@ import Boton from "./ui/Boton.jsx";
 import FiltrosProductos from "./FiltrosProductos.jsx";
 import TarjetaProducto from "./TarjetaProducto.jsx";
 import "../estilos/catalogo.css";
+import { pesos } from "../lib/pesos.js";
 
 const SIN_FILTROS = { nombre: "", grupo: "", condicion: "", min: "", max: "", ocultarAgotados: false };
 const CLAVE_VISTA = "ccg_vista";
@@ -15,7 +16,6 @@ const ORDENES = {
   nombre: { texto: "Nombre: A a Z", comparar: (a, b) => a.nombre.localeCompare(b.nombre, "es") },
 };
 
-const pesos = (n) => `$${Number(n).toLocaleString("es-CO")}`;
 
 function textoPrecio(min, max) {
   if (min !== "" && max !== "") return `${pesos(min)} a ${pesos(max)}`;

@@ -68,8 +68,11 @@ export default function ModuloNotificaciones({ user, esAdmin }) {
   }
 
   async function cargarClientes() {
-    const data = await listarClientesCompletos();
-    setClientesDisponibles(data);
+    try {
+      setClientesDisponibles(await listarClientesCompletos());
+    } catch (e) {
+      setAlertaError(e.message);
+    }
   }
 
   async function handleMarcarLeida(id) {

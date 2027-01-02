@@ -3,20 +3,12 @@ import { PREVENTAS } from './cartas.js';
 import { asegurarExpansion, listarJuegos } from './catalogos.js';
 import { guardarFotoCarta } from './fotosCartas.js';
 import { seVende, unirInventario } from './inventario.js';
+import { traerTodo } from './traerTodo.js';
 import { VALOR_COIN_COP, mapPrizeWall } from './torneos.js';
 
 const CARRUSEL = 6;
-const PAGINA = 1000; // Supabase entrega máximo mil filas por consulta
 
-async function leerTodo(consulta, orden = 'id') {
-  const filas = [];
-  for (;;) {
-    const { data, error } = await consulta().order(orden).range(filas.length, filas.length + PAGINA - 1);
-    if (error) throw new Error('No se pudo cargar el inventario. Revisa tu conexión.');
-    filas.push(...data);
-    if (data.length < PAGINA) return filas;
-  }
-}
+const leerTodo = (consulta, orden) => traerTodo(consulta, 'No se pudo cargar el inventario. Revisa tu conexión.', orden);
 
 // El carrusel son solo fotos: no es inventario.
 export async function cargarInventario() {

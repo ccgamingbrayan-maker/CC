@@ -24,3 +24,12 @@ export async function subirFotoCliente(cliente, file) {
   if (errUp) throw errUp;
   return url;
 }
+
+/** Borra todas las fotos que se le subieron a un cliente. */
+export async function borrarFotosCliente(clienteId) {
+  const { data, error } = await supabase.storage.from(BUCKET).list(clienteId);
+  if (error) throw error;
+  if (data.length === 0) return;
+  const r = await supabase.storage.from(BUCKET).remove(data.map((f) => `${clienteId}/${f.name}`));
+  if (r.error) throw r.error;
+}

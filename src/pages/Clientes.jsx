@@ -1,30 +1,43 @@
 import { useState, useEffect } from "react";
-import { Users } from "lucide-react";
+import { UserPlus, Users } from "lucide-react";
 import {
   listarClientesCompletos,
   actualizarEstadoPagoCliente,
   actualizarClienteAdmin,
+  eliminarCliente,
 } from "../lib/clientes.js";
+import { crearJugador } from "../lib/cuentas.js";
 import { subirFotoCliente } from "../lib/fotosClientes.js";
 import Cargando from "../components/Cargando.jsx";
 import FichaCliente from "../components/clientes/FichaCliente.jsx";
 import Foto from "../components/clientes/Foto.jsx";
+import Boton from "../components/ui/Boton.jsx";
+import Campo from "../components/ui/Campo.jsx";
+import Modal from "../components/ui/Modal.jsx";
 import "../estilos/perfil.css";
 import "../estilos/admin.css";
 import "../estilos/clientes.css";
+import "../estilos/cobros.css";
+
+const NUEVO = { nombre: "", nickname: "", bandai_id: "", telefono: "", email: "" };
 
 export default function Clientes() {
   const [clientes, setClientes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
-  const [seleccionadoId, setSeleccionadoId] = useState(null);
-  const [tab, setTab] = useState("torneos");
+  const [seleccionadoId, setSeleccionadoId] = useState(() => new URLSearchParams(window.location.search).get("cliente"));
+  const [tab, setTab] = useState("cuenta");
   const [notas, setNotas] = useState("");
   const [copiado, setCopiado] = useState(false);
   const [mensaje, setMensaje] = useState(null);
   const [subiendo, setSubiendo] = useState(false);
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState({});
+  const [eliminado, setEliminado] = useState("");
+  const [nuevo, setNuevo] = useState(null);
+  const [creando, setCreando] = useState(false);
+  const [error, setError] = useState("");
+  const [errorNuevo, setErrorNuevo] = useState("");
 
   useEffect(() => {
     cargar();
@@ -32,8 +45,12 @@ export default function Clientes() {
 
   async function cargar() {
     setCargando(true);
-    const data = await listarClientesCompletos();
-    setClientes(data);
+    try {
+      setClientes(await listarClientesCompletos());
+      setError("");
+    } catch (e) {
+      setError(e.message);
+    }
     setCargando(false);
   }
 
@@ -49,12 +66,12 @@ export default function Clientes() {
     );
   });
 
-  const activo = clientes.find((c) => c.id === seleccionadoId) || null;
+  const activo = clientes.find((c) => String(c.id) === String(seleccionadoId)) || null;
 
   useEffect(() => {
     if (!activo) return;
     setNotas(activo.notasAdmin || "");
-    setTab("torneos");
+    setTab("cuenta");
     setEditando(false);
   }, [activo?.id]);
 
@@ -125,6 +142,36 @@ export default function Clientes() {
     aviso("Notas guardadas");
   }
 
+  async function crear(e) {
+    e.preventDefault();
+    setErrorNuevo("");
+    setCreando(true);
+    try {
+      const j = await crearJugador(nuevo);
+      await cargar();
+      setNuevo(null);
+      setSeleccionadoId(j.id);
+    } catch (err) {
+      setErrorNuevo(err.message);
+    }
+    setCreando(false);
+  }
+
+  const deNuevo = (campo) => ({ value: nuevo[campo], onChange: (e) => setNuevo({ ...nuevo, [campo]: e.target.value }) });
+
+  // Responde el motivo si no se pudo, para mostrarlo en la confirmación.
+  async function eliminar() {
+    try {
+      await eliminarCliente(activo.id);
+    } catch (e) {
+      return e.message;
+    }
+    setSeleccionadoId(null);
+    setEliminado(activo.nombre);
+    await cargar();
+    return null;
+  }
+
   async function onFoto(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -144,27 +191,32 @@ export default function Clientes() {
   return (
     <section className="admin">
       <h1>Clientes{clientes.length > 0 && ` (${clientes.length})`}</h1>
-      <input
-        type="search"
-        className="ui-control clientes-buscar"
-        aria-label="Buscar cliente"
-        placeholder="Busca por nombre, nickname, correo, teléfono o Bandai ID"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-      />
+      {error && <p className="ui-mensaje-mal admin-aviso" role="alert">{error}</p>}
+      {eliminado && <p className="ui-mensaje-ok admin-aviso" role="status">Se eliminó a {eliminado}.</p>}
+      <div className="clientes-barra">
+        <input
+          type="search"
+          className="ui-control"
+          aria-label="Buscar cliente"
+          placeholder="Busca por nombre, nickname, correo, teléfono o Bandai ID"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+        <Boton variante="secundario" onClick={() => { setErrorNuevo(""); setNuevo(NUEVO); }}><UserPlus size={18} aria-hidden="true" /> Nuevo cliente</Boton>
+      </div>
 
       {cargando && clientes.length === 0 ? (
         <Cargando texto="Cargando clientes…" />
       ) : filtrados.length === 0 ? (
         <div className="admin-vacio">
           <Users size={40} aria-hidden="true" />
-          <h2>{q ? "Ningún cliente coincide" : "Todavía no hay clientes"}</h2>
+          <h2>{error ? "No pudimos mostrar tus clientes" : q ? "Ningún cliente coincide" : "Todavía no hay clientes"}</h2>
         </div>
       ) : (
         <ul className="clientes">
           {filtrados.map((c) => (
             <li key={c.id}>
-              <button type="button" onClick={() => setSeleccionadoId(c.id)}>
+              <button type="button" onClick={() => { setEliminado(""); setSeleccionadoId(c.id); }}>
                 <Foto cliente={c} />
                 <span>
                   <strong>{c.nombre}</strong>
@@ -196,8 +248,34 @@ export default function Clientes() {
           subiendo={subiendo}
           onFoto={onFoto}
           onPago={cambiarPago}
+          onCuenta={cargar}
+          onEliminar={eliminar}
           onCerrar={() => setSeleccionadoId(null)}
         />
+      )}
+
+      {nuevo && (
+        <Modal
+          titulo="Nuevo cliente"
+          onCerrar={() => setNuevo(null)}
+          pie={
+            <>
+              <Boton variante="secundario" onClick={() => setNuevo(null)}>Cancelar</Boton>
+              <Boton type="submit" form="nuevo-cliente" disabled={creando}>{creando ? "Creando…" : "Crear cliente"}</Boton>
+            </>
+          }
+        >
+          <form id="nuevo-cliente" className="ui-formulario" onSubmit={crear}>
+            {errorNuevo && <p className="ui-mensaje-mal" role="alert">{errorNuevo}</p>}
+            <Campo etiqueta="Nombre" required data-foco {...deNuevo("nombre")} />
+            <div className="ui-dos">
+              <Campo etiqueta="Nickname (opcional)" {...deNuevo("nickname")} />
+              <Campo etiqueta="Bandai ID (opcional)" {...deNuevo("bandai_id")} />
+            </div>
+            <Campo etiqueta="Teléfono (opcional)" type="tel" {...deNuevo("telefono")} />
+            <Campo etiqueta="Correo (opcional)" type="email" ayuda="Sirve para enlazarlo con su cuenta de la página." {...deNuevo("email")} />
+          </form>
+        </Modal>
       )}
     </section>
   );

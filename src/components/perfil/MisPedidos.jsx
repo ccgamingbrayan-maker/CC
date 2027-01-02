@@ -8,6 +8,7 @@ import GuiaEnvio from "../GuiaEnvio.jsx";
 import Boton from "../ui/Boton.jsx";
 import Etiqueta from "../ui/Etiqueta.jsx";
 import Vacio from "./Vacio.jsx";
+import { pesos as cop } from "../../lib/pesos.js";
 
 const ESTADOS = {
   pendiente: ["Pendiente de pago", "aviso"],
@@ -17,7 +18,6 @@ const ESTADOS = {
   cancelado: ["Cancelado", "mal"],
 };
 
-const cop = (n) => `$${Number(n || 0).toLocaleString("es-CO")}`;
 
 export default function MisPedidos({ user }) {
   const [pedidos, setPedidos] = useState(null);
